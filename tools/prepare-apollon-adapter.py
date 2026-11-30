@@ -75,6 +75,7 @@ replace('        ImGui_ImplOpenGL3_NewFrame();', """        if (screenWidth > 0 
         }
         ImGui_ImplOpenGL3_NewFrame();""")
 replace('        BeginDraw();', '''        BeginDraw();
+        eclient_module_menu::drawShortcuts();
         if (g_window) {
             eclientX.store((int)g_window->Pos.x); eclientY.store((int)g_window->Pos.y);
             eclientW.store((int)g_window->Size.x); eclientH.store((int)g_window->Size.y);
@@ -82,10 +83,15 @@ replace('        BeginDraw();', '''        BeginDraw();
 # Queue touch transitions on the GL thread for ImGui's event processing: directly
 # changing MouseDown can collapse a fast DOWN+UP into a single invisible tap.
 replace("\tio.MousePos = ImVec2(PosX, PosY);\n\tio.MouseDown[0] = down;", "\tio.AddMousePosEvent(PosX, PosY);\n\tio.AddMouseButtonEvent(0, down);")
-replace('#include "menu_utils.h"', '#include "menu_utils.h"\n#include "fly2_adapter.h"\n#include "placement_forward.h"\n#include "module_menu.h"')
+replace('#include "menu_utils.h"', '#include "menu_utils.h"\n#include "fly2_adapter.h"\n#include "gatyo_bypass_fly.h"\n#include "placement_forward.h"\n#include "gatyo_aura.h"\n#include "module_menu.h"')
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_setFly2LogPath(JNIEnv* env, jclass, jstring path) { if (!path) return; const char* chars = env->GetStringUTFChars(path, nullptr); if (chars) { eclient_fly2_adapter::setLogPath(chars); env->ReleaseStringUTFChars(path, chars); } }')
-replace('#include "module_menu.h"', '#include "preview_adapter.h"\n#include "module_menu.h"')
+replace('#include "module_menu.h"', '#include "preview_adapter.h"\n#include "quick_commands.h"\n#include "module_menu.h"')
+replace('#include "module_menu.h"', '''#include "module_menu.h"
+extern "C" JNIEXPORT jint JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_takeCommandEdit(JNIEnv*, jclass) { return eclient_quick_commands::editRequest.exchange(-1); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getCommandEditText(JNIEnv* env, jclass, jint index) { auto text=eclient_quick_commands::editText(index); return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_submitCommandEdit(JNIEnv* env, jclass, jint index, jstring value) { if(!value)return; auto text=env->GetStringUTFChars(value,nullptr); if(text){eclient_quick_commands::submitEdit(index,text);env->ReleaseStringUTFChars(value,text);} }''')
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_setPreviewAssets(JNIEnv* env, jclass, jobject assets) { eclient_preview::setAssets(env, assets); }')
+replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getShortcutRects(JNIEnv* env, jclass) { auto rects=eclient_module_menu::getShortcutRects(); return env->NewStringUTF(rects.c_str()); }')
 # Run cleanup even on Apollon's early panic/menu/death exits. The original
 # tick runs first so its Creative Fly bookkeeping cannot undo Fly2 this frame.
 normal_start = s.index('void *NormalTick(LocalPlayer *thiz) {')
@@ -96,12 +102,31 @@ if normal.count('return old_NormalTick(thiz);') != 4:
 normal = normal.replace('return old_NormalTick(thiz);', 'return eclientFly2TickAndReturn(thiz, false);', 3)
 normal = normal.replace('return old_NormalTick(thiz);', 'return eclientFly2TickAndReturn(thiz, true);', 1)
 helper = '''static void* eclientFly2TickAndReturn(LocalPlayer* player, bool gameReady) {
+    if (gameReady && player) {
+        eclient_bypass_fly::MoveInputUpdate(player);
+        eclient_bypass_fly::LookTrackBegin(player);
+        eclient_bypass_fly::FlyOnNormalTick(player);
+        eclient_bypass_fly::LookTrackEnd(player, false);
+        eclient_bypass_fly::MoveInputRecord(player);
+    } else { eclient_bypass_fly::reset(); eclient_gatyo_aura::reset(); }
     void* result = old_NormalTick(player);
     eclient_fly2_adapter::tick(player, gameReady);
     return result;
 }
 '''
 s = s[:normal_start] + helper + normal + s[normal_end:]
+
+# Gatyo BypassFly observes input before serialization and restores packet bits
+# after the game's original writer. The confirmed combat calls remain separate.
+replace('\tif (panic) return old_PlayerAuthInputPacket(a1, a2);', '\tif (panic) return old_PlayerAuthInputPacket(a1, a2);\n    eclient_bypass_fly::MoveInputOnAuthPacket(a1);')
+replace('\treturn old_PlayerAuthInputPacket(a1, a2);', '    uint64_t flySavedBits[2];\n    eclient_bypass_fly::FlyFilterAuthBits(a1, flySavedBits);\n    void* flyResult = old_PlayerAuthInputPacket(a1, a2);\n    eclient_bypass_fly::FlyRestoreAuthBits(a1, flySavedBits);\n    return flyResult;')
+replace('    if (panic) return old_Gravity(a1, a2, a3, a4, a5, a6);', '    if (panic) return old_Gravity(a1, a2, a3, a4, a5, a6);\n    eclient_bypass_fly::MoveInputOnGravity((void*)a4);')
+
+# Gatyo's local-facing writes happen after Apollon's rotation logic, and the
+# packet spoof runs after Apollon's yaw spoof, just as the source prioritizes it.
+replace('    return old_Intersects(thiz, a2, a3);', '    if (thiz == localPlayer) eclient_gatyo_aura::applyLocal((LocalPlayer*)thiz);\n    return old_Intersects(thiz, a2, a3);')
+replace('    uint64_t flySavedBits[2];', '    eclient_gatyo_aura::applyPacket(a1);\n    uint64_t flySavedBits[2];')
+replace('\tstd::vector<Mob*> actors = myLevel->getRuntimeActorList();', '\tstd::vector<Mob*> actors = myLevel->getRuntimeActorList();\n    eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors);')
 
 # The ARM64 binary's placement entry uses x0-x2, w3, x4-x5 and w6.
 # Upstream's six int arguments truncate pointers and drop w6; preserve the
@@ -154,18 +179,23 @@ for name, hexbytes in mod.EXPECTED.items():
     lines.append(f'    {{ const unsigned char expected[] = {{{data}}}; auto address = getAbsoluteAddress(MineLib, Offsets64::{name}); if (!address || memcmp((void*)address, expected, sizeof(expected))) return false; }}')
 validate = 'static bool eclientValidateTarget() {\n#if defined(__aarch64__)\n'+'\n'.join(lines)+'\n    return true;\n#else\n    return false;\n#endif\n}\n\n'
 replace('void *hack_thread(void *) {', validate+'void *hack_thread(void *) {')
-# Combat Lab is a deliberately separate opt-in test build, not the normal client.
-combat_lab = os.environ.get('ECLIENT_COMBAT_LAB') == '1'
+replace('    void* result = old_NormalTick(player);', '    if (gameReady) eclient_quick_commands::flush(); else eclient_quick_commands::clearQueue();\n    void* result = old_NormalTick(player);')
+# Include the combat modules and console in the default client. An explicit
+# ECLIENT_COMBAT_LAB=0 remains available for isolated compatibility testing.
+combat_lab = os.environ.get('ECLIENT_COMBAT_LAB', '1') != '0'
 if combat_lab:
-    replace('#include "module_menu.h"', '#include "combat_lab.h"\n#include "module_menu.h"')
-    replace('    void* result = old_NormalTick(player);', '    if (!gameReady) eclient_combat_lab::cancelIfArmed();\n    void* result = old_NormalTick(player);')
-    replace('\tstd::vector<Mob*> actors = myLevel->getRuntimeActorList();', '\tstd::vector<Mob*> actors = myLevel->getRuntimeActorList();\n    eclient_combat_lab::tick(thiz, myGameMode, playerPos, actors);')
-    replace('    const auto result = eclient::compat::forwardPlacement(old_GameMode_FastBridge, args);', '    const auto result = eclient_combat_lab::placementExperiment(old_GameMode_FastBridge, args);')
+    replace('#include "gatyo_aura.h"', '#define ECLIENT_COMBAT_LAB 1\n#include "combat_lab.h"\n#include "gatyo_combat.h"\n#include "auto_use.h"\n#include "gatyo_fake.h"\n#include "gatyo_aura.h"')
+    replace('\tA64HookFunction((void *)getAbsoluteAddress(MineLib, Offsets64::NormalTick)', '\teclient_fake::install();\n\tA64HookFunction((void *)getAbsoluteAddress(MineLib, Offsets64::NormalTick)')
+    replace('    void* result = old_NormalTick(player);', '    if (!gameReady) { eclient_autouse::resetWorld(); eclient_combat_lab::cancelIfArmed(); eclient_gatyo::leaveWorld(); eclient_fake::resetWorld(); }\n    void* result = old_NormalTick(player);')
+    replace('    eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors);', '    eclient_fake::tick(thiz, myLevel, myBlockSource, playerPos, actors);\n    eclient_autouse::tick(thiz, myGameMode, CI);\n    if (!eclient_autouse::busy()) eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors);\n    else if (eclient_gatyo::cpvpActive()) eclient_gatyo::cpvpTrack(0, {});\n    if (!eclient_autouse::busy() && !eclient_gatyo::cpvpActive()) eclient_combat_lab::tick(thiz, myGameMode, playerPos, actors);\n    vec3_t eclientFakeTarget;\n    bool eclientHasFakeTarget = eclient_fake::target(eclientFakeTarget);\n    if (!eclient_autouse::busy()) { eclient_gatyo::tick(thiz, myLevel, myGameMode, myBlockSource, playerPos, CI, eclientHasFakeTarget ? &eclientFakeTarget : nullptr); eclient_gatyo::cpvpTick(thiz, myGameMode, myBlockSource, playerPos, CI, actors); } else { eclient_gatyo::tryTotem(thiz); }')
+    replace('if (mobAura) {', 'if (mobAura && !eclient_gatyo::cpvpActive() && !eclient_autouse::busy()) {')
+    replace('if (killAura) {', 'if (killAura && !eclient_gatyo::cpvpActive() && !eclient_autouse::busy()) {')
+    replace('    const auto result = eclient::compat::forwardPlacement(old_GameMode_FastBridge, args);', '    const auto result = eclient_combat_lab::placementExperiment(old_GameMode_FastBridge, args);\n    if (eclient_autouse::traceUse.load()) eclient_console::log.add("Use trace: useItemOn called (result %llu)", (unsigned long long)result);')
     replace('\tRenderHook();', '\teclient_combat_lab::install();\n\tRenderHook();')
 p.write_text(s)
 menu = jni / 'menu.h'
 m = menu.read_text()
-m = m.replace('                        if (xrayDefault) RenderOreESP', '                        eclient_preview::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        if (xrayDefault) RenderOreESP', 1)
+m = m.replace('                        if (xrayDefault) RenderOreESP', '                        eclient_preview::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n' + ('                        eclient_fake::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n' if combat_lab else '') + '                        if (xrayDefault) RenderOreESP', 1)
 def menu_replace(old, new, expected=1):
     global m
     if m.count(old) != expected:
@@ -233,23 +263,28 @@ mk = jni / 'Android.mk'
 import shutil
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'menu' / 'module_menu.h', jni / 'module_menu.h')
 if combat_lab:
-    for file in ('combat_lab.h', 'live_console.h'):
+    for file in ('combat_lab.h', 'live_console.h', 'gatyo_combat.h', 'gatyo_fake.h', 'fake_simulation.h', 'steve_skin.h', 'combat_modes.h'):
         shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'combat-lab' / file, jni / file)
     path = jni / 'module_menu.h'
     menu_source = path.read_text()
     for old, new in (
-        ('CONFIG, SCHEMATIC_PREVIEW };', 'CONFIG, SCHEMATIC_PREVIEW, CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST };'),
-        ('static Module combat[] = {{"KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA_TEST},{"Auto Totem",nullptr,AUTO_TOTEM_TEST},{"KillAura",'),
-        ('    if (m.settings == SCHEMATIC_PREVIEW)', '    if (m.settings == CRYSTAL_AURA_TEST) eclient_combat_lab::crystalSettings();\n    else if (m.settings == AUTO_TOTEM_TEST) eclient_combat_lab::totemSettings();\n    else if (m.settings == SCHEMATIC_PREVIEW)'),
+        ('CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS };', 'CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST };'),
+        ('static Module combat[] = {{"Gatyo KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA_TEST},{"Auto Use",nullptr,AUTO_USE_TEST},{"Auto Totem",nullptr,AUTO_TOTEM_TEST},{"Fake Player",nullptr,FAKE_PLAYER_TEST},{"Gatyo KillAura",'),
+        ('    else if (m.settings == SCHEMATIC_PREVIEW)', '    else if (m.settings == CRYSTAL_AURA_TEST) eclient_gatyo::crystalUI();\n    else if (m.settings == AUTO_USE_TEST) eclient_autouse::ui();\n    else if (m.settings == AUTO_TOTEM_TEST) eclient_gatyo::totemUI();\n    else if (m.settings == FAKE_PLAYER_TEST) eclient_fake::ui();\n    else if (m.settings == SCHEMATIC_PREVIEW)'),
     ):
         if menu_source.count(old) != 1: raise ValueError('unexpected combat lab menu source')
         menu_source = menu_source.replace(old, new, 1)
     menu_source = menu_source.replace('*m.toggle = !active;', '*m.toggle = !active; eclient_console::log.add("Module %s %s", m.name, *m.toggle ? "enabled" : "disabled");')
     path.write_text(menu_source)
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'compat' / 'placement_forward.h', jni / 'placement_forward.h')
+for file in ('quick_commands.h', 'auto_use.h', 'use_state.h'):
+    shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'automation' / file, jni / file)
 for file in ('preview_adapter.h', 'anchor.h', 'mcstructure.h', 'cube_mesh.h', 'cube_mesh.cpp', 'texture_catalog.h', 'texture_catalog.cpp'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'schematic' / file, jni / file)
-for file in ('fly2.h', 'fly2.cpp', 'fly2_adapter.h', 'fly2_limits.h', 'fly2_calculated.h', 'fly2_probe.h'):
+for file in ('fly2.h', 'fly2.cpp', 'fly2_adapter.h', 'fly2_limits.h', 'fly2_calculated.h', 'fly2_probe.h', 'gatyo_bypass_fly.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'fly' / file, jni / file)
 m = mk.read_text().replace('LOCAL_SRC_FILES := main.cpp \\', 'LOCAL_SRC_FILES := main.cpp \\\n    cube_mesh.cpp \\\n    texture_catalog.cpp \\\n    fly2.cpp \\').replace('LOCAL_MODULE    := ReverseSigma', 'LOCAL_MODULE    := eclient_host').replace('include $(BUILD_SHARED_LIBRARY)', 'LOCAL_LDFLAGS += -Wl,-z,max-page-size=16384\ninclude $(BUILD_SHARED_LIBRARY)')
 mk.write_text(m)
+
+for file in ('gatyo_aura.h', 'gatyo_rotation.h'):
+    shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'gatyo-aura' / file, jni / file)

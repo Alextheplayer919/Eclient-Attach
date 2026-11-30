@@ -14,8 +14,26 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'eclient_combat_lab::install()' in main
     assert 'eclient_combat_lab::tick(thiz, myGameMode, playerPos, actors)' in main
     assert 'eclient_combat_lab::cancelIfArmed()' in main
+    assert 'eclient_fake::tick(thiz, myLevel, myBlockSource, playerPos, actors)' in main
+    assert 'eclient_gatyo::tick(thiz, myLevel, myGameMode, myBlockSource, playerPos, CI, eclientHasFakeTarget ? &eclientFakeTarget : nullptr)' in main
+    assert 'eclient_fake::draw(draw_list' in (jni/'menu.h').read_text()
+    assert (jni/'gatyo_combat.h').exists()
+    assert (jni/'auto_use.h').exists() and (jni/'use_state.h').exists()
+    assert 'eclient_autouse::tick(thiz, myGameMode, CI)' in main
+    assert 'Use trace: useItemOn called' in main
+    assert 'Use hook: %s result=%d game=%d held=%d' in (jni/'auto_use.h').read_text()
+    assert 'eclient_autouse::busy()' in main and 'eclient_gatyo::tryTotem(thiz)' in main
+    assert '"Auto Use"' in menu and 'eclient_autouse::ui()' in menu
+    assert (jni/'quick_commands.h').exists()
+    assert 'eclient_quick_commands::flush()' in main
+    assert 'Quick Commands' in menu and 'eclient_quick_commands::ui()' in menu
+    assert 'eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors)' in main
+    assert 'eclient_gatyo_aura::applyPacket(a1)' in main
+    assert 'eclient_gatyo_aura::applyLocal' in main
+    assert 'eclient_module_menu::drawShortcuts()' in main
+    assert (jni/'gatyo_rotation.h').exists() and 'Gatyo KillAura' in menu
     assert '"Combat Lab"' not in menu and '"Crystal Aura"' in menu and '"Auto Totem"' in menu
-    assert 'eclient_combat_lab::crystalSettings()' in menu and 'eclient_combat_lab::totemSettings()' in menu and (jni/'combat_lab.h').exists()
+    assert 'eclient_gatyo::crystalUI()' in menu and 'eclient_gatyo::totemUI()' in menu and (jni/'combat_lab.h').exists()
     transformed=(jni/'menu.h').read_text()
     assert 'ImGui::Button("Console")' in transformed and 'case 8: eclient_combat_lab::drawConsole();' in transformed
     assert (jni/'live_console.h').exists()
