@@ -2,6 +2,7 @@
 """Apply the minimal in-process adapter to a temporary copy of Apollon."""
 import importlib.util
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -87,9 +88,21 @@ replace('#include "menu_utils.h"', '#include "menu_utils.h"\n#include "fly2_adap
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_setFly2LogPath(JNIEnv* env, jclass, jstring path) { if (!path) return; const char* chars = env->GetStringUTFChars(path, nullptr); if (chars) { eclient_fly2_adapter::setLogPath(chars); env->ReleaseStringUTFChars(path, chars); } }')
 replace('#include "module_menu.h"', '#include "preview_adapter.h"\n#include "quick_commands.h"\n#include "module_menu.h"')
 replace('#include "module_menu.h"', '''#include "module_menu.h"
-extern "C" JNIEXPORT jint JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_takeCommandEdit(JNIEnv*, jclass) { return eclient_quick_commands::editRequest.exchange(-1); }
-extern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getCommandEditText(JNIEnv* env, jclass, jint index) { auto text=eclient_quick_commands::editText(index); return env->NewStringUTF(text.c_str()); }
-extern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_submitCommandEdit(JNIEnv* env, jclass, jint index, jstring value) { if(!value)return; auto text=env->GetStringUTFChars(value,nullptr); if(text){eclient_quick_commands::submitEdit(index,text);env->ReleaseStringUTFChars(value,text);} }''')
+extern "C" JNIEXPORT jint JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_takeCommandEdit(JNIEnv*, jclass) { 
+#ifdef ECLIENT_COMBAT_LAB
+ if(eclient_baritone::editRequest.exchange(0))return 25;
+#endif
+ return eclient_quick_commands::editRequest.exchange(-1); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getCommandEditText(JNIEnv* env, jclass, jint index) { 
+#ifdef ECLIENT_COMBAT_LAB
+ if(index==25)return env->NewStringUTF("#goto ");
+#endif
+ auto text=eclient_quick_commands::editText(index); return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_submitCommandEdit(JNIEnv* env, jclass, jint index, jstring value) { if(!value)return; auto text=env->GetStringUTFChars(value,nullptr); if(text){
+#ifdef ECLIENT_COMBAT_LAB
+ if(index==25)eclient_baritone::submit(text);else
+#endif
+ eclient_quick_commands::submitEdit(index,text);env->ReleaseStringUTFChars(value,text);} }''')
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_setPreviewAssets(JNIEnv* env, jclass, jobject assets) { eclient_preview::setAssets(env, assets); }')
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getShortcutRects(JNIEnv* env, jclass) { auto rects=eclient_module_menu::getShortcutRects(); return env->NewStringUTF(rects.c_str()); }')
 # Run cleanup even on Apollon's early panic/menu/death exits. The original
@@ -184,10 +197,10 @@ replace('    void* result = old_NormalTick(player);', '    if (gameReady) eclien
 # ECLIENT_COMBAT_LAB=0 remains available for isolated compatibility testing.
 combat_lab = os.environ.get('ECLIENT_COMBAT_LAB', '1') != '0'
 if combat_lab:
-    replace('#include "gatyo_aura.h"', '#define ECLIENT_COMBAT_LAB 1\n#include "combat_lab.h"\n#include "gatyo_combat.h"\n#include "auto_use.h"\n#include "gatyo_fake.h"\n#include "gatyo_aura.h"')
+    replace('#include "gatyo_aura.h"', '#define ECLIENT_COMBAT_LAB 1\n#include "combat_lab.h"\n#include "gatyo_combat.h"\n#include "auto_use.h"\n#include "baritone_adapter.h"\n#include "gatyo_fake.h"\n#include "gatyo_aura.h"')
     replace('\tA64HookFunction((void *)getAbsoluteAddress(MineLib, Offsets64::NormalTick)', '\teclient_fake::install();\n\tA64HookFunction((void *)getAbsoluteAddress(MineLib, Offsets64::NormalTick)')
-    replace('    void* result = old_NormalTick(player);', '    if (!gameReady) { eclient_autouse::resetWorld(); eclient_combat_lab::cancelIfArmed(); eclient_gatyo::leaveWorld(); eclient_fake::resetWorld(); }\n    void* result = old_NormalTick(player);')
-    replace('    eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors);', '    eclient_fake::tick(thiz, myLevel, myBlockSource, playerPos, actors);\n    eclient_autouse::tick(thiz, myGameMode, CI);\n    if (!eclient_autouse::busy()) eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors);\n    else if (eclient_gatyo::cpvpActive()) eclient_gatyo::cpvpTrack(0, {});\n    if (!eclient_autouse::busy() && !eclient_gatyo::cpvpActive()) eclient_combat_lab::tick(thiz, myGameMode, playerPos, actors);\n    vec3_t eclientFakeTarget;\n    bool eclientHasFakeTarget = eclient_fake::target(eclientFakeTarget);\n    if (!eclient_autouse::busy()) { eclient_gatyo::tick(thiz, myLevel, myGameMode, myBlockSource, playerPos, CI, eclientHasFakeTarget ? &eclientFakeTarget : nullptr); eclient_gatyo::cpvpTick(thiz, myGameMode, myBlockSource, playerPos, CI, actors); } else { eclient_gatyo::tryTotem(thiz); }')
+    replace('    void* result = old_NormalTick(player);', '    if (!gameReady) { eclient_autouse::resetWorld(); eclient_combat_lab::cancelIfArmed(); eclient_gatyo::leaveWorld(); eclient_fake::resetWorld(); eclient_baritone::resetWorld(); }\n    void* result = old_NormalTick(player);')
+    replace('    eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors);', '    eclient_baritone::tick(thiz, myGameMode, myBlockSource, CI, actors);\n    eclient_fake::tick(thiz, myLevel, myBlockSource, playerPos, actors);\n    eclient_autouse::tick(thiz, myGameMode, CI);\n    if (!eclient_autouse::busy()) eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors);\n    else if (eclient_gatyo::cpvpActive()) eclient_gatyo::cpvpTrack(0, {});\n    if (!eclient_autouse::busy() && !eclient_gatyo::cpvpActive()) eclient_combat_lab::tick(thiz, myGameMode, playerPos, actors);\n    vec3_t eclientFakeTarget;\n    bool eclientHasFakeTarget = eclient_fake::target(eclientFakeTarget);\n    if (!eclient_autouse::busy()) { eclient_gatyo::tick(thiz, myLevel, myGameMode, myBlockSource, playerPos, CI, eclientHasFakeTarget ? &eclientFakeTarget : nullptr); eclient_gatyo::cpvpTick(thiz, myGameMode, myBlockSource, playerPos, CI, actors); } else { eclient_gatyo::tryTotem(thiz); }')
     replace('if (mobAura) {', 'if (mobAura && !eclient_gatyo::cpvpActive() && !eclient_autouse::busy()) {')
     replace('if (killAura) {', 'if (killAura && !eclient_gatyo::cpvpActive() && !eclient_autouse::busy()) {')
     replace('    const auto result = eclient::compat::forwardPlacement(old_GameMode_FastBridge, args);', '    const auto result = eclient_combat_lab::placementExperiment(old_GameMode_FastBridge, args);\n    if (eclient_autouse::traceUse.load()) eclient_console::log.add("Use trace: useItemOn called (result %llu)", (unsigned long long)result);')
@@ -268,7 +281,7 @@ if combat_lab:
     path = jni / 'module_menu.h'
     menu_source = path.read_text()
     for old, new in (
-        ('CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS };', 'CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST };'),
+        ('CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, BARITONE };', 'CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, BARITONE, CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST };'),
         ('static Module combat[] = {{"Gatyo KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA_TEST},{"Auto Use",nullptr,AUTO_USE_TEST},{"Auto Totem",nullptr,AUTO_TOTEM_TEST},{"Fake Player",nullptr,FAKE_PLAYER_TEST},{"Gatyo KillAura",'),
         ('    else if (m.settings == SCHEMATIC_PREVIEW)', '    else if (m.settings == CRYSTAL_AURA_TEST) eclient_gatyo::crystalUI();\n    else if (m.settings == AUTO_USE_TEST) eclient_autouse::ui();\n    else if (m.settings == AUTO_TOTEM_TEST) eclient_gatyo::totemUI();\n    else if (m.settings == FAKE_PLAYER_TEST) eclient_fake::ui();\n    else if (m.settings == SCHEMATIC_PREVIEW)'),
     ):
@@ -276,6 +289,15 @@ if combat_lab:
         menu_source = menu_source.replace(old, new, 1)
     menu_source = menu_source.replace('*m.toggle = !active;', '*m.toggle = !active; eclient_console::log.add("Module %s %s", m.name, *m.toggle ? "enabled" : "disabled");')
     path.write_text(menu_source)
+# Build the complete upstream core from a temporary renamed copy. Apollon's
+# native game class is also named BlockSource; avoid an ODR collision without
+# modifying the preserved upstream archive.
+baritone = Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'baritone'
+core = jni / 'baritone-core'
+shutil.copytree(baritone / 'core', core, dirs_exist_ok=True)
+for f in list((core / 'include').rglob('*.hpp')) + list((core / 'src').glob('*.cpp')):
+    f.write_text(re.sub(r'\bBlockSource\b', 'PFBlockSource', f.read_text()))
+shutil.copyfile(baritone / 'baritone_adapter.h', jni / 'baritone_adapter.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'compat' / 'placement_forward.h', jni / 'placement_forward.h')
 for file in ('quick_commands.h', 'auto_use.h', 'use_state.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'automation' / file, jni / file)
@@ -284,6 +306,9 @@ for file in ('preview_adapter.h', 'anchor.h', 'mcstructure.h', 'cube_mesh.h', 'c
 for file in ('fly2.h', 'fly2.cpp', 'fly2_adapter.h', 'fly2_limits.h', 'fly2_calculated.h', 'fly2_probe.h', 'gatyo_bypass_fly.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'fly' / file, jni / file)
 m = mk.read_text().replace('LOCAL_SRC_FILES := main.cpp \\', 'LOCAL_SRC_FILES := main.cpp \\\n    cube_mesh.cpp \\\n    texture_catalog.cpp \\\n    fly2.cpp \\').replace('LOCAL_MODULE    := ReverseSigma', 'LOCAL_MODULE    := eclient_host').replace('include $(BUILD_SHARED_LIBRARY)', 'LOCAL_LDFLAGS += -Wl,-z,max-page-size=16384\ninclude $(BUILD_SHARED_LIBRARY)')
+core_sources = sorted((core / 'src').glob('*.cpp'))
+m = m.replace('LOCAL_SRC_FILES := main.cpp \\', 'LOCAL_SRC_FILES := main.cpp \\\n    ' + ' \\\n    '.join('baritone-core/src/' + f.name for f in core_sources) + ' \\', 1)
+m = m.replace('include $(BUILD_SHARED_LIBRARY)', 'LOCAL_C_INCLUDES += $(LOCAL_PATH)/baritone-core/include\ninclude $(BUILD_SHARED_LIBRARY)')
 mk.write_text(m)
 
 for file in ('gatyo_aura.h', 'gatyo_rotation.h'):

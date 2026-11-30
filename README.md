@@ -28,3 +28,5 @@ The resulting APK is `out/eclient-apollon-experimental-arm64.apk`. The old `tool
 The patched client and GUI have been exercised on a device, but not every upstream hook, feature, field layout or lifecycle is verified. Fly2 may trigger server corrections. The schematic preview is an **experimental, unverified two-block overlay**, not schematic import or a finished hologram. It does not have Minecraft's depth buffer. Back up worlds before uninstalling Minecraft: these debug APKs are re-signed, and generated keys change between builds.
 
 The original sources and bundled third-party code remain attributed in their archives and licenses. This project is not affiliated with Mojang or Microsoft.
+
+Experimental Baritone core integration and known game-bridge gaps: [docs/BARITONE_INTEGRATION.md](docs/BARITONE_INTEGRATION.md).

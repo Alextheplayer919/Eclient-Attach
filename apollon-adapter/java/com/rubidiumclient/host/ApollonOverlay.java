@@ -69,8 +69,8 @@ public final class ApollonOverlay implements Application.ActivityLifecycleCallba
                     input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
                     input.setText(Platform2.getCommandEditText(editCommand));
                     input.setSelection(input.length());
-                    new AlertDialog.Builder(activity).setTitle("Quick command (starts with /)")
-                        .setView(input).setPositiveButton("Save", (dialog, which) ->
+                    new AlertDialog.Builder(activity).setTitle(editCommand == 25 ? "Baritone command" : "Quick command (starts with /)")
+                        .setView(input).setPositiveButton(editCommand == 25 ? "Send" : "Save", (dialog, which) ->
                             Platform2.submitCommandEdit(editCommand, input.getText().toString()))
                         .setNegativeButton("Cancel", null).show();
                 }
