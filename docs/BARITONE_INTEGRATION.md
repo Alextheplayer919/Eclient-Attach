@@ -18,7 +18,7 @@ Stop or disable before using conflicting movement/combat modules. This is an
 experimental attempt, not verified gameplay; use a disposable backup world.
 
 The bridge attempts block-name reads from Apollon's existing BlockSource API,
-position and velocity movement with jumping, look rotation, Gatyo's documented
+position and experimental MoveInputComponent steering and jump, look rotation, Gatyo's documented
 start/continue/stop-destroy calls, hotbar tool selection, inventory counting,
 item-entity pickup navigation and buildBlock placement against a support block.
 Network slot changes use the existing crystal-placement equipment method. It
@@ -26,6 +26,16 @@ clears the block cache each tick; core scans and pathfinding are synchronous and
 can cause long stalls, especially `#mine` and `#valuable`. No anti-cheat or
 server support is guaranteed. Coordinates, eye height, block and item layouts,
 face selection and mining call ABIs are version-specific and need device tests.
+
+Movement no longer writes velocity or position. It converts the path direction
+into camera-relative axes and temporarily overrides candidate MoveInputComponent
+fields (+0x58/+0x5c and jump +0x98) around the original player tick, then
+conditionally restores them. A physical joystick overrides automation. These
+field meanings and whether the game samples them at that point are unverified;
+if the game rewrites or ignores them, the bot will not walk. The live console
+reports unavailable or applied input. This is not packet spoofing or proof that
+a server will accept the movement. Fly, combat rotations and other movement
+modules can still interfere and should be disabled for the initial test.
 
 Known incomplete parts, not silently removed:
 

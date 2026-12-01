@@ -5,6 +5,7 @@ on:
     paths:
       - apollon-adapter/baritone/**
       - tests/baritone_prepare_test.py
+      - tests/baritone_movement_test.cpp
       - apollon-adapter/combat-lab/**
       - tests/combat_lab_test.cpp
       - tests/gatyo_combat_test.cpp
@@ -54,6 +55,8 @@ jobs:
         run: |
           make -C apollon-adapter/baritone/core test
           python3 tests/baritone_prepare_test.py
+          g++ -std=c++17 -Wall -Wextra -Werror tests/baritone_movement_test.cpp -o "$RUNNER_TEMP/baritone-movement-test"
+          "$RUNNER_TEMP/baritone-movement-test"
           python3 tests/check_module_menu.py
           g++ -std=c++17 -pthread -Wall -Wextra -Werror tests/gatyo_aura_test.cpp -o "$RUNNER_TEMP/gatyo-aura-test"
           "$RUNNER_TEMP/gatyo-aura-test"

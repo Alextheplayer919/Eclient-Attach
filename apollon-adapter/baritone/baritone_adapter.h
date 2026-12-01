@@ -5,6 +5,7 @@
 #include "pf/controller.hpp"
 #include "pf/cache.hpp"
 #include "pf/toolinfo.hpp"
+#include "movement_input.h"
 #include <atomic>
 #include <mutex>
 #include <string>
@@ -14,7 +15,8 @@ static std::atomic<bool> enabled{false};
 static std::atomic<int> editRequest{0};
 static std::mutex commandMutex;
 static std::string pending, status="Idle";
-static std::atomic<float> walkSpeed{.16f};
+static std::atomic<float> walkStrength{1.f};
+static eclient_baritone_input::Axes requested;
 static std::string normalise(const std::string& n){
     if(n.empty())return "minecraft:air";
     auto p=n.find(':');if(p!=std::string::npos)return n;
@@ -47,16 +49,17 @@ public:
     int selected()const{if(!player)return -1;auto* pi=*reinterpret_cast<char**>(reinterpret_cast<char*>(player)+1392);return pi?*reinterpret_cast<int*>(pi+16):-1;}
     void select(int n){if(!player || !inventory() || n<0 || n>=9)return;auto* pi=*reinterpret_cast<char**>(reinterpret_cast<char*>(player)+1392);if(!pi)return;*reinterpret_cast<int*>(pi+16)=n;eclient_gatyo::sendEquipment(player,ci,inventory(),n);}
     bool moveTo(const BlockPos& to) override {
-        if(!player || !player->getPosition())return false;
-        auto* p=player->getPosition();auto* v=reinterpret_cast<vec3_t*>(reinterpret_cast<char*>(p)+24);
+        if(!player || !player->getPosition() || !player->getRotation())return false;
+        auto* p=player->getPosition();
         float dx=to.x+.5f-p->x,dz=to.z+.5f-p->z,d=std::sqrt(dx*dx+dz*dz);
         float feet=p->y-1.62f;
-        if(d<.23f && std::abs(feet-to.y)<.8f){if(moving){v->x=0;v->z=0;}moving=false;return true;}
-        if(d>.001f){float speed=std::min(walkSpeed.load(),d*.5f);v->x=dx/d*speed;v->z=dz/d*speed;moving=true;}
-        if(to.y>feet+.35f && std::abs(v->y)<.15f)v->y=.42f;
+        if(d<.23f && std::abs(feet-to.y)<.8f){stopMovement();return true;}
+        requested=eclient_baritone_input::toward(dx,dz,player->getRotation()->y,
+                                                to.y>feet+.35f,walkStrength.load());
+        moving=requested.active;
         return false;
     }
-    void stopMovement(){if(moving && player && player->getPosition()){auto* v=reinterpret_cast<vec3_t*>(reinterpret_cast<char*>(player->getPosition())+24);v->x=0;v->z=0;}moving=false;}
+    void stopMovement(){requested={};moving=false;}
     void lookAt(const BlockPos& p)override{
         if(!player || !player->getPosition() || !player->getRotation())return;
         auto* eye=player->getPosition();float x=p.x+.5f-eye->x,y=p.y+.5f-eye->y,z=p.z+.5f-eye->z;
@@ -130,13 +133,52 @@ static std::unique_ptr<BotController> bot;
 static std::string getStatus(){std::lock_guard<std::mutex> lock(commandMutex);return status;}
 static void submit(const std::string& text){std::lock_guard<std::mutex> lock(commandMutex);if(text.size()<=256)pending=text;}
 static void setStatus(const std::string& text){std::lock_guard<std::mutex> lock(commandMutex);status=text;}
+// Override candidate MoveInputComponent axes only during the original player
+// tick; restore untouched fields afterwards. No velocity or position writes.
+struct InputOverride { std::uintptr_t move=0; float oldX=0,oldY=0,newX=0,newY=0; std::uint8_t oldJump=0,newJump=0; bool applied=false; };
+template<class T> static bool writeInput(std::uintptr_t addr,const T& value){
+    iovec local{const_cast<T*>(&value),sizeof(T)},remote{reinterpret_cast<void*>(addr),sizeof(T)};
+    return syscall(__NR_process_vm_writev,getpid(),&local,1,&remote,1,0)==static_cast<ssize_t>(sizeof(T));
+}
+static InputOverride beginInput(LocalPlayer* p){
+    InputOverride saved;
+    if(!enabled.load() || !p || !requested.active)return saved;
+    eclient::fly2::probe::Raw sample;
+    if(!eclient::fly2::probe::sample(reinterpret_cast<std::uintptr_t>(p),sample)){
+        static bool warned=false;if(!warned){warned=true;eclient_console::log.add("Baritone: movement input unavailable");}return saved;
+    }
+    // Let the player's joystick take priority instead of fighting manual input.
+    if(std::abs(sample.snapshot.input.strafe)>.08f || std::abs(sample.snapshot.input.forward)>.08f)return saved;
+    saved.move=eclient::fly2::probe::component(reinterpret_cast<std::uintptr_t>(p));
+    if(!saved.move)return saved;
+    saved.oldX=sample.snapshot.input.strafe;saved.oldY=sample.snapshot.input.forward;
+    saved.oldJump=static_cast<std::uint8_t>(sample.jump);
+    saved.newX=requested.strafe;saved.newY=requested.forward;
+    saved.newJump=static_cast<std::uint8_t>(requested.jump || saved.oldJump);
+    bool x=writeInput(saved.move+0x58,saved.newX);
+    bool y=x && writeInput(saved.move+0x5c,saved.newY);
+    bool j=y && writeInput(saved.move+0x98,saved.newJump);
+    if(!j){if(y)writeInput(saved.move+0x5c,saved.oldY);if(x)writeInput(saved.move+0x58,saved.oldX);
+        static bool warned=false;if(!warned){warned=true;eclient_console::log.add("Baritone: movement input write failed");}return {};}
+    saved.applied=true;
+    static bool reported=false;if(!reported){reported=true;eclient_console::log.add("Baritone: candidate movement input applied (device validation needed)");}
+    return saved;
+}
+template<class T> static void restoreInput(std::uintptr_t addr,T before,T injected){
+    T current;if(eclient::fly2::probe::read(addr,current) && current==injected)writeInput(addr,before);
+}
+static void endInput(LocalPlayer* p,const InputOverride& s){
+    if(!s.applied || !p || eclient::fly2::probe::component(reinterpret_cast<std::uintptr_t>(p))!=s.move)return;
+    restoreInput(s.move+0x58,s.oldX,s.newX);restoreInput(s.move+0x5c,s.oldY,s.newY);restoreInput(s.move+0x98,s.oldJump,s.newJump);
+}
 static void resetWorld(){
     enabled.store(false);bot.reset();cache.clear();executor.breaking=false;executor.moving=false;executor.oldSlot=executor.toolSlot=-1;
-    executor.player=nullptr;executor.game=nullptr;executor.region=nullptr;executor.actors=nullptr;source.region=nullptr;
+    executor.player=nullptr;executor.game=nullptr;executor.region=nullptr;executor.actors=nullptr;source.region=nullptr;requested={};
     std::lock_guard<std::mutex> lock(commandMutex);pending.clear();status="Idle";
 }
 static void tick(LocalPlayer* p,GameMode* gm,::BlockSource* region,void* ci,const std::vector<Mob*>& actors){
     if(!p || !gm || !region || !p->getPosition()){resetWorld();return;}
+    requested={};
     executor.player=p;executor.game=gm;executor.region=region;executor.ci=ci;executor.actors=&actors;source.region=region;
     if(!bot)bot=std::make_unique<BotController>();
     std::string command;{std::lock_guard<std::mutex> lock(commandMutex);command.swap(pending);}
@@ -154,7 +196,7 @@ static void tick(LocalPlayer* p,GameMode* gm,::BlockSource* region,void* ci,cons
 }
 static void ui(){
     bool b=enabled.load();if(ImGui::Checkbox("Baritone automation (experimental)",&b))enabled.store(b);
-    float speed=walkSpeed.load();if(ImGui::SliderFloat("Walking speed##baritone",&speed,.05f,.4f,"%.2f"))walkSpeed.store(speed);
+    float strength=walkStrength.load();if(ImGui::SliderFloat("Movement input##baritone",&strength,.2f,1.f,"%.2f"))walkStrength.store(strength);
     if(ImGui::Button("Enter Baritone command"))editRequest.store(1);
     if(ImGui::Button("Stop Baritone")){submit("#stop");enabled.store(false);}
     ImGui::TextWrapped("%s",getStatus().c_str());

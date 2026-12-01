@@ -199,7 +199,7 @@ combat_lab = os.environ.get('ECLIENT_COMBAT_LAB', '1') != '0'
 if combat_lab:
     replace('#include "gatyo_aura.h"', '#define ECLIENT_COMBAT_LAB 1\n#include "combat_lab.h"\n#include "gatyo_combat.h"\n#include "auto_use.h"\n#include "baritone_adapter.h"\n#include "gatyo_fake.h"\n#include "gatyo_aura.h"')
     replace('\tA64HookFunction((void *)getAbsoluteAddress(MineLib, Offsets64::NormalTick)', '\teclient_fake::install();\n\tA64HookFunction((void *)getAbsoluteAddress(MineLib, Offsets64::NormalTick)')
-    replace('    void* result = old_NormalTick(player);', '    if (!gameReady) { eclient_autouse::resetWorld(); eclient_combat_lab::cancelIfArmed(); eclient_gatyo::leaveWorld(); eclient_fake::resetWorld(); eclient_baritone::resetWorld(); }\n    void* result = old_NormalTick(player);')
+    replace('    void* result = old_NormalTick(player);', '    if (!gameReady) { eclient_autouse::resetWorld(); eclient_combat_lab::cancelIfArmed(); eclient_gatyo::leaveWorld(); eclient_fake::resetWorld(); eclient_baritone::resetWorld(); }\n    auto baritoneInput = gameReady ? eclient_baritone::beginInput(player) : eclient_baritone::InputOverride{};\n    void* result = old_NormalTick(player);\n    eclient_baritone::endInput(player, baritoneInput);')
     replace('    eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors);', '    eclient_baritone::tick(thiz, myGameMode, myBlockSource, CI, actors);\n    eclient_fake::tick(thiz, myLevel, myBlockSource, playerPos, actors);\n    eclient_autouse::tick(thiz, myGameMode, CI);\n    if (!eclient_autouse::busy()) eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors);\n    else if (eclient_gatyo::cpvpActive()) eclient_gatyo::cpvpTrack(0, {});\n    if (!eclient_autouse::busy() && !eclient_gatyo::cpvpActive()) eclient_combat_lab::tick(thiz, myGameMode, playerPos, actors);\n    vec3_t eclientFakeTarget;\n    bool eclientHasFakeTarget = eclient_fake::target(eclientFakeTarget);\n    if (!eclient_autouse::busy()) { eclient_gatyo::tick(thiz, myLevel, myGameMode, myBlockSource, playerPos, CI, eclientHasFakeTarget ? &eclientFakeTarget : nullptr); eclient_gatyo::cpvpTick(thiz, myGameMode, myBlockSource, playerPos, CI, actors); } else { eclient_gatyo::tryTotem(thiz); }')
     replace('if (mobAura) {', 'if (mobAura && !eclient_gatyo::cpvpActive() && !eclient_autouse::busy()) {')
     replace('if (killAura) {', 'if (killAura && !eclient_gatyo::cpvpActive() && !eclient_autouse::busy()) {')
@@ -297,7 +297,8 @@ core = jni / 'baritone-core'
 shutil.copytree(baritone / 'core', core, dirs_exist_ok=True)
 for f in list((core / 'include').rglob('*.hpp')) + list((core / 'src').glob('*.cpp')):
     f.write_text(re.sub(r'\bBlockSource\b', 'PFBlockSource', f.read_text()))
-shutil.copyfile(baritone / 'baritone_adapter.h', jni / 'baritone_adapter.h')
+for file in ('baritone_adapter.h', 'movement_input.h'):
+    shutil.copyfile(baritone / file, jni / file)
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'compat' / 'placement_forward.h', jni / 'placement_forward.h')
 for file in ('quick_commands.h', 'auto_use.h', 'use_state.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'automation' / file, jni / file)
