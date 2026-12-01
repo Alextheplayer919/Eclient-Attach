@@ -6,6 +6,7 @@
 #include "pf/cache.hpp"
 #include "pf/toolinfo.hpp"
 #include "movement_input.h"
+#include "chat_commands.h"
 #include <atomic>
 #include <mutex>
 #include <string>
@@ -133,6 +134,49 @@ static std::unique_ptr<BotController> bot;
 static std::string getStatus(){std::lock_guard<std::mutex> lock(commandMutex);return status;}
 static void submit(const std::string& text){std::lock_guard<std::mutex> lock(commandMutex);if(text.size()<=256)pending=text;}
 static void setStatus(const std::string& text){std::lock_guard<std::mutex> lock(commandMutex);status=text;}
+// Hook outgoing PacketSender::send before serialization. The type check is the
+// known TextPacket::write vtable slot, not a guess based on arbitrary packet data.
+static eclient_baritone_chat::Queue chatQueue;
+using SendPacket=void(*)(void*,void*);
+static SendPacket originalSend=nullptr;
+static void outgoingPacket(void* sender,void* packet){
+    if(packet && !panic){
+        std::uintptr_t vtable=0,write=0;
+        if(eclient::fly2::probe::read(reinterpret_cast<std::uintptr_t>(packet),vtable) &&
+           eclient::fly2::probe::read(vtable+7*sizeof(void*),write) &&
+           write==eclient_gatyo::base()+0xa4a7a20){
+            auto* data=static_cast<char*>(packet);
+            if(static_cast<unsigned char>(data[44])==1){
+                const auto& message=*reinterpret_cast<const std::string*>(data+72);
+                if(eclient_baritone_chat::isCommand(message)){chatQueue.push(message);return;}
+            }
+        }
+    }
+    if(originalSend)originalSend(sender,packet);
+}
+static void installChat(void* ci){
+#if defined(__aarch64__)
+    if(originalSend || !ci)return;
+    std::uintptr_t vtable=0,getSender=0,senderVtable=0,send=0;
+    auto addr=reinterpret_cast<std::uintptr_t>(ci);
+    if(!eclient::fly2::probe::read(addr,vtable) || !eclient::fly2::probe::read(vtable+2400,getSender) || !getSender)return;
+    auto sender=reinterpret_cast<void*(*)(void*)>(getSender)(ci);if(!sender)return;
+    if(!eclient::fly2::probe::read(reinterpret_cast<std::uintptr_t>(sender),senderVtable) ||
+       !eclient::fly2::probe::read(senderVtable+24,send) || !send)return;
+    A64HookFunction(reinterpret_cast<void*>(send),reinterpret_cast<void*>(outgoingPacket),reinterpret_cast<void**>(&originalSend));
+    eclient_console::log.add("Baritone: chat hook %s",originalSend?"installed":"failed");
+#endif
+}
+static void say(LocalPlayer* player,const std::string& text){if(player)player->displayClientMessage("[E-Client] "+text,"");}
+static void help(LocalPlayer* player){
+    say(player,"Baritone commands (local):");
+    say(player,"#on / #off - enable or pause; #stop - clear tasks; #status - current task.");
+    say(player,"#goto <x> <y> <z> - walk near coordinates.");
+    say(player,"#mine <block> [count] - mine and collect; #chop <log> [count] - chop trees.");
+    say(player,"#valuable <minimum value> [count] - mine valuable blocks; #help - this list.");
+    say(player,"Example: #mine diamond_ore 3. Movement and mining are experimental.");
+}
+
 // Override candidate MoveInputComponent axes only during the original player
 // tick; restore untouched fields afterwards. No velocity or position writes.
 struct InputOverride { std::uintptr_t move=0; float oldX=0,oldY=0,newX=0,newY=0; std::uint8_t oldJump=0,newJump=0; bool applied=false; };
@@ -172,7 +216,7 @@ static void endInput(LocalPlayer* p,const InputOverride& s){
     restoreInput(s.move+0x58,s.oldX,s.newX);restoreInput(s.move+0x5c,s.oldY,s.newY);restoreInput(s.move+0x98,s.oldJump,s.newJump);
 }
 static void resetWorld(){
-    enabled.store(false);bot.reset();cache.clear();executor.breaking=false;executor.moving=false;executor.oldSlot=executor.toolSlot=-1;
+    enabled.store(false);bot.reset();cache.clear();chatQueue.clear();executor.breaking=false;executor.moving=false;executor.oldSlot=executor.toolSlot=-1;
     executor.player=nullptr;executor.game=nullptr;executor.region=nullptr;executor.actors=nullptr;source.region=nullptr;requested={};
     std::lock_guard<std::mutex> lock(commandMutex);pending.clear();status="Idle";
 }
@@ -181,6 +225,21 @@ static void tick(LocalPlayer* p,GameMode* gm,::BlockSource* region,void* ci,cons
     requested={};
     executor.player=p;executor.game=gm;executor.region=region;executor.ci=ci;executor.actors=&actors;source.region=region;
     if(!bot)bot=std::make_unique<BotController>();
+    installChat(ci);
+    auto rejected=chatQueue.takeRejected();if(rejected)say(p,"Command too long or queue full; please retry.");
+    std::string chat=chatQueue.pop();
+    if(!chat.empty()){
+        auto parsed=parseCommand(chat);
+        if(parsed.kind==Command::Kind::Help){help(p);setStatus("Help shown in chat");}
+        else if(parsed.kind==Command::Kind::Unknown){say(p,"Error: "+parsed.error+". Type #help for commands.");}
+        else if(!enabled.load() && (parsed.kind==Command::Kind::Mine || parsed.kind==Command::Kind::Chop || parsed.kind==Command::Kind::Valuable || parsed.kind==Command::Kind::Goto)){
+            say(p,"Baritone is disabled. Type #on first (or enable it in ClickGUI).");
+        }else{
+            if(parsed.kind==Command::Kind::On)enabled.store(true);
+            auto reply=parsed.kind==Command::Kind::Status?bot->status(context):bot->handle(chat,context);
+            setStatus(reply);say(p,reply);eclient_console::log.add("Baritone: %s",reply.c_str());
+        }
+    }
     std::string command;{std::lock_guard<std::mutex> lock(commandMutex);command.swap(pending);}
     if(!command.empty()) {auto reply=bot->handle(command,context);setStatus(reply);eclient_console::log.add("Baritone: %s",reply.c_str());}
     if(!enabled.load() || !bot->enabled() || bot->idle()){
@@ -190,7 +249,7 @@ static void tick(LocalPlayer* p,GameMode* gm,::BlockSource* region,void* ci,cons
         // Invalidate between ticks so actual world changes cannot remain cached.
         cache.clear();context.pathSettings.maxNodes=12000;
         TaskState result=bot->tick(context);executor.tick();
-        if(result!=TaskState::Running){executor.stopBreak();executor.stopMovement();if(result==TaskState::Failed)bot->handle("#stop",context);setStatus(result==TaskState::Success?"Task complete":"Task failed");eclient_console::log.add("Baritone: %s",result==TaskState::Success?"task complete":"task failed");}
+        if(result!=TaskState::Running){executor.stopBreak();executor.stopMovement();if(result==TaskState::Failed)bot->handle("#stop",context);setStatus(result==TaskState::Success?"Task complete":"Task failed");say(p,result==TaskState::Success?"Task complete":"Task failed");eclient_console::log.add("Baritone: %s",result==TaskState::Success?"task complete":"task failed");}
     }
     executor.player=nullptr;executor.game=nullptr;executor.region=nullptr;executor.actors=nullptr;source.region=nullptr;
 }

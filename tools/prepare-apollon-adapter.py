@@ -297,7 +297,7 @@ core = jni / 'baritone-core'
 shutil.copytree(baritone / 'core', core, dirs_exist_ok=True)
 for f in list((core / 'include').rglob('*.hpp')) + list((core / 'src').glob('*.cpp')):
     f.write_text(re.sub(r'\bBlockSource\b', 'PFBlockSource', f.read_text()))
-for file in ('baritone_adapter.h', 'movement_input.h'):
+for file in ('baritone_adapter.h', 'movement_input.h', 'chat_commands.h'):
     shutil.copyfile(baritone / file, jni / file)
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'apollon-adapter' / 'compat' / 'placement_forward.h', jni / 'placement_forward.h')
 for file in ('quick_commands.h', 'auto_use.h', 'use_state.h'):

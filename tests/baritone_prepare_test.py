@@ -28,4 +28,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert 'class PFBlockSource' in (jni/'baritone-core/include/pf/blockregistry.hpp').read_text()
         assert 'class BlockSource' in (root/'apollon-adapter/baritone/core/include/pf/blockregistry.hpp').read_text()
         assert (jni/'baritone-core/mobile-pack/manifest.json').exists()
+        assert (jni/'chat_commands.h').exists()
+        if enabled == '1':
+            assert '#include "baritone_adapter.h"' in (jni/'main.cpp').read_text()
 print('Baritone preparation passed in both build modes')

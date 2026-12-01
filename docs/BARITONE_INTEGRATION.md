@@ -11,7 +11,12 @@ Apollon's Minecraft class. The standalone upstream copy is unchanged. Run
 That pack uses scripting/teleports and is not loaded by the C++ client.
 
 In ClickGUI, open Building → Baritone, enable the experimental automation and
-enter a command using the button. The core accepts `#goto x y z`, `#mine block
+enter a command using the button, or type it in Minecraft chat. Type `#help`
+in chat for a local description; `#on` enables automation and `#off` pauses it.
+An experimental outgoing packet hook attempts to consume `#` messages before
+they reach the server; this is not yet verified on-device, so do not type private
+content as a command. The hook and its vtable layout are version-specific and
+it may fail to intercept chat on a particular connection. The core accepts `#goto x y z`, `#mine block
 [count]`, `#chop log [count]`, `#valuable min [count]`, `#status`, `#stop`,
 `#on`, `#off` and `#help`. Results go to the module page and live console.
 Stop or disable before using conflicting movement/combat modules. This is an
