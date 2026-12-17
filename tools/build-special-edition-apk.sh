@@ -39,9 +39,16 @@ STEP='5/9 prepare-special-edition overlay'
 python3 "$ROOT/tools/prepare-special-edition.py" "$JNI"
 
 STEP='6/9 ndk-build'
-"$NDK/ndk-build" NDK_PROJECT_PATH="$WORK" APP_BUILD_SCRIPT="$JNI/Android.mk" \
+NLOG="$WORK/ndk-build.log"
+if ! "$NDK/ndk-build" NDK_PROJECT_PATH="$WORK" APP_BUILD_SCRIPT="$JNI/Android.mk" \
  NDK_APPLICATION_MK="$JNI/Application.mk" APP_ABI=arm64-v8a \
- NDK_LIBS_OUT="$WORK/libs" NDK_OUT="$WORK/obj" -j"$(getconf _NPROCESSORS_ONLN)"
+ NDK_LIBS_OUT="$WORK/libs" NDK_OUT="$WORK/obj" -j"$(getconf _NPROCESSORS_ONLN)" >"$NLOG" 2>&1; then
+  echo '::error::[special-edition] ndk-build failed; compiler error lines follow:'
+  grep -E "error:" "$NLOG" | head -12 | while IFS= read -r line; do echo "::error::${line:0:450}"; done
+  tail -3 "$NLOG" | while IFS= read -r line; do echo "::error::ndk-tail: ${line:0:450}"; done
+  exit 2
+fi
+tail -3 "$NLOG"
 
 STEP='7/9 JNI symbol check'
 mapfile -t NM_TOOLS < <(find "$NDK/toolchains/llvm/prebuilt" -path '*/bin/llvm-nm' -type f -print)
