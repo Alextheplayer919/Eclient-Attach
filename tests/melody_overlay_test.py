@@ -73,7 +73,8 @@ def assert_overlay(jni: Path, combat_lab: bool) -> None:
     assert 'MELODY_KILL_AURA, MELODY_FLY };' in mm
     assert '{"Melody KillAura",nullptr,MELODY_KILL_AURA}' in mm
     assert '{"Melody Fly",nullptr,MELODY_FLY}' in mm
-    assert 'namespace eclient_melody { void killauraUI(); void flyUI(); }' in mm
+    assert ('}\nnamespace eclient_melody { void killauraUI(); void flyUI(); }\n'
+            'namespace eclient_module_menu {') in mm
     assert ('if (m.settings == MELODY_KILL_AURA) eclient_melody::killauraUI();\n'
             '    else if (m.settings == MELODY_FLY) eclient_melody::flyUI();') in mm
 

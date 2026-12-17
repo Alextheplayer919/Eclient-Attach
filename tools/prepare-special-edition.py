@@ -149,9 +149,15 @@ patch(mm, mm_text,
       '{"Strafe",&strafe,SIMPLE},{"No Drowning",&offDrown,SIMPLE}',
       '{"Strafe",&strafe,SIMPLE},{"No Drowning",&offDrown,SIMPLE},{"Melody Fly",nullptr,MELODY_FLY}')
 mm_text = mm.read_text()
+# The declaration must be at GLOBAL scope: module_menu.h wraps everything in
+# namespace eclient_module_menu, and a nested declaration would create
+# eclient_module_menu::eclient_melody::killauraUI — a symbol that never
+# exists (the first CI failure was exactly that undefined reference).
 patch(mm, mm_text,
       'static bool page(int category) {',
+      '}\n'
       'namespace eclient_melody { void killauraUI(); void flyUI(); }\n'
+      'namespace eclient_module_menu {\n'
       'static bool page(int category) {')
 mm_text = mm.read_text()
 patch(mm, mm_text,
