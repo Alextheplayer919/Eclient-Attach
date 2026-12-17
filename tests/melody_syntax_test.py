@@ -109,6 +109,7 @@ int main() {
     // Instantiate the dispatch surface so signatures are fully checked.
     (void)eclient_melody::killaura;
     (void)eclient_melody::fly;
+    (void)melody::getPlayerInventory(nullptr);
     return 0;
 }
 '''

@@ -20,8 +20,11 @@
 //     eclient_melody::authPacket, using the same packet offsets the tree's
 //     aura uses (0x2c pitch / 0x30 yaw / 0x40 head).
 // NOT ported (no verified mobile facility yet):
-//   - best-weapon-slot switching (inventory field offsets are not established
-//     in this tree — see docs/INTERNALCPP_COMBAT_LEADS.md)
+//   - automatic best-weapon selection (Melody's getBestWeaponSlot walks
+//     Inventory::getItemStack; the PlayerInventory -> Inventory offset is not
+//     established yet, so Switch=Full uses a manual hotbar slot setting)
+//   - Melody's Silent switch mode (local switch + MobEquipmentPacket +
+//     restore — needs the ClientInstance -> loopbackPacketSender offset)
 //   - wall/visibility range (BlockSource::getSeenPercent not available)
 //   - the 2D range-circle / target visuals (worldToScreen camera math differs)
 //
@@ -48,7 +51,8 @@ public:
     int Mode = 0;               // 0 Single, 1 Multi (Melody's Mode)
     int rotMode = 1;            // 0 None, 1 Silent packet (subset of Melody's modes)
     vec2_t rotAngle;
-    int switchMode = 0;         // kept for parity; unused (inventory not ported)
+    int switchMode = 0;         // 0 None, 1 Full (Melody's Silent waits for the packet sender offset)
+    int weaponSlot = 0;         // hotbar slot for Switch=Full until auto best-weapon lands
     bool attackMob = false;
     bool hurttime = false;
     int attackDelay = 2;
@@ -60,6 +64,8 @@ public:
         addSlider<float>("Target Range", "Players/Mobs have range lower than this will be targeted", ValueType::FLOAT_T, &targetRange, 3.f, 12.f);
         addEnumSetting("Mode", "NULL", { "Single", "Multi" }, &Mode);
         addEnumSetting("Rotation", "NULL", { "None", "Silent" }, &rotMode);
+        addEnumSetting("Switch", "NULL", { "None", "Full" }, &switchMode);
+        addSlider<int>("Weapon slot", "Hotbar slot used when Switch is Full (auto best-weapon needs the inventory offset)", ValueType::INT_T, &weaponSlot, 0, 8);
         addBoolCheck("Attack Mob", "If u want attack mob or not", &attackMob);
         addBoolCheck("Hurttime check", "NULL", &hurttime);
         addSlider<int>("Attack delay", "NULL", ValueType::INT_T, &attackDelay, 0, 20);
@@ -162,8 +168,19 @@ public:
         if (targetList.empty()) return;
 
         if (attackDelayTick >= attackDelay) {
-            // (Weapon-slot switching not ported: no verified mobile inventory
-            // offsets in this tree. Attacks use the currently held item.)
+            // Melody's switchMode "Full": switch to the weapon slot and keep
+            // it, like a real player tap. The automatic best-weapon search
+            // (Melody's getBestWeaponSlot over Inventory::getItemStack)
+            // additionally needs the PlayerInventory -> Inventory offset,
+            // so the slot is a manual setting until then. switchMode "Silent"
+            // (local switch + MobEquipmentPacket + restore) waits for the
+            // loopback packet sender offset.
+            auto* plrInv = melody::getPlayerInventory(localPlayer);
+            if (switchMode == 1 && plrInv) {
+                const int slot = weaponSlot;
+                const int current = plrInv->getSelectedSlot();
+                if (slot >= 0 && slot < 9 && slot != current) plrInv->setSelectedSlot(slot);
+            }
             if (Mode == 1) {
                 for (Actor* target : targetList) attack(localPlayer, game, target);
             } else {

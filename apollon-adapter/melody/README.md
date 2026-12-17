@@ -53,6 +53,18 @@ The rule of the experiment: **take Melody's C++ logic, use Gatyo's hooks.**
 - The 2D range-circle and target visuals (PC `worldToScreen` camera plumbing).
 - Config persistence for Melody settings (session-only for now).
 
+## Corroborated offsets wired in
+
+- **Player → PlayerInventory\*: +0x570** and **PlayerInventory → selectedSlot: +0x10**
+  (user device/source analysis, rated strongly supported; +0x10 matches
+  Melody's PC SDK verbatim). Wired through `melody::getPlayerInventory` /
+  `MelodyPlayerInventory` and used by the Killaura's Switch=Full mode.
+- Automatic best-weapon selection still waits for the PlayerInventory →
+  Inventory\* offset; the Silent switch mode still waits for the
+  ClientInstance → loopbackPacketSender offset.
+- `BlockSource::getSeenPercent` was not found as a standalone function;
+  `wallRange` remains parity-only.
+
 ## Fallback behavior
 
 - **Gatyo Fly is the fallback flight.** Melody Fly stands down whenever Gatyo

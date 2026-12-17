@@ -17,6 +17,7 @@
 // include guards and must not be re-included here.
 
 #include <vector>
+#include <cstdint>
 
 namespace melody {
 
@@ -85,6 +86,26 @@ static struct Context {
 [[maybe_unused]] static const vec3_t& playerPos() {
     static const vec3_t zero;
     return ctx.playerPos ? *ctx.playerPos : zero;
+}
+
+// --- Inventory (user-corroborated offsets, 1.21.111 ARM64) ---------------------------
+// Player -> PlayerInventory*: +0x570, PlayerInventory -> selectedSlot: +0x10.
+// Provenance: user device/source analysis rated "strongly supported";
+// selectedSlot +0x10 matches Melody's PC SDK (PlayerInventory.h BUILD_ACCESS)
+// verbatim. Pointer/field values only — no method ABI involved.
+class MelodyPlayerInventory {
+public:
+    int getSelectedSlot() const {
+        return *reinterpret_cast<const int*>(reinterpret_cast<uintptr_t>(this) + 0x10);
+    }
+    void setSelectedSlot(int slot) {
+        *reinterpret_cast<int*>(reinterpret_cast<uintptr_t>(this) + 0x10) = slot;
+    }
+};
+
+[[maybe_unused]] static MelodyPlayerInventory* getPlayerInventory(LocalPlayer* player) {
+    if (!player) return nullptr;
+    return *reinterpret_cast<MelodyPlayerInventory**>(reinterpret_cast<uintptr_t>(player) + 0x570);
 }
 
 // --- Input and motion ---------------------------------------------------------------
