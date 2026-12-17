@@ -1,4 +1,5 @@
 name: Build Melody special edition APK
+# Special edition build: Melody PC-port modules on the standard Apollon pipeline.
 on:
   workflow_dispatch:
   push:
