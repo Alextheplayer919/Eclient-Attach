@@ -50,13 +50,25 @@ jobs:
         run: tools/build-special-edition-apk.sh "$RUNNER_TEMP/minecraft/Minecraft-1.21.111-arm64-v8a.apk"
       - name: Verify Melody modules are packaged
         run: |
+          # Byte-scan anchors are the LONG strings only: short literals
+          # (module names like b'Melody KillAura') can be materialized as
+          # register immediates by clang -O2 when building std::string
+          # members, leaving no scannable bytes in .rodata — the first CI run
+          # failed exactly that way while the code was present. Strings of
+          # 40+ chars cannot be immediate-materialized and must be in .rodata
+          # whenever the modules are linked in.
           python3 - <<'PYCODE'
           import zipfile
           with zipfile.ZipFile('out/eclient-melody-special-arm64.apk') as apk:
               native = apk.read('lib/arm64-v8a/libeclient_host.so')
-              for label in (b'Melody KillAura', b'Melody Fly', b'Gatyo Fly (fallback)'):
+              for label in (
+                  b'Melody PC port: auto attack players/mobs around you.',       # Killaura description
+                  b'Melody PC port: velocity flight (experimental).',            # Fly description
+                  b'Melody PC port (special edition test). Module logic from the Melody 1.20.51 Windows client',  # Melody page text
+                  b'Melody Fly stands down while Gatyo Fly or Fly2 is enabled. Velocity writes can trigger server corrections.',  # fallback note
+              ):
                   if label not in native:
-                      raise SystemExit('Missing Melody special-edition label in packaged native library: ' + repr(label))
+                      raise SystemExit('Missing Melody special-edition anchor in packaged native library: ' + repr(label))
           print('Melody special-edition modules are packaged.')
           PYCODE
       - name: Upload special edition APK
