@@ -125,5 +125,40 @@ else:
         '            case 9: eclient_melody::ui(); break;',
     )
 
+# 8. Module lists: register the ported modules in the Combat and Movement
+# lists themselves (a nullptr toggle opens the settings panel, like the Gatyo
+# KillAura row). module_menu.h is included BEFORE the melody headers in
+# main.cpp, so the dispatch needs forward declarations here and non-static
+# definitions in melody_integration.h.
+mm = jni / 'module_menu.h'
+mm_text = mm.read_text()
+if combat_lab:
+    patch(mm, mm_text,
+          'CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST };',
+          'CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST, MELODY_KILL_AURA, MELODY_FLY };')
+else:
+    patch(mm, mm_text,
+          'CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS };',
+          'CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, MELODY_KILL_AURA, MELODY_FLY };')
+mm_text = mm.read_text()
+patch(mm, mm_text,
+      '{"Anti Bot",&antiBot,SIMPLE}};',
+      '{"Anti Bot",&antiBot,SIMPLE},{"Melody KillAura",nullptr,MELODY_KILL_AURA}};')
+mm_text = mm.read_text()
+patch(mm, mm_text,
+      '{"Strafe",&strafe,SIMPLE},{"No Drowning",&offDrown,SIMPLE}',
+      '{"Strafe",&strafe,SIMPLE},{"No Drowning",&offDrown,SIMPLE},{"Melody Fly",nullptr,MELODY_FLY}')
+mm_text = mm.read_text()
+patch(mm, mm_text,
+      'static bool page(int category) {',
+      'namespace eclient_melody { void killauraUI(); void flyUI(); }\n'
+      'static bool page(int category) {')
+mm_text = mm.read_text()
+patch(mm, mm_text,
+      '    if (m.settings == QUICK_COMMANDS) eclient_quick_commands::ui();',
+      '    if (m.settings == MELODY_KILL_AURA) eclient_melody::killauraUI();\n'
+      '    else if (m.settings == MELODY_FLY) eclient_melody::flyUI();\n'
+      '    else if (m.settings == QUICK_COMMANDS) eclient_quick_commands::ui();')
+
 print('Melody special-edition overlay applied'
       + (' (combat-lab variant)' if combat_lab else ' (plain variant)'))

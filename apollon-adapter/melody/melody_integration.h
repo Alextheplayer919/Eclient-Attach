@@ -146,20 +146,29 @@ static void drawModuleRow(melody::Module* module) {
     ImGui::Separator();
 }
 
-[[maybe_unused]] static void ui() {
-    ImGui::TextWrapped("Melody PC port (special edition test). Module logic from the Melody 1.20.51 Windows client; hooks, offsets and input come from this tree. Unverified on device.");
-    ImGui::Separator();
-
+// Per-module entry points, dispatched from module_menu.h's settings panel
+// (the Combat/Movement module lists). Non-static on purpose: module_menu.h
+// forward-declares them and is included earlier in the single translation
+// unit. Each one carries its own enable checkbox, like eclient_gatyo_aura::ui().
+void killauraUI() {
     drawModuleRow(&killaura);
     ImGui::Text("Targets: %d", (int)killaura.targetList.size());
-    ImGui::Separator();
+}
 
+void flyUI() {
     drawModuleRow(&fly);
-
     // The fallback, one click away.
     bool gatyoOn = eclient_bypass_fly::gatoFly;
     if (ImGui::Checkbox("Gatyo Fly (fallback)", &gatyoOn)) eclient_bypass_fly::gatoFly = gatyoOn;
     ImGui::TextWrapped("Melody Fly stands down while Gatyo Fly or Fly2 is enabled. Velocity writes can trigger server corrections.");
+}
+
+[[maybe_unused]] static void ui() {
+    ImGui::TextWrapped("Melody PC port (special edition test). Module logic from the Melody 1.20.51 Windows client; hooks, offsets and input come from this tree. Unverified on device.");
+    ImGui::Separator();
+    killauraUI();
+    ImGui::Separator();
+    flyUI();
 }
 
 } // namespace eclient_melody

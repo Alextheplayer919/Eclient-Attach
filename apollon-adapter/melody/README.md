@@ -65,6 +65,13 @@ The rule of the experiment: **take Melody's C++ logic, use Gatyo's hooks.**
 - `BlockSource::getSeenPercent` was not found as a standalone function;
   `wallRange` remains parity-only.
 
+## Where to find it in-game
+
+The ported modules appear in the standard module lists — **Combat →
+"Melody KillAura"** and **Movement → "Melody Fly"** — each opening its own
+settings panel (enable checkbox + Melody's settings), plus a combined
+**"Melody" page** behind the sidebar button at the bottom of the menu.
+
 ## Fallback behavior
 
 - **Gatyo Fly is the fallback flight.** Melody Fly stands down whenever Gatyo

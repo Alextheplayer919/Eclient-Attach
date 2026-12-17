@@ -67,6 +67,16 @@ def assert_overlay(jni: Path, combat_lab: bool) -> None:
     else:
         assert 'eclient_combat_lab::drawConsole' not in menu
 
+    # Module lists: the ported modules registered in Combat/Movement, with the
+    # forward declarations and settings-panel dispatch in module_menu.h.
+    mm = (jni / 'module_menu.h').read_text()
+    assert 'MELODY_KILL_AURA, MELODY_FLY };' in mm
+    assert '{"Melody KillAura",nullptr,MELODY_KILL_AURA}' in mm
+    assert '{"Melody Fly",nullptr,MELODY_FLY}' in mm
+    assert 'namespace eclient_melody { void killauraUI(); void flyUI(); }' in mm
+    assert ('if (m.settings == MELODY_KILL_AURA) eclient_melody::killauraUI();\n'
+            '    else if (m.settings == MELODY_FLY) eclient_melody::flyUI();') in mm
+
     # The standard prepare output is otherwise intact.
     assert 'eclient_gatyo_aura::applyLocal' in main
     assert 'eclient_module_menu::drawShortcuts()' in main
