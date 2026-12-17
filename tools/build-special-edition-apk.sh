@@ -12,18 +12,28 @@ NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 : "${ANDROID_SDK_ROOT:?Set ANDROID_SDK_ROOT}"
 [[ -x "$NDK/ndk-build" ]] || { echo 'Android NDK not found' >&2; exit 1; }
 command -v d8 >/dev/null
+echo '[special-edition] 1/9 target check'
 python3 "$ROOT/tools/check-apollon-target.py" "$APK"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 ZIP="$ROOT/Apollon_Client_ImGui_v4.62_1.21.111 (3).zip"
+echo '[special-edition] 2/9 archive sha256'
 echo '593318306a96ae907d3cf35734b751966c45fdb93c515420394bd0f374cce40a  '"$ZIP" | sha256sum -c -
+echo '[special-edition] 3/9 extract + prepare + overlay'
 unzip -q "$ZIP" 'Apollon_Client_ImGui/app/src/main/jni/*' -d "$WORK"
 JNI="$WORK/Apollon_Client_ImGui/app/src/main/jni"
 python3 "$ROOT/tools/prepare-apollon-adapter.py" "$JNI"
 python3 "$ROOT/tools/prepare-special-edition.py" "$JNI"
-"$NDK/ndk-build" NDK_PROJECT_PATH="$WORK" APP_BUILD_SCRIPT="$JNI/Android.mk" \
+echo '[special-edition] 4/9 ndk-build'
+LOG="$WORK/ndk-build.log"
+if ! "$NDK/ndk-build" NDK_PROJECT_PATH="$WORK" APP_BUILD_SCRIPT="$JNI/Android.mk" \
  NDK_APPLICATION_MK="$JNI/Application.mk" APP_ABI=arm64-v8a \
- NDK_LIBS_OUT="$WORK/libs" NDK_OUT="$WORK/obj" -j"$(getconf _NPROCESSORS_ONLN)"
+ NDK_LIBS_OUT="$WORK/libs" NDK_OUT="$WORK/obj" -j"$(getconf _NPROCESSORS_ONLN)" 2>&1 | tee "$LOG"; then
+  echo '[special-edition] ndk-build FAILED; last 60 lines:'
+  tail -60 "$LOG" >&2
+  exit 2
+fi
+echo '[special-edition] 5/9 JNI symbol check'
 mapfile -t NM_TOOLS < <(find "$NDK/toolchains/llvm/prebuilt" -path '*/bin/llvm-nm' -type f -print)
 [[ ${#NM_TOOLS[@]} == 1 ]] || { echo "Expected one NDK llvm-nm" >&2; exit 1; }
 python3 "$ROOT/tools/check-apollon-jni.py" "${NM_TOOLS[0]}" "$WORK/libs/arm64-v8a/libeclient_host.so"
