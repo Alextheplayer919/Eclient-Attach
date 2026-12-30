@@ -19,6 +19,10 @@
 #include <mutex>
 #include <algorithm>
 #include <cmath>
+#include <cctype>
+#include <cstring>
+#include <cstdint>
+#include <cstddef>
 #include <cstdio>
 #include <chrono>
 #include <fstream>

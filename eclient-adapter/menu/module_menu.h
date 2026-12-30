@@ -1,7 +1,9 @@
 #pragma once
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
+#include <mutex>
 #include <string>
 #include <vector>
 // Included after E-Client's variables and Fly2 adapter. All toggles reference the
