@@ -9,7 +9,12 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
+#if defined(__aarch64__)
+#include <sys/uio.h>
+#include <unistd.h>
+#endif
 namespace eclient_gatyo_aura {
 static std::atomic<bool> enabled{false},moveCamera{true},swingEnabled{true},mobs{false},hurtCheck{false};
 // range   — how far away a target is acquired at all (scan radius).
@@ -43,8 +48,6 @@ static std::atomic<float> floraOrcN{3.f}, floraOrcM{2.f}, floraOrcLam{1.0f};
 // no trident is forced. Only on the pinned arm64 build.
 // Trident and rain are NOT new rotation modes; they are a swap for the hit.
 #if defined(__aarch64__)
-#include <sys/uio.h>
-#include <unistd.h>
 static uintptr_t GaxSwitchBase() { static uintptr_t p=0; if(!p)p=getAbsoluteAddress(MineLib,0); return p; }
 template<class T> static T GaxSwitchFn(uintptr_t off) { return reinterpret_cast<T>(GaxSwitchBase()+off); }
 static bool GaxSafeRead(uintptr_t addr, void* out, size_t size) {
