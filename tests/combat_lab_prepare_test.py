@@ -35,6 +35,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert '"Combat Lab"' not in menu and '"Crystal Aura"' in menu and '"Auto Totem"' in menu
     assert 'eclient_gatyo::crystalUI()' in menu and 'eclient_gatyo::totemUI()' in menu and (jni/'combat_lab.h').exists()
     transformed=(jni/'menu.h').read_text()
-    assert 'ImGui::Button("Console")' in transformed and 'case 8: eclient_combat_lab::drawConsole();' in transformed
-    assert (jni/'live_console.h').exists()
+    assert 'eclient_clickgui::draw()' in transformed
+    assert 'Combat Console' in menu and 'eclient_combat_lab::drawConsole();' in menu
+    assert (jni/'clickgui.h').exists() and (jni/'live_console.h').exists()
 print('Combat lab opt-in preparation passed')

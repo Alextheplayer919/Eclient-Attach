@@ -30,19 +30,20 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'style = eclientBaseStyle;' in main
     assert 'style.ScaleAllSizes(scaleGlobal * 3.5f * eclientGuiScale)' in main
     assert 'eclientAppliedGuiScale != eclientGuiScale' in main
-    assert 'ClickGUI scale' in transformed and 'Reset GUI scale' in transformed
-    assert 'screenWidth / 2.5f * eclientGuiScale' in transformed
-    assert 'calcResX * 150 * eclientGuiScale' in transformed
+    generated_menu = (jni / 'module_menu.h').read_text()
+    assert 'ClickGUI scale' in generated_menu and 'Reset GUI scale' in generated_menu
+    assert 'eclient_clickgui::draw()' in transformed
+    assert 'eclient_arraylist::draw()' in transformed
     assert 'std::max(style.ScrollbarSize, 18.0f)' in main
     assert 'const eclient::compat::PlacementArgs args{a0,a1,a2,a3,a4,a5,a6}' in main
     assert 'eclient_combat_lab::placementExperiment(old_GameMode_FastBridge, args)' in main
-    generated_menu = (jni / 'module_menu.h').read_text()
     combat_row = generated_menu.split('static Module combat[] = {', 1)[1].split('};', 1)[0]
     assert combat_row.startswith('{"Crystal Aura",nullptr,CRYSTAL_AURA_TEST}')
     assert '{"Auto Totem",nullptr,AUTO_TOTEM_TEST}' in combat_row
     assert 'eclient_gatyo::crystalUI()' in generated_menu
     assert '#define ECLIENT_COMBAT_LAB 1' in main
-    assert 'ImGui::Button("Console")' in transformed
+    assert 'Combat Console' in generated_menu
+    assert 'eclient_combat_lab::drawConsole' in generated_menu
     assert 'int (*old_GameMode_FastBridge)(int a1' not in main
     # Old test clutter remains absent from the base module menu.
     for removed in ('Practice target', 'Crystal break test', 'Inventory swap trace'):
@@ -60,13 +61,13 @@ with tempfile.TemporaryDirectory() as tmp:
 
     resize = main.split('Platform2_resize(JNIEnv* env, jobject obj, jint width, jint height) {', 1)[1].split('void Patches()', 1)[0]
     assert 'static bool isLoaded' not in resize
-    assert 'ImGui::PopItemWidth();' in transformed
-    assert transformed.count('Based on E-Client source code by ZEFF.') == 1
+    assert 'ImGui::PopItemWidth();' in generated_menu
+    assert generated_menu.count('Based on E-Client source code by ZEFF.') == 1
     overlay = (root / 'eclient-adapter/java/com/eclient/host/EClientOverlay.java').read_text()
     assert 'E-Client source code by ZEFF' not in overlay
-    for category in (0, 1, 2, 4, 6):
-        assert not re.search(r'case\s+' + str(category) + r'\s*:', transformed), category
-    for category in (3, 5, 7): assert re.search(r'case\s+' + str(category) + r'\s*:', transformed), category
+    assert 'switch (pageId)' not in transformed
+    assert 'case 8:' not in transformed
+    assert (jni / 'clickgui.h').exists() and (jni / 'arraylist.h').exists()
     assert '"Classic"' not in menu
     # Module rows contain modules, not options or diagnostics; moved controls
     # remain available independently of the parent module's enabled state.

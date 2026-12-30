@@ -3,7 +3,8 @@
 // existing module variables; category selection never toggles a module.
 namespace eclient_module_menu {
 struct Module { const char* name; bool* toggle; int settings; };
-enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS };
+enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE };
+static bool arrayList = true;
 static Module movement[] = {
     {"Fly2",nullptr,FLY2},{"Bypass Fly",nullptr,BYPASS_FLY},{"Speed",nullptr,SPEED},{"Water Speed",nullptr,WATER},{"Lava Speed",nullptr,LAVA},{"Jump",nullptr,JUMP},{"Gravity",nullptr,GRAVITY},{"Creative Fly",&creativeFly,SIMPLE},{"Force Creative Fly",&forceCreativeFly,SIMPLE},
     {"Ladder Fly",&ladderFly,SIMPLE},{"Damage Fly",&damageFly,SIMPLE},{"Always Sprint",&alwaysSprinting,SIMPLE},
@@ -15,7 +16,7 @@ static Module combat[] = {{"Gatyo KillAura",nullptr,GATYO_AURA},{"KillAura",&kil
     {"Kill Near Items",&killItems,SIMPLE},{"Anti Fireball",&antiFireball,SIMPLE},
     {"Auto Clicker",&autoClicker,AUTOCLICK},{"Anti Knockback",&antiKnockback,SIMPLE},{"Anti Bot",&antiBot,SIMPLE}};
 static Module building[] = {{"Schematic Preview",nullptr,SCHEMATIC_PREVIEW},{"Auto Mine",&clickAutoMine,SIMPLE},{"Auto Build",&fastBridge,SIMPLE},{"Block Reach",&blockReach,SIMPLE}};
-static Module visuals[] = {{"Fog",nullptr,FOG},{"Font size",nullptr,FONT},{"Chams",nullptr,CHAMS},{"Xray",&xrayDefault,XRAY},
+static Module visuals[] = {{"Array List",&arrayList,SIMPLE},{"Fog",nullptr,FOG},{"Font size",nullptr,FONT},{"Chams",nullptr,CHAMS},{"Xray",&xrayDefault,XRAY},
     {"ESP",&esp,ESP},{"FOV",&enableFov,FOV},{"FullBright",&fullBright,SIMPLE},{"FPS Boost",&osmtBoost,SIMPLE},
     {"Freelook",&look360,SIMPLE},{"No Hurt Cam",&noHurtCam,SIMPLE},{"No Cam Distortion",&noCamDist,SIMPLE},
     {"No Boat Rotation Limit",&noBoatRotation,SIMPLE},{"No Sleep Vignette",&noCamSleep,SIMPLE},
@@ -23,7 +24,7 @@ static Module visuals[] = {{"Fog",nullptr,FOG},{"Font size",nullptr,FONT},{"Cham
     {"No Blur",&noBlur,SIMPLE},{"Anti Blindness",&antiBlind,SIMPLE},{"Paperdoll",&showPaperdoll,SIMPLE},
     {"No Cave Vignette",&noCaveVignette,SIMPLE},{"Death Position",&deathPosition,SIMPLE},
     {"Show Position",&showPosition,POSITION},{"Near Players",&playerNear,PLAYERS}};
-static Module other[] = {{"Quick Commands",nullptr,QUICK_COMMANDS},{"Shortcuts",nullptr,SHORTCUTS},{"LAN",nullptr,LAN},{"Config",nullptr,CONFIG},{"Marketplace",&unlockMarket,SIMPLE},{"Fast Drop",&fastDrop,SIMPLE},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE}};
+static Module other[] = {{"Quick Commands",nullptr,QUICK_COMMANDS},{"Hotkeys",nullptr,HOTKEYS},{"Player List",nullptr,PLAYER_LIST},{"Info",nullptr,INFO},{"Shortcuts",nullptr,SHORTCUTS},{"LAN",nullptr,LAN},{"Config",nullptr,CONFIG},{"Marketplace",&unlockMarket,SIMPLE},{"Fast Drop",&fastDrop,SIMPLE},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE}};
 static Module actions[] = {{"Fly up (hold)",nullptr,SHORTCUT_UP},{"Fly down (hold)",nullptr,SHORTCUT_DOWN}};
 static int selected[8] = {0,0,0,0,0,0,0,0};
 static Module* list(int category, int& count) {
@@ -194,11 +195,131 @@ static void auraSettings(bool mob) {
         for (auto& filter : filters) ImGui::Checkbox(filter.name, filter.value);
     }
 }
-static bool page(int category) {
-    int count = 0; Module* modules = list(category, count);
-    if (!modules || selected[category] < 0 || selected[category] >= count) return false;
-    Module& m = modules[selected[category]];
-    ImGui::BeginChild("##module-settings", ImVec2(0,0), false);
+// Relocated upstream panels (the old switch menu is gone). Kept functional and
+// reachable from the "Other" category.
+static void hotkeySettings() {
+    ImGui::BeginChild("##hotkeys-panel", ImVec2(0, 0), true);
+    ImGui::PushItemWidth(calcResX * 175 * eclientGuiScale);
+    ImGui::Text("Replace Android Buttons:");
+    ImGui::Combo("KEYCODE_VOLUME_UP", &hotkeyVolumeUp, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_VOLUME_DOWN", &hotkeyVolumeDown, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_VOLUME_BACK", &hotkeyBack, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Separator();
+    ImGui::Text("Replace Physical Keyboard Buttons:");
+    ImGui::Combo("KEYCODE_A", &hotkey_A, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_B", &hotkey_B, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_C", &hotkey_C, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_D", &hotkey_D, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_E", &hotkey_E, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_F", &hotkey_F, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_G", &hotkey_G, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_H", &hotkey_H, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_I", &hotkey_I, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_J", &hotkey_J, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_K", &hotkey_K, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_L", &hotkey_L, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_M", &hotkey_M, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_N", &hotkey_N, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_O", &hotkey_O, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_P", &hotkey_P, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_Q", &hotkey_Q, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_R", &hotkey_R, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_S", &hotkey_S, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_T", &hotkey_T, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_U", &hotkey_U, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_V", &hotkey_V, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_W", &hotkey_W, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_X", &hotkey_X, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_Y", &hotkey_Y, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_Z", &hotkey_Z, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_NUMPAD_0", &hotkey_numpad_0, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_NUMPAD_1", &hotkey_numpad_1, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_NUMPAD_2", &hotkey_numpad_2, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_NUMPAD_3", &hotkey_numpad_3, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_NUMPAD_4", &hotkey_numpad_4, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_NUMPAD_5", &hotkey_numpad_5, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_NUMPAD_6", &hotkey_numpad_6, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_NUMPAD_7", &hotkey_numpad_7, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_NUMPAD_8", &hotkey_numpad_8, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::Combo("KEYCODE_NUMPAD_9", &hotkey_numpad_9, Hotkeys, IM_ARRAYSIZE(Hotkeys));
+    ImGui::PopItemWidth();
+    ImGui::EndChild();
+}
+static void playerListSettings() {
+    ImGui::BeginChild("##player-list-panel", ImVec2(0, 0), true);
+    if (ImGui::BeginTabBar("Tab3")) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0, 1, 0, 1));
+        if (ImGui::BeginTabItem("All")) {
+            ImGui::BeginChild("##players-all", ImVec2(0, 0), true);
+            if (!nearPlayerList.empty()) insertionSortPlayers(nearPlayerList);
+            for (PlayerStruct player : nearPlayerList) {
+                if (player.isBot) continue;
+                if (player.isProtected) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 0, 0, 1));
+                else if (player.isFriend) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0, 1, 1, 1));
+                else ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0, 1, 0, 1));
+                ImGui::PushID(player.nickname.c_str());
+                ImGuiColoredText(player.nameTag);
+                if (!player.isFriend) {
+                    ImGui::SameLine();
+                    if (ImGui::Button("Add Friend")) friendList.push_back(player.nickname);
+                    ImGui::SameLine();
+                    if (ImGui::Button("Add Bot")) botList.push_back(player.nickname);
+                }
+                ImGui::Separator();
+                ImGui::PopID();
+                ImGui::PopStyleColor();
+            }
+            ImGui::EndChild();
+            ImGui::EndTabItem();
+        }
+        ImGui::PopStyleColor();
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0, 1, 1, 1));
+        if (ImGui::BeginTabItem("Friends")) {
+            ImGui::BeginChild("##friends-panel", ImVec2(0, 0), true);
+            for (std::string player : friendList) {
+                ImGui::PushID(player.c_str());
+                ImGuiColoredText(player);
+                ImGui::SameLine();
+                if (ImGui::Button("Remove Friend")) {
+                    friendList.erase(std::remove(friendList.begin(), friendList.end(), player), friendList.end());
+                }
+                ImGui::Separator();
+                ImGui::PopID();
+            }
+            ImGui::EndChild();
+            ImGui::EndTabItem();
+        }
+        ImGui::PopStyleColor();
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 0, 1));
+        if (ImGui::BeginTabItem("Bots")) {
+            ImGui::BeginChild("##bots-panel", ImVec2(0, 0), true);
+            for (std::string bot : botList) {
+                ImGui::PushID(bot.c_str());
+                ImGuiColoredText(bot);
+                ImGui::SameLine();
+                if (ImGui::Button("Remove Bot")) {
+                    botList.erase(std::remove(botList.begin(), botList.end(), bot), botList.end());
+                }
+                ImGui::Separator();
+                ImGui::PopID();
+            }
+            ImGui::EndChild();
+            ImGui::EndTabItem();
+        }
+        ImGui::PopStyleColor();
+        ImGui::EndTabBar();
+    }
+    ImGui::EndChild();
+}
+static void infoSettings() {
+    ImGui::Text("E-Client | Minecraft 1.21.111");
+    ImGui::TextWrapped("Based on E-Client source code by ZEFF.");
+    ImGui::Separator();
+    ImGui::SliderFloat("ClickGUI scale", &eclientGuiScale, 0.70f, 1.40f, "%.2fx");
+    if (ImGui::Button("Reset GUI scale")) eclientGuiScale = 1.0f;
+    ImGui::TextWrapped("Scale lasts for this session.");
+}
+static void settingsPanel(const Module& m) {
     ImGui::TextUnformatted(m.name); ImGui::Separator();
     if (m.settings == QUICK_COMMANDS) eclient_quick_commands::ui();
     else if (m.settings == SCHEMATIC_PREVIEW) eclient_preview::settings();
@@ -206,6 +327,14 @@ static bool page(int category) {
     else if (m.settings == BYPASS_FLY) eclient_bypass_fly::ui();
     else if (m.settings == GATYO_AURA) eclient_gatyo_aura::ui();
     else if (m.settings == SHORTCUTS) shortcutSettings();
+    else if (m.settings == HOTKEYS) hotkeySettings();
+    else if (m.settings == PLAYER_LIST) playerListSettings();
+    else if (m.settings == INFO) infoSettings();
+#ifdef ECLIENT_COMBAT_LAB
+    else if (m.settings == COMBAT_CONSOLE) eclient_combat_lab::drawConsole();
+#else
+    else if (m.settings == COMBAT_CONSOLE) ImGui::TextUnformatted("Combat Lab is disabled in this build.");
+#endif
     else if ((m.settings == SPEED || m.settings == WATER || m.settings == LAVA || m.settings == JUMP || m.settings == GRAVITY) && isLANGame) {
         ImGui::TextWrapped("Unavailable in LAN games.");
     } else if (m.settings == FOG) {
@@ -280,6 +409,13 @@ static bool page(int category) {
         default: ImGui::TextUnformatted("No additional settings."); break;
         }
     }
+}
+static bool page(int category) {
+    int count = 0; Module* modules = list(category, count);
+    if (!modules || selected[category] < 0 || selected[category] >= count) return false;
+    Module& m = modules[selected[category]];
+    ImGui::BeginChild("##module-settings", ImVec2(0,0), false);
+    settingsPanel(m);
     ImGui::EndChild();
     return true;
 }

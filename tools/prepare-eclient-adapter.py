@@ -85,10 +85,11 @@ replace('        ImGui_ImplOpenGL3_NewFrame();', """        if (screenWidth > 0 
         ImGui_ImplOpenGL3_NewFrame();""")
 replace('        BeginDraw();', '''        BeginDraw();
         eclient_module_menu::drawShortcuts();
-        if (g_window) {
-            eclientX.store((int)g_window->Pos.x); eclientY.store((int)g_window->Pos.y);
-            eclientW.store((int)g_window->Size.x); eclientH.store((int)g_window->Size.y);
-        } else { eclientW.store(0); eclientH.store(0); }''')
+        {
+            int bx = 0, by = 0, bw = 0, bh = 0;
+            eclient_clickgui::bounds(bx, by, bw, bh);
+            eclientX.store(bx); eclientY.store(by); eclientW.store(bw); eclientH.store(bh);
+        }''')
 # Queue touch transitions on the GL thread for ImGui's event processing: directly
 # changing MouseDown can collapse a fast DOWN+UP into a single invisible tap.
 replace("\tio.MousePos = ImVec2(PosX, PosY);\n\tio.MouseDown[0] = down;", "\tio.AddMousePosEvent(PosX, PosY);\n\tio.AddMouseButtonEvent(0, down);")
@@ -101,6 +102,11 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platf
 extern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_submitCommandEdit(JNIEnv* env, jclass, jint index, jstring value) { if(!value)return; auto text=env->GetStringUTFChars(value,nullptr); if(text){eclient_quick_commands::submitEdit(index,text);env->ReleaseStringUTFChars(value,text);} }''')
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_setPreviewAssets(JNIEnv* env, jclass, jobject assets) { eclient_preview::setAssets(env, assets); }')
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getShortcutRects(JNIEnv* env, jclass) { auto rects=eclient_module_menu::getShortcutRects(); return env->NewStringUTF(rects.c_str()); }')
+replace('#include "module_menu.h"', '''#include "module_menu.h"
+extern "C" JNIEXPORT jint JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_takeSearchEdit(JNIEnv*, jclass) { return eclient_clickgui::takeSearchEdit(); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getSearchEditText(JNIEnv* env, jclass) { auto text=eclient_clickgui::searchEditText(); return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_submitSearchEdit(JNIEnv* env, jclass, jstring value) { if(!value)return; auto text=env->GetStringUTFChars(value,nullptr); if(text){eclient_clickgui::submitSearchEdit(text);env->ReleaseStringUTFChars(value,text);} }''')
+replace('#include "module_menu.h"', '#include "module_menu.h"\n#include "arraylist.h"\n#include "clickgui.h"')
 # Run cleanup even on E-Client's early panic/menu/death exits. The original
 # tick runs first so its Creative Fly bookkeeping cannot undo Fly2 this frame.
 normal_start = s.index('void *NormalTick(LocalPlayer *thiz) {')
@@ -204,80 +210,37 @@ if combat_lab:
 p.write_text(s)
 menu = jni / 'menu.h'
 m = menu.read_text()
-m = m.replace('                        if (xrayDefault) RenderOreESP', '                        eclient_preview::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n' + ('                        eclient_fake::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n' if combat_lab else '') + '                        if (xrayDefault) RenderOreESP', 1)
 def menu_replace(old, new, expected=1):
     global m
     if m.count(old) != expected:
         raise ValueError(f"unexpected menu source occurrence count: {m.count(old)} for {old[:80]!r}")
     m = m.replace(old, new)
-menu_replace('The E-Client v4.62 | APK (x64 Bit) | Minecraft v1.21.111', 'E-Client | Minecraft 1.21.111')
-# Panic must still disable modules, but should not make the only menu disappear.
-menu_replace('void BeginDraw() {\n    if (!panic) {', 'void BeginDraw() {\n    {')
-menu_replace('\t if (!readMe) {', '\t const int eclientColorDepth = ImGui::GetCurrentContext()->ColorStack.Size;\n\t if (!readMe) {')
-menu_replace('if (ImGui::Begin(OBFUSCATE("Description"), NULL, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove)) {\n\t\t\t g_window = ImGui::GetCurrentWindow();', 'bool eclientDraw = ImGui::Begin(OBFUSCATE("Description"), NULL, ImGuiWindowFlags_NoResize);\n\t\t g_window = ImGui::GetCurrentWindow();\n\t\t if (eclientDraw) {')
-# ImGui::End is mandatory even when a window is collapsed. The upstream source
-# omitted it, and popped the title style by enum value instead of count.
-menu_replace('\t     }\n\t  } else  {\n     #if defined(__aarch64__)', '\t     }\n         ImGui::PopStyleColor(ImGui::GetCurrentContext()->ColorStack.Size - eclientColorDepth);\n         ImGui::End();\n\t  } else  {\n     #if defined(__aarch64__)')
-for title in ('E-Client | Minecraft 1.21.111', 'The E-Client v4.62 | APK (x32 Bit) | Minecraft v1.21.111', 'The E-Client v4.62 | APK (x86_64 Bit) | Minecraft v1.21.111'):
-    menu_replace(f'if (ImGui::Begin(OBFUSCATE("{title}"), NULL, ImGuiWindowFlags_NoResize)) {{', f'bool eclientDraw = ImGui::Begin(OBFUSCATE("{title}"), NULL, ImGuiWindowFlags_NoResize);')
-menu_replace('#endif\n\t\tg_window = ImGui::GetCurrentWindow();\n\t\n\t\tImGui::SetWindowSize', '#endif\n\t\tg_window = ImGui::GetCurrentWindow();\n        if (eclientDraw) {\n\t\tImGui::SetWindowSize')
-menu_replace('\t\tImGui::PopStyleVar(ImGuiStyleVar_WindowTitleAlign);\n    }\n\t}\n\t}', '    }\n        ImGui::PopStyleColor(ImGui::GetCurrentContext()->ColorStack.Size - eclientColorDepth);\n        ImGui::End();\n\t}\n        ImGui::PopStyleVar();\n\t}')
-# Balance colors inside the upstream list and introductory tabs before their
-# corresponding child/tab closes, not merely at the end of the outer window.
-menu_replace('\t\t\t\t     ImGui::EndTabItem();\n\t\t\t\t}\n', '\t\t\t\t ImGui::PopStyleColor(2);\n\t\t\t\t ImGui::EndTabItem();\n\t\t\t\t}\n', expected=2)
-menu_replace('\t\t\t\t                ImGui::PopID();\n\t\t\t\t\t\t\t}', '\t\t\t\t                ImGui::PopID();\n                                ImGui::PopStyleColor();\n\t\t\t\t\t\t\t}')
-menu_replace('\t\t\t\t\t\tImGui::EndChild();\n\t\t\t\t        ImGui::EndTabItem();\n\t\t\t\t    }\n\t\t\t\t\tImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0, 1, 1, 1));', '\t\t\t\t\t\tImGui::EndChild();\n                        ImGui::PopStyleColor();\n\t\t\t\t        ImGui::EndTabItem();\n\t\t\t\t    }\n\t\t\t\t\tImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0, 1, 1, 1));')
-menu_replace('\t\t\t\t\tImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 0, 1));\n\t\t\t\t\tif (ImGui::BeginTabItem(OBFUSCATE("Bots")))', '\t\t\t\t\tImGui::PopStyleColor();\n\t\t\t\t\tImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 0, 1));\n\t\t\t\t\tif (ImGui::BeginTabItem(OBFUSCATE("Bots")))')
-menu_replace('\t\t\t\t\tImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));\n\t\t\t\t    ImGui::EndTabBar();', '\t\t\t\t\tImGui::PopStyleColor();\n\t\t\t\t    ImGui::EndTabBar();')
-# Remove the old intro and social pages. Source credit remains in Info without
-# a startup toast.
-intro_start = m.index('\t if (!readMe) {')
-intro_end = m.index('\t  } else  {\n     #if defined(__aarch64__)', intro_start)
-m = m[:intro_start] + m[intro_end + len('\t  } else  {\n') :]
-menu_replace('        ImGui::End();\n\t}\n        ImGui::PopStyleVar();', '        ImGui::End();\n        ImGui::PopStyleVar();')
-start_info = m.index('            case 7:')
-end_info = m.index('                break;', start_info)
-m = m[:start_info] + '            case 7:\n                ImGui::Text("E-Client | Minecraft 1.21.111");\n                ImGui::TextWrapped("Based on E-Client source code by ZEFF.");\n                ImGui::SliderFloat("ClickGUI scale", &eclientGuiScale, 0.70f, 1.40f, "%.2fx");\n                if (ImGui::Button("Reset GUI scale")) eclientGuiScale = 1.0f;\n                ImGui::TextWrapped("Scale lasts for this session.");\n' + m[end_info:]
-for social_header in ('YT', 'Telegram', 'Discord'):
-    menu_replace(f'#include "Images/{social_header}.h"\n', '')
-for icon in ('youtube', 'telegram', 'discord'):
-    import re
-    m, count = re.subn(r'^.*(?:static GLint ' + icon + r'_icon|if \(!' + icon + r'_icon\)).*\n', '', m, flags=re.M)
-    if count != 2: raise ValueError('social icon source changed: ' + icon)
-menu_replace('\t\t\t\t        ImGui::Checkbox(OBFUSCATE("Creative Fly"), &creativeFly);', '                        eclient_fly2_adapter::draw();\n\t\t\t\t        ImGui::Checkbox(OBFUSCATE("Creative Fly"), &creativeFly);')
-# A horizontal module strip below the title. "Classic" retains the complete
-# upstream controls while each mapped module gets its own independent page.
-menu_replace('ImGui::SetWindowSize(ImVec2(screenWidth / 2.5, screenHeight / 1.5));', 'ImGui::SetWindowSize(ImVec2(std::min(screenWidth * 0.95f, screenWidth / 2.5f * eclientGuiScale), std::min(screenHeight * 0.95f, screenHeight / 1.5f * eclientGuiScale)));')
-menu_replace('ImVec2(calcResX * 150, 0)', 'ImVec2(calcResX * 150 * eclientGuiScale, 0)')
-menu_replace('ImGui::SameLine(calcResX * 226);', 'ImGui::SameLine(calcResX * 226 * eclientGuiScale);')
-menu_replace('\t\tfloat pointSize = calculateResolutionScale(screenWidth, screenHeight, 2480, 1116);', '        eclient_module_menu::row(pageId);\n\t\tfloat pointSize = calculateResolutionScale(screenWidth, screenHeight, 2480, 1116);')
-menu_replace('        switch (pageId) {', '        if (!eclient_module_menu::page(pageId)) switch (pageId) {')
-if combat_lab:
-    menu_replace('\t\tif (ImGui::Button(OBFUSCATE("Info"))) pageId = 7;', '''\t\tif (ImGui::Button(OBFUSCATE("Info"))) pageId = 7;
-        style.Colors[ImGuiCol_Button] = pageId == 8 ? ImVec4(0.70f, 0.00f, 1.00f, 1.00f) : ImVec4(0, 0, 0, 0);
-        style.Colors[ImGuiCol_ButtonHovered] = style.Colors[ImGuiCol_Button];
-        if (ImGui::Button("Console")) pageId = 8;''')
-    menu_replace('        if (!eclient_module_menu::page(pageId)) switch (pageId) {', '        if (!eclient_module_menu::page(pageId)) switch (pageId) {\n            case 8: eclient_combat_lab::drawConsole(); break;')
-# Remove superseded module lists entirely. Preserve non-module List, Hotkeys,
-# Info panels; all moved settings now live in the corresponding module pages.
-for first, after in ((0, 3), (4, 5), (6, 7)):
-    begin = m.index(f'\t\t\tcase {first}:')
-    end = m.index(f'\t\t\tcase {after}:' if after != 7 else '            case 7:', begin)
-    m = m[:begin] + m[end:]
-menu_replace('\t\t\t\tImGui::Checkbox(OBFUSCATE("Anti Bot"), &antiBot);\n', '')
-# Hotkey panel has one width push; upstream pushed again instead of popping.
-menu_replace('                ImGui::PushItemWidth(0);\n\t\t\t\tImGui::EndChild();', '                ImGui::PopItemWidth();\n\t\t\t\tImGui::EndChild();')
+m = m.replace('                        if (xrayDefault) RenderOreESP', '                        eclient_preview::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n' + ('                        eclient_fake::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n' if combat_lab else '') + '                        if (xrayDefault) RenderOreESP', 1)
+# The classic tabbed window (and the intro pages before it) are replaced
+# wholesale by the Nibiru-style ClickGUI: floating category windows, a top
+# search bar and a reopen bubble. HUD elements keep drawing unchanged.
+cg_start = m.index('\t ImGui::PushStyleVar(ImGuiStyleVar_WindowTitleAlign')
+cg_end = m.index('\n\tif (CI != NULL) {', cg_start)
+m = m[:cg_start] + '\t eclient_clickgui::draw();\n\t}\n' + m[cg_end:]
+# Array List HUD: right edge of the screen, HUD screen only.
+arraylist_anchor = '\n    if (enableRainbow) {'
+if m.count(arraylist_anchor) != 1:
+    raise ValueError('array list HUD anchor not found')
+m = m.replace(arraylist_anchor, '\n    if (!inMenu && !panic) eclient_arraylist::draw();\n    if (enableRainbow) {', 1)
 menu.write_text(m)
 mk = jni / 'Android.mk'
 import shutil
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'menu' / 'module_menu.h', jni / 'module_menu.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'arraylist.h', jni / 'arraylist.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'menu' / 'clickgui.h', jni / 'clickgui.h')
 if combat_lab:
     for file in ('combat_lab.h', 'live_console.h', 'gatyo_combat.h', 'gatyo_fake.h', 'fake_simulation.h', 'steve_skin.h', 'combat_modes.h'):
         shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'combat-lab' / file, jni / file)
     path = jni / 'module_menu.h'
     menu_source = path.read_text()
     for old, new in (
-        ('CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS };', 'CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST };'),
+        ('HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE };', 'HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST };'),
+        ('static Module other[] = {{"Quick Commands",nullptr,QUICK_COMMANDS},', 'static Module other[] = {{"Combat Console",nullptr,COMBAT_CONSOLE},{"Quick Commands",nullptr,QUICK_COMMANDS},'),
         ('static Module combat[] = {{"Gatyo KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA_TEST},{"Auto Use",nullptr,AUTO_USE_TEST},{"Auto Totem",nullptr,AUTO_TOTEM_TEST},{"Fake Player",nullptr,FAKE_PLAYER_TEST},{"Gatyo KillAura",'),
         ('    else if (m.settings == SCHEMATIC_PREVIEW)', '    else if (m.settings == CRYSTAL_AURA_TEST) eclient_gatyo::crystalUI();\n    else if (m.settings == AUTO_USE_TEST) eclient_autouse::ui();\n    else if (m.settings == AUTO_TOTEM_TEST) eclient_gatyo::totemUI();\n    else if (m.settings == FAKE_PLAYER_TEST) eclient_fake::ui();\n    else if (m.settings == SCHEMATIC_PREVIEW)'),
     ):

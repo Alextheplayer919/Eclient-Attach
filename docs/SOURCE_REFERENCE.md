@@ -26,7 +26,9 @@ This is a file-level inventory, not a line-by-line semantic audit. The [build an
 - `eclient-adapter/java/com/mojang/minecraftpe/platforms/Platform2.java` — 59 lines
 - `eclient-adapter/java/com/eclient/host/EClientOverlay.java` — 269 lines
 - `eclient-adapter/loader.smali` — 55 lines
-- `eclient-adapter/menu/module_menu.h` — 171 lines
+- `eclient-adapter/menu/module_menu.h` — 422 lines
+- `eclient-adapter/menu/clickgui.h` — 283 lines
+- `eclient-adapter/hud/arraylist.h` — 69 lines
 - `eclient-adapter/schematic/README.md` — 135 lines
 - `eclient-adapter/schematic/anchor.h` — 34 lines
 - `eclient-adapter/schematic/cube_mesh.cpp` — 71 lines
@@ -105,7 +107,7 @@ This is a file-level inventory, not a line-by-line semantic audit. The [build an
 - `native/vendor/imgui/imstb_textedit.h` — 1440 lines
 - `native/vendor/imgui/imstb_truetype.h` — 5085 lines
 - `tests/arm64_callmap_test.py` — 32 lines
-- `tests/check_module_menu.py` — 75 lines
+- `tests/check_module_menu.py` — 92 lines
 - `tests/cube_mesh_test.cpp` — 36 lines
 - `tests/fly2_adapter_test.cpp` — 49 lines
 - `tests/fly2_calculated_test.cpp` — 38 lines

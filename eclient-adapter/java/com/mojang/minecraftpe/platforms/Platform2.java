@@ -58,6 +58,9 @@ public final class Platform2 extends GLSurfaceView implements GLSurfaceView.Rend
     public static native int takeCommandEdit();
     public static native String getCommandEditText(int index);
     public static native void submitCommandEdit(int index, String text);
+    public static native int takeSearchEdit();
+    public static native String getSearchEditText();
+    public static native void submitSearchEdit(String text);
     public static native String getWindowRect();
     public static native String getShortcutRects();
 }

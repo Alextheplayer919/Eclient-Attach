@@ -74,6 +74,17 @@ public final class EClientOverlay implements Application.ActivityLifecycleCallba
                             Platform2.submitCommandEdit(editCommand, input.getText().toString()))
                         .setNegativeButton("Cancel", null).show();
                 }
+                if (Platform2.takeSearchEdit() >= 0 && activity != null && !activity.isFinishing()) {
+                    EditText input = new EditText(activity);
+                    input.setSingleLine(true);
+                    input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                    input.setText(Platform2.getSearchEditText());
+                    input.setSelection(input.length());
+                    new AlertDialog.Builder(activity).setTitle("Search modules")
+                        .setView(input).setPositiveButton("Apply", (dialog, which) ->
+                            Platform2.submitSearchEdit(input.getText().toString()))
+                        .setNegativeButton("Cancel", null).show();
+                }
                 boolean ime = isKeyboardVisible();
                 if (ime != keyboardVisible) {
                     if (ime) {
