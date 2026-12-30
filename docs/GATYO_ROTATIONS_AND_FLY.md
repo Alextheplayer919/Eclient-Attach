@@ -100,10 +100,23 @@ where it is:
 
 The lead velocity is an EMA of the state-vector velocity, and a target that jumps
 more than 2 blocks in one tick (pearl / teleport / respawn) resets the filter
-rather than throwing the aim across the map. Three sliders in the Gatyo KillAura
-panel tune them: *Predict distance*, *Predict speed*, *Predict smoothing*. As
-with every mode here, this is a client-side rotation; it does not prove the
-server accepted the hit.
+rather than throwing the aim across the map.
+
+Prediction is also a **layer**, not just those two modes. *Predict amount* blends
+the predicted aim over whatever rotation the active mode produced (0 = off,
+1 = aim purely at the prediction), so it can be combined with Smooth, Nemesis,
+Vortex, Ragnarok, Eclipse and the rest. `None` and `Strafe` are left untouched,
+matching Gatyo's source (Strafe applies no packet rotation at all).
+
+*Backshot* is the "hit them from the back" idea: while the target is moving
+**away** from you, the aim is pushed further along its escape direction, so the
+swing lands on the rear face of the hitbox instead of falling short behind a
+retreating player. It does nothing while the target is approaching or standing
+still, because then there is no back to hit.
+
+Sliders in the Gatyo KillAura panel: *Predict distance*, *Predict speed*,
+*Predict smoothing*, *Predict amount*, *Backshot*. As with every mode here, this
+is a client-side rotation; it does not prove the server accepted the hit.
 
 ### Quick Commands
 

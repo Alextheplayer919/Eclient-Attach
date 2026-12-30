@@ -57,5 +57,22 @@ int main(){
     tick(&player,&level,&gm,actors);assert(gm.hits==before+2 && gm.last==&mob);
     eclient_gatyo::active=false;eclient_gatyo::cpvpMobs=false;actors.clear();interval=1;level.manager.p=&target;
 #endif
+    // Prediction is a layer over any rotation, and the backshot term only acts
+    // on a target that is actually retreating.
+    target.state[0]={2,0,1};target.name="enemy";
+    predictLead=0.15f;predictSpeed=0.f;predictSmooth=1.f;range=8;rotationMode=GAX_ROT_SMOOTH;
+    auto yawAfter=[&](int ticks){for(int i=0;i<ticks;i++)tick(&player,&level,&gm,actors);return current().yaw;};
+    // reset() before each run so the velocity filter starts from the same state.
+    reset();target.state[2]={1.f,0,0};predictBlend=0.f;backshot=0.f;float modeOnly=yawAfter(8);
+    reset();target.state[2]={1.f,0,0};predictBlend=1.f;backshot=0.f;float blended=yawAfter(8);
+    assert(std::isfinite(modeOnly)&&std::isfinite(blended));
+    assert(std::abs(modeOnly-blended)>0.01f);
+    reset();target.state[2]={1.f,0,0};predictBlend=1.f;backshot=0.f;float awayNo=yawAfter(8);
+    reset();target.state[2]={1.f,0,0};predictBlend=1.f;backshot=2.f;float awayYes=yawAfter(8);
+    assert(std::abs(awayNo-awayYes)>0.01f);
+    reset();target.state[2]={-1.f,0,0};predictBlend=1.f;backshot=0.f;float nearNo=yawAfter(8);
+    reset();target.state[2]={-1.f,0,0};predictBlend=1.f;backshot=2.f;float nearYes=yawAfter(8);
+    assert(std::abs(nearNo-nearYes)<0.001f);
+    assert(std::isfinite(nearYes));
     friendList.push_back("enemy");tick(&player,&level,&gm,actors);assert(!current().active);friendList.clear();ui();reset();assert(!current().active);
 }

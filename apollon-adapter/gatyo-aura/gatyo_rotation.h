@@ -122,6 +122,12 @@ struct GaxRotCtx {
 	// Predict / PredictEdge tunables: lead time = clamp(dist*leadScale,
 	// leadMin, leadMax) * (1 + speed*speedScale); predictSmooth is the lerp.
 	float leadScale, speedScale, leadMin, leadMax, predictSmooth;
+	// Layer the predicted aim on top of whatever rotation the active mode
+	// produced: predictBlend is how much of it replaces the mode's rotation
+	// (0 = off, 1 = aim purely at the prediction), so every rotation can use it.
+	// backshot pushes the aim along the target's escape direction while the
+	// target is retreating, so the swing lands on their back.
+	float predictBlend, backshot;
 };
 
 static GaxV3 GaxNormalize(const GaxV3& v) {
@@ -1098,6 +1104,15 @@ static void GaxEclipse(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 // across the map. The velocity is an EMA of the state-vector velocity so one
 // noisy tick cannot jump the aim, and a >2-block-per-tick jump resets the
 // filter (teleport / pearl / respawn).
+//
+// Two independent knobs sit on top of that:
+//   predictBlend — how much of the final rotation is taken from the predicted
+//                  aim point instead of the active rotation's own output, so the
+//                  predictor works with every rotation rather than only with
+//                  the two Predict modes (GaxPredictBlend).
+//   backshot     — extra push along the target's escape direction, applied only
+//                  while the target is moving away, so a retreating player is
+//                  hit on the back instead of being aimed at where they were.
 // ---------------------------------------------------------------------------
 struct GaxPredictTracker {
 	Actor* lastActor = nullptr;
@@ -1108,6 +1123,10 @@ struct GaxPredictTracker {
 static GaxPredictTracker g_gaxPredict;
 
 static void GaxPredictReset() { g_gaxPredict = GaxPredictTracker{}; }
+
+// Smoothed target velocity (blocks/tick), the same filtered value the lead
+// uses. Exposed so the backshot term cannot drift from the lead.
+static GaxV3 GaxPredictVel() { return g_gaxPredict.smoothVel; }
 
 static GaxV3 GaxPredictPos(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	GaxV3 pos = GaxPos(target), eye = GaxPos(lp), vel = GaxVel(target);
@@ -1132,13 +1151,44 @@ static GaxV3 GaxPredictPos(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	return {pos.x + g_gaxPredict.smoothVel.x * lead, pos.y + g_gaxPredict.smoothVel.y * lead, pos.z + g_gaxPredict.smoothVel.z * lead};
 }
 
-// Predict: aim at the centre of the predicted hitbox.
-static void GaxPredict(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+// Aim point shared by the Predict / PredictEdge modes and by the blend below.
+// edge=false aims at the predicted hitbox centre; edge=true clamps the eye
+// position into the predicted box (near edge, maximum effective reach).
+static GaxV3 GaxPredictAim(GaxRotCtx& c, Actor* target, LocalPlayer* lp, bool edge) {
 	GaxV3 eye = GaxPos(lp);
 	GaxV3 pred = GaxPredictPos(c, target, lp);
 	const GaxBox& box = GaxAABB(target);
-	float aimY = pred.y + (box.upper.y - box.lower.y) * 0.5f;
-	GaxAimLerp(c, pred.x - eye.x, aimY - eye.y, pred.z - eye.z, c.predictSmooth);
+	// Backshot: a retreating target has its back to us. Push the aim along the
+	// escape direction so the swing lands on the rear face of the hitbox rather
+	// than falling short behind them. Only while they are actually moving away.
+	if (c.backshot > 0.001f) {
+		GaxV3 vel = GaxPredictVel();
+		float sp = sqrtf(vel.x * vel.x + vel.z * vel.z);
+		if (sp > 0.01f) {
+			float wx = vel.x / sp, wz = vel.z / sp;
+			float away = (pred.x - eye.x) * wx + (pred.z - eye.z) * wz;
+			if (away > 0.0f) {
+				float k = c.backshot * GaxClampf(sp * 0.25f, 0.0f, 2.0f);
+				pred.x += wx * k;
+				pred.z += wz * k;
+			}
+		}
+	}
+	if (edge) {
+		float hw = (box.upper.x - box.lower.x) * 0.5f;
+		float h = box.upper.y - box.lower.y;
+		return {GaxClampf(eye.x, pred.x - hw, pred.x + hw),
+		        GaxClampf(eye.y, pred.y, pred.y + h),
+		        GaxClampf(eye.z, pred.z - hw, pred.z + hw)};
+	}
+	return {pred.x, pred.y + (box.upper.y - box.lower.y) * 0.5f, pred.z};
+}
+
+// Predict: aim at the centre of the predicted hitbox.
+static void GaxPredict(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 eye = GaxPos(lp);
+	GaxV3 aim = GaxPredictAim(c, target, lp, false);
+	GaxAimLerp(c, aim.x - eye.x, aim.y - eye.y, aim.z - eye.z, c.predictSmooth);
 	*c.headYaw = c.rotOut->y;
 }
 
@@ -1147,15 +1197,30 @@ static void GaxPredict(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 // the target when it strafes across the view.
 static void GaxPredictEdge(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	GaxV3 eye = GaxPos(lp);
-	GaxV3 pred = GaxPredictPos(c, target, lp);
-	const GaxBox& box = GaxAABB(target);
-	float hw = (box.upper.x - box.lower.x) * 0.5f;
-	float h = box.upper.y - box.lower.y;
-	float ax = GaxClampf(eye.x, pred.x - hw, pred.x + hw);
-	float ay = GaxClampf(eye.y, pred.y, pred.y + h);
-	float az = GaxClampf(eye.z, pred.z - hw, pred.z + hw);
-	GaxAimLerp(c, ax - eye.x, ay - eye.y, az - eye.z, c.predictSmooth);
+	GaxV3 aim = GaxPredictAim(c, target, lp, true);
+	GaxAimLerp(c, aim.x - eye.x, aim.y - eye.y, aim.z - eye.z, c.predictSmooth);
 	*c.headYaw = c.rotOut->y;
+}
+
+// Layer the prediction on top of the rotation the active mode produced. This is
+// what makes the predictor usable with every rotation instead of being a mode
+// of its own: the mode keeps its own movement/aim behaviour, and predictBlend
+// decides how much of the final rotation comes from the predicted aim point.
+static void GaxPredictBlend(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	if (c.predictBlend <= 0.001f) return;
+	GaxV3 eye = GaxPos(lp);
+	GaxV3 aim = GaxPredictAim(c, target, lp, false);
+	float dx = aim.x - eye.x, dy = aim.y - eye.y, dz = aim.z - eye.z;
+	float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+	if (dist <= 0.001f) return;
+	float pitch = GaxWrap90(asinf(GaxClampf(dy / dist, -1.0f, 1.0f)) * -kGaxRad2Deg);
+	float yaw = GaxWrap180(-atan2f(dx, dz) * kGaxRad2Deg);
+	if (!std::isfinite(pitch) || !std::isfinite(yaw)) return;
+	float b = GaxClampf(c.predictBlend, 0.0f, 1.0f);
+	float dYaw = GaxWrap180(yaw - c.rotOut->y);
+	c.rotOut->x = GaxWrap90(c.rotOut->x + (pitch - c.rotOut->x) * b);
+	c.rotOut->y = GaxWrap180(c.rotOut->y + dYaw * b);
+	if (c.headYaw) *c.headYaw = c.rotOut->y;
 }
 
 } // namespace eclient_gatyo_aura
