@@ -1,6 +1,6 @@
 #pragma once
-// Array List HUD, ported from the Nibiru-style GUI package: enabled modules
-// listed on the right edge of the screen, widest first, with a slide-and-fade
+// Array List HUD, reimplemented for E-Client: enabled modules listed on the
+// right edge of the screen, widest first, with a slide-and-fade
 // animation when they are toggled. Reads the same module tables as the menu.
 #include <unordered_map>
 #include <vector>

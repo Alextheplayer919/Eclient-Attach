@@ -217,7 +217,7 @@ def menu_replace(old, new, expected=1):
     m = m.replace(old, new)
 m = m.replace('                        if (xrayDefault) RenderOreESP', '                        eclient_preview::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n' + ('                        eclient_fake::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n' if combat_lab else '') + '                        if (xrayDefault) RenderOreESP', 1)
 # The classic tabbed window (and the intro pages before it) are replaced
-# wholesale by the Nibiru-style ClickGUI: floating category windows, a top
+# wholesale by the reimplemented ClickGUI: floating category windows, a top
 # search bar and a reopen bubble. HUD elements keep drawing unchanged.
 cg_start = m.index('\t ImGui::PushStyleVar(ImGuiStyleVar_WindowTitleAlign')
 cg_end = m.index('\n\tif (CI != NULL) {', cg_start)

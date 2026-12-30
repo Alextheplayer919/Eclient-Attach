@@ -1,5 +1,5 @@
 #pragma once
-// ClickGUI, ported from the Nibiru-style GUI package onto E-Client's module
+// ClickGUI, reimplemented on E-Client's module system in the style of the
 // system: one floating, draggable window per category, a top search bar that
 // filters every module, a backdrop while open and a reopen bubble once closed.
 // Settings are rendered inline, one module at a time, with the same controls
