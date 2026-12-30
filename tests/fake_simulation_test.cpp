@@ -1,4 +1,4 @@
-#include "../apollon-adapter/combat-lab/fake_simulation.h"
+#include "../eclient-adapter/combat-lab/fake_simulation.h"
 #include <cassert>
 #include <cmath>
 using namespace eclient_fake_sim;

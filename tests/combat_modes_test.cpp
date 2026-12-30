@@ -1,4 +1,4 @@
-#include "../apollon-adapter/combat-lab/combat_modes.h"
+#include "../eclient-adapter/combat-lab/combat_modes.h"
 #include <cassert>
 using namespace eclient_combat_modes;
 int main(){

@@ -3,3 +3,6 @@ local.properties
 *.keystore
 *.jks
 *.keystore
+tools/__pycache__/
+__pycache__/
+*.pyc

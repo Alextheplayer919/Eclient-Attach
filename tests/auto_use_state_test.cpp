@@ -1,4 +1,4 @@
-#include "../apollon-adapter/automation/use_state.h"
+#include "../eclient-adapter/automation/use_state.h"
 #include <cassert>
 using namespace eclient_use_state;
 int main(){

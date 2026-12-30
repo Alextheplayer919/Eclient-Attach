@@ -1,6 +1,6 @@
 ./README.md
 ./SOURCE_INVENTORY.txt
-./docs/APOLLON_RECOVERED.md
+./docs/ECLIENT_RECOVERED.md
 ./docs/DO_NOT_BREAK.md
 ./docs/PATCHING_FROM_PHONE.md
 ./docs/PERF_AUDIT.md

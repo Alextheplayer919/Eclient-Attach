@@ -1,4 +1,4 @@
-.class public Lcom/rubidiumclient/host/EClientLoaderProvider;
+.class public Lcom/eclient/host/EClientLoaderProvider;
 .super Landroid/content/ContentProvider;
 .source "EClientLoaderProvider.java"
 

@@ -38,7 +38,7 @@ namespace eclient_gatyo {
     void cpvpHit(std::uintptr_t key,const vec3_t&){hit=key;attacksAtHit=attackCount;needsHit=false;}
 }
 #endif
-#include "../apollon-adapter/gatyo-aura/gatyo_aura.h"
+#include "../eclient-adapter/gatyo-aura/gatyo_aura.h"
 int main(){
     using namespace eclient_gatyo_aura;
     LocalPlayer player;Player target;target.state[0]={2,0,1};Level level;level.manager.p=&target;GameMode gm;std::vector<Mob*> actors;
@@ -78,7 +78,7 @@ int main(){
     assert(std::abs(nearNo-nearYes)<0.001f);
     assert(std::isfinite(nearYes));
     // FLORA: every profile keeps weights finite and inside [floor, 1].
-    #include "../apollon-adapter/gatyo-aura/flora_gatyo.h"
+    #include "../eclient-adapter/gatyo-aura/flora_gatyo.h"
     {
         FloraMath::Params fp;
         for (int k = 0; k < 4; k++) {

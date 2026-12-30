@@ -14,7 +14,7 @@ atomic short-lived aim and writes pitch at PlayerAuthInputPacket +0x2c, yaw at
 three shared crystal ticks. It applies the spoof after GatoAuraX's spoof, so
 crystal aim wins when both are active. Packet timing relative to the actual
 attack/build call matters; writing the next packet does not establish that an
-action was accepted. Apollon's existing aura rotates only packet yaw at +0x30
+action was accepted. E-Client's existing aura rotates only packet yaw at +0x30
 and also has local head/pitch/camera controls. Gatyo tracks the user's pitch
 separately when modules override local camera rotation, so flight look controls
 are not simply reading an aura-controlled pitch.
@@ -45,12 +45,12 @@ rotation modules are active. Disable other flight modules when testing.
 
 ## Gatyo KillAura (GatoAuraX) adaptation
 
-`apollon-adapter/gatyo-aura/gatyo_rotation.h` carries 34 rotation
+`eclient-adapter/gatyo-aura/gatyo_rotation.h` carries 34 rotation
 choices (the original set, the Predict pair and sixteen modes added in the
 port below) and their algorithms. `gatyo_aura.h` adapts its nearest/multiple
 player selection, attack interval, multiplier, hurt check, optional mobs and
-local/packet application to Apollon's game wrappers. A separate module keeps
-Apollon's original KillAura intact; do not enable both at once. Friends and
+local/packet application to E-Client's game wrappers. A separate module keeps
+E-Client's original KillAura intact; do not enable both at once. Friends and
 bot-list entries are excluded. Eclipse uses Gatyo's fixed 1.0 lead, not the
 unavailable external ping source. The module now includes weapon switching,
 Rain Mode and Auto Trident, random hit chance, a global rotation-speed
@@ -62,7 +62,7 @@ None is no rotation. Strafe exists in Gatyo's dropdown but its source does not
 apply its computed sway to the packet or local actor. Other modes calculate
 angles from position, velocity, bounding box and sometimes recent movement;
 the local look hook can also move the camera, head and body. The input-packet
-hook writes pitch +0x2c, yaw +0x30 and head yaw +0x40 after Apollon's original
+hook writes pitch +0x2c, yaw +0x30 and head yaw +0x40 after E-Client's original
 yaw logic. Rotation output is published without retaining target pointers,
 and expires after 500ms without a fresh attack calculation. Mode behavior and
 packet timing are unverified on a device or server and do not guarantee a

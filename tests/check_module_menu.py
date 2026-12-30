@@ -7,16 +7,16 @@ import tempfile
 import zipfile
 from pathlib import Path
 root = Path(__file__).resolve().parent.parent
-archive = root / 'Apollon_Client_ImGui_v4.62_1.21.111 (3).zip'
-prefix = 'Apollon_Client_ImGui/app/src/main/jni/'
-menu = (root / 'apollon-adapter/menu/module_menu.h').read_text()
+archive = root / 'EClient_ImGui_1.21.111.zip'
+prefix = 'EClient_ImGui/app/src/main/jni/'
+menu = (root / 'eclient-adapter/menu/module_menu.h').read_text()
 with tempfile.TemporaryDirectory() as tmp:
     with zipfile.ZipFile(archive) as z:
         for name in z.namelist():
             if name.startswith(prefix): z.extract(name, tmp)
         upstream = z.read(prefix + 'menu.h').decode()
     jni = Path(tmp) / prefix
-    subprocess.run([sys.executable, str(root / 'tools/prepare-apollon-adapter.py'), str(jni)], check=True)
+    subprocess.run([sys.executable, str(root / 'tools/prepare-eclient-adapter.py'), str(jni)], check=True)
     transformed = (jni / 'menu.h').read_text()
     main = (jni / 'main.cpp').read_text()
     assert 'eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource)' in main
@@ -61,9 +61,9 @@ with tempfile.TemporaryDirectory() as tmp:
     resize = main.split('Platform2_resize(JNIEnv* env, jobject obj, jint width, jint height) {', 1)[1].split('void Patches()', 1)[0]
     assert 'static bool isLoaded' not in resize
     assert 'ImGui::PopItemWidth();' in transformed
-    assert transformed.count('Based on Apollon source code by ZEFF.') == 1
-    overlay = (root / 'apollon-adapter/java/com/rubidiumclient/host/ApollonOverlay.java').read_text()
-    assert 'Apollon source code by ZEFF' not in overlay
+    assert transformed.count('Based on E-Client source code by ZEFF.') == 1
+    overlay = (root / 'eclient-adapter/java/com/eclient/host/EClientOverlay.java').read_text()
+    assert 'E-Client source code by ZEFF' not in overlay
     for category in (0, 1, 2, 4, 6):
         assert not re.search(r'case\s+' + str(category) + r'\s*:', transformed), category
     for category in (3, 5, 7): assert re.search(r'case\s+' + str(category) + r'\s*:', transformed), category

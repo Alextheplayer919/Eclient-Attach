@@ -1,4 +1,4 @@
-#include "../apollon-adapter/schematic/texture_catalog.h"
+#include "../eclient-adapter/schematic/texture_catalog.h"
 #include <cassert>
 #include <stdexcept>
 using eclient::schematic::TextureCatalog;

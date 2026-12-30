@@ -3,18 +3,18 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - apollon-adapter/combat-lab/**
+      - eclient-adapter/combat-lab/**
       - tests/combat_lab_test.cpp
       - tests/gatyo_combat_test.cpp
       - tests/fake_simulation_test.cpp
       - tests/gatyo_bypass_fly_test.cpp
       - tests/combat_modes_test.cpp
       - tests/gatyo_aura_test.cpp
-      - apollon-adapter/gatyo-aura/**
-      - apollon-adapter/menu/**
-      - apollon-adapter/java/**
+      - eclient-adapter/gatyo-aura/**
+      - eclient-adapter/menu/**
+      - eclient-adapter/java/**
       - tests/combat_lab_prepare_test.py
-      - tools/prepare-apollon-adapter.py
+      - tools/prepare-eclient-adapter.py
       - .github/workflows/combat-lab.yml
 permissions:
   contents: read
@@ -69,11 +69,11 @@ jobs:
           "$RUNNER_TEMP/fake-simulation-test"
           g++ -std=c++17 -Wall -Wextra -Werror tests/gatyo_bypass_fly_test.cpp -o "$RUNNER_TEMP/bypass-fly-test"
           "$RUNNER_TEMP/bypass-fly-test"
-          g++ -std=c++17 -Wall -Wextra -Werror tests/fly2_test.cpp apollon-adapter/fly/fly2.cpp -o "$RUNNER_TEMP/fly2-test"
+          g++ -std=c++17 -Wall -Wextra -Werror tests/fly2_test.cpp eclient-adapter/fly/fly2.cpp -o "$RUNNER_TEMP/fly2-test"
           "$RUNNER_TEMP/fly2-test"
           g++ -std=c++17 -Wall -Wextra -Werror tests/fly2_adapter_test.cpp -o "$RUNNER_TEMP/fly2-adapter-test"
           "$RUNNER_TEMP/fly2-adapter-test"
-          g++ -std=c++17 -Wall -Wextra -Werror tests/fly2_calculated_test.cpp apollon-adapter/fly/fly2.cpp -o "$RUNNER_TEMP/fly2-calculated-test"
+          g++ -std=c++17 -Wall -Wextra -Werror tests/fly2_calculated_test.cpp eclient-adapter/fly/fly2.cpp -o "$RUNNER_TEMP/fly2-calculated-test"
           "$RUNNER_TEMP/fly2-calculated-test"
           g++ -std=c++17 -Wall -Wextra -Werror tests/fly2_probe_test.cpp -o "$RUNNER_TEMP/fly2-probe-test"
           "$RUNNER_TEMP/fly2-probe-test"
@@ -84,7 +84,7 @@ jobs:
       - name: Build opt-in Combat Lab test APK
         env:
           ECLIENT_COMBAT_LAB: '1'
-        run: tools/build-apollon-apk.sh "$RUNNER_TEMP/minecraft/Minecraft-1.21.111-arm64-v8a.apk" "$GITHUB_WORKSPACE/out/eclient-combat-lab-arm64.apk"
+        run: tools/build-eclient-apk.sh "$RUNNER_TEMP/minecraft/Minecraft-1.21.111-arm64-v8a.apk" "$GITHUB_WORKSPACE/out/eclient-combat-lab-arm64.apk"
       - name: Verify special-edition assets are absent
         run: |
           python3 - <<'PYCODE'

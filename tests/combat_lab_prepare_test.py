@@ -1,15 +1,15 @@
 import os, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-archive=root/'Apollon_Client_ImGui_v4.62_1.21.111 (3).zip'
-prefix='Apollon_Client_ImGui/app/src/main/jni/'
+archive=root/'EClient_ImGui_1.21.111.zip'
+prefix='EClient_ImGui/app/src/main/jni/'
 with tempfile.TemporaryDirectory() as tmp:
     with zipfile.ZipFile(archive) as z:
         for name in z.namelist():
             if name.startswith(prefix):z.extract(name,tmp)
     jni=Path(tmp)/prefix
     env=dict(os.environ,ECLIENT_COMBAT_LAB='1')
-    subprocess.run([sys.executable,str(root/'tools/prepare-apollon-adapter.py'),str(jni)],check=True,env=env)
+    subprocess.run([sys.executable,str(root/'tools/prepare-eclient-adapter.py'),str(jni)],check=True,env=env)
     main=(jni/'main.cpp').read_text();menu=(jni/'module_menu.h').read_text()
     assert 'eclient_combat_lab::install()' in main
     assert 'eclient_combat_lab::tick(thiz, myGameMode, playerPos, actors)' in main

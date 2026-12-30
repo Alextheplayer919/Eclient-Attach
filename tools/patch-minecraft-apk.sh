@@ -30,8 +30,8 @@ ALIGNED_APK="$WORK/eclient-aligned.apk"
 
 LOADER_SOURCE="${ECLIENT_LOADER_SOURCE:-$ROOT/tools/minecraft-host-loader.smali}"
 
-LOADER_CLASS="com.rubidiumclient.host.EClientLoaderProvider"
-LOADER_AUTHORITY="com.rubidiumclient.eclientloader"
+LOADER_CLASS="com.eclient.host.EClientLoaderProvider"
+LOADER_AUTHORITY="com.eclient.eclientloader"
 
 echo "=========================================="
 echo " E-CLIENT APK PATCHER"
@@ -237,7 +237,7 @@ echo
 
 echo "Installing E-Client loader..."
 
-LOADER_DIR="$DECODED/smali/com/rubidiumclient/host"
+LOADER_DIR="$DECODED/smali/com/eclient/host"
 
 mkdir -p "$LOADER_DIR"
 
@@ -313,8 +313,8 @@ authority_attr = f"{{{ANDROID_NS}}}authorities"
 exported_attr = f"{{{ANDROID_NS}}}exported"
 init_order_attr = f"{{{ANDROID_NS}}}initOrder"
 
-provider_name = "com.rubidiumclient.host.EClientLoaderProvider"
-provider_authority = "com.rubidiumclient.eclientloader"
+provider_name = "com.eclient.host.EClientLoaderProvider"
+provider_authority = "com.eclient.eclientloader"
 
 provider = None
 
@@ -417,10 +417,10 @@ name_attr = f"{{{ANDROID_NS}}}name"
 authority_attr = f"{{{ANDROID_NS}}}authorities"
 
 expected_name = \
-    "com.rubidiumclient.host.EClientLoaderProvider"
+    "com.eclient.host.EClientLoaderProvider"
 
 expected_authority = \
-    "com.rubidiumclient.eclientloader"
+    "com.eclient.eclientloader"
 
 found = False
 
