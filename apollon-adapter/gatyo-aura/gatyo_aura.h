@@ -12,8 +12,9 @@
 #include <utility>
 #include <vector>
 #if defined(__aarch64__)
-#include <sys/uio.h>
+#include <fcntl.h>
 #include <unistd.h>
+#include <sys/types.h>
 #endif
 namespace eclient_gatyo_aura {
 static std::atomic<bool> enabled{false},moveCamera{true},swingEnabled{true},mobs{false},hurtCheck{false};
@@ -41,7 +42,7 @@ static std::atomic<float> floraOrcN{3.f}, floraOrcM{2.f}, floraOrcLam{1.0f};
 // Auto Trident throws it when the target stands in water. Swaps are for the
 // attack and swap back right after, like the swap in the reference KA (both
 // trident context and plain weapon switching). The rain path reads live game
-// memory through process_vm_readv with documented, unverified offsets:
+// memory through /proc/self/mem with documented, unverified offsets:
 // BlockSource +56 -> Dimension*, Dimension +0xE0 (byte "has weather"),
 // Dimension +0x1A0 -> Weather*, Weather +0x38 -> rain level (rain > 0.2 is
 // raining). Any failure leaves the feature inert - rain is never detected and
@@ -51,8 +52,13 @@ static std::atomic<float> floraOrcN{3.f}, floraOrcM{2.f}, floraOrcLam{1.0f};
 static uintptr_t GaxSwitchBase() { static uintptr_t p=0; if(!p)p=getAbsoluteAddress(MineLib,0); return p; }
 template<class T> static T GaxSwitchFn(uintptr_t off) { return reinterpret_cast<T>(GaxSwitchBase()+off); }
 static bool GaxSafeRead(uintptr_t addr, void* out, size_t size) {
-    struct iovec local={out,size}, remote={(void*)addr,size};
-    return process_vm_readv(getpid(),&local,1,&remote,1,0)==(ssize_t)size;
+    // /proc/self/mem: same user-space read as the reference used
+    // process_vm_readv for, available on every Android build and needing none
+    // of the bionic uio/process_vm_readv declarations. Any failure leaves the
+    // caller feature-inert.
+    static int fd=-1;
+    if(fd<0){ fd=open("/proc/self/mem",O_RDONLY); if(fd<0) return false; }
+    return pread(fd,out,size,(off_t)addr)==(ssize_t)size;
 }
 static void* GaxSwitchInventory(LocalPlayer* p) {
     auto* pi=*reinterpret_cast<char**>(reinterpret_cast<char*>(p)+1392);

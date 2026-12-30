@@ -273,7 +273,7 @@ reference KA, both for the trident context and for the weapon pick):
   the sky above the target is open (double-pass scan, cached 10 ticks like the
   reference). The rain level is read from live game memory
   (BlockSource +56 -> Dimension, Dimension +0x1A0 -> Weather, Weather +0x38 =
-  rain level > 0.2) via `process_vm_readv`; the offsets are documented but
+  rain level > 0.2) via `/proc/self/mem`; the offsets are documented but
   **unverified**, and any failure leaves the feature inert rather than unsafe.
 * **Auto Trident** throws the trident when the target stands in water (feet or
   body), regardless of the weather.

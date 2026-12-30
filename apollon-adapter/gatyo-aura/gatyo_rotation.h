@@ -2358,10 +2358,10 @@ static FloraMath::Kind GaxFloraAutoKind(GaxStyle st) {
 }
 static FloraMath::Params GaxFloraCurrent(const GaxRotCtx& c) {
 	FloraMath::Params p;
-	p.sunK = (int)lrintf(c.floraSunK); p.sunC = c.floraSunC; p.sunRho = c.floraSunRho;
-	p.mimM = (int)lrintf(c.floraMimM); p.mimS = c.floraMimS;
-	p.lotK = (int)lrintf(c.floraLotK); p.lotS = c.floraLotS;
-	p.orcN = (int)lrintf(c.floraOrcN); p.orcM = (int)lrintf(c.floraOrcM); p.orcLam = c.floraOrcLam;
+	p.sunK = (int)std::lrintf(c.floraSunK); p.sunC = c.floraSunC; p.sunRho = c.floraSunRho;
+	p.mimM = (int)std::lrintf(c.floraMimM); p.mimS = c.floraMimS;
+	p.lotK = (int)std::lrintf(c.floraLotK); p.lotS = c.floraLotS;
+	p.orcN = (int)std::lrintf(c.floraOrcN); p.orcM = (int)std::lrintf(c.floraOrcM); p.orcLam = c.floraOrcLam;
 	return FloraMath::Sanitize(p);
 }
 static void GaxFlora(GaxRotCtx& c, Actor* target, LocalPlayer* lp, FloraMath::Kind kind) {
