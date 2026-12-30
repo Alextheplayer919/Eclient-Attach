@@ -11,7 +11,7 @@ static void eclient_ui_notify(const std::string& text, float duration, ImVec4 li
 #define AddNotification eclient_ui_notify
 namespace eclient_module_menu {
 struct Module { const char* name; bool* toggle; int settings; };
-enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER };
+enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER };
 static bool arrayList = true;
 static bool shortcutLock = false;
 static Module movement[] = {
@@ -26,7 +26,7 @@ static Module combat[] = {{"Gatyo KillAura",nullptr,GATYO_AURA},{"KillAura",&kil
     {"Auto Clicker",&autoClicker,AUTOCLICK},{"Anti Knockback",&antiKnockback,SIMPLE},{"Anti Bot",&antiBot,SIMPLE}};
 static Module building[] = {{"Schematic Preview",nullptr,SCHEMATIC_PREVIEW},{"Auto Mine",&clickAutoMine,SIMPLE},{"Auto Build",&fastBridge,SIMPLE},{"Block Reach",&blockReach,SIMPLE}};
 static Module visuals[] = {{"Array List",&arrayList,SIMPLE},{"Fog",nullptr,FOG},{"Font size",nullptr,FONT},{"Chams",nullptr,CHAMS},{"Xray",&xrayDefault,XRAY},
-    {"ESP",&esp,ESP},{"ESP Health Bar",&eclientEspHealthBar,SIMPLE},{"ESP Health Gradient",&eclientEspHealthGradient,SIMPLE},{"Tracer Gradient",&eclientTracerGradient,SIMPLE},
+    {"No Render",nullptr,NO_RENDER},{"ESP",&esp,ESP},{"ESP Health Bar",&eclientEspHealthBar,SIMPLE},{"ESP Health Gradient",&eclientEspHealthGradient,SIMPLE},{"Tracer Gradient",&eclientTracerGradient,SIMPLE},
     {"Waypoints",&eclientWaypoints,WAYPOINTS},{"Unlimited FOV",&eclientCustomFov,SIMPLE},
     {"FOV",&enableFov,FOV},{"FullBright",&fullBright,SIMPLE},{"FPS Boost",&osmtBoost,SIMPLE},
     {"Freelook",&look360,SIMPLE},{"No Hurt Cam",&noHurtCam,SIMPLE},{"No Cam Distortion",&noCamDist,SIMPLE},
@@ -58,7 +58,7 @@ static std::mutex shortcutRectsMutex;static std::string shortcutRects;
 static std::string shortcutsPath(){return std::string("/data/data/")+GameName+"/xal/shortcuts.json";}
 static bool shortcutSupported(const Module& m) {
     if(m.toggle)return true;
-    if(m.settings==FLY2 || m.settings==BYPASS_FLY || m.settings==GATYO_FLY || m.settings==CHAT_MODULE || m.settings==POP_COUNTER || m.settings==GATYO_AURA || m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN)return true;
+    if(m.settings==FLY2 || m.settings==BYPASS_FLY || m.settings==GATYO_FLY || m.settings==CHAT_MODULE || m.settings==POP_COUNTER || m.settings==NO_RENDER || m.settings==GATYO_AURA || m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN)return true;
 #ifdef ECLIENT_COMBAT_LAB
     if(m.settings==CRYSTAL_AURA_TEST || m.settings==AUTO_TOTEM_TEST || m.settings==FAKE_PLAYER_TEST)return true;
 #endif
@@ -71,6 +71,7 @@ static bool shortcutState(const Module& m) {
     if(m.settings==GATYO_FLY)return eclient_bypass_fly::gatoFly;
     if(m.settings==CHAT_MODULE)return chatModule;
     if(m.settings==POP_COUNTER)return popCounter;
+    if(m.settings==NO_RENDER)return noRender;
     if(m.settings==GATYO_AURA)return eclient_gatyo_aura::enabled.load();
 #ifdef ECLIENT_COMBAT_LAB
     if(m.settings==CRYSTAL_AURA_TEST)return eclient_gatyo::autoPlace.load();
@@ -87,6 +88,7 @@ static void shortcutToggle(const Module& m) {
     else if(m.settings==GATYO_FLY)eclient_bypass_fly::gatoFly=value;
     else if(m.settings==CHAT_MODULE)chatModule=value;
     else if(m.settings==POP_COUNTER)popCounter=value;
+    else if(m.settings==NO_RENDER)noRender=value;
     else if(m.settings==GATYO_AURA)eclient_gatyo_aura::enabled.store(value);
 #ifdef ECLIENT_COMBAT_LAB
     else if(m.settings==CRYSTAL_AURA_TEST){eclient_gatyo::autoPlace.store(value);eclient_combat_lab::breakAura.store(value);}
@@ -344,6 +346,7 @@ static void settingsPanel(const Module& m) {
     else if (m.settings == FLY2) eclient_fly2_adapter::draw();
     else if (m.settings == BYPASS_FLY) eclient_bypass_fly::ui();
     else if (m.settings == GATYO_FLY) eclient_bypass_fly::ui();
+    else if (m.settings == NO_RENDER) eclient_norender::ui();
     else if (m.settings == CHAT_MODULE) eclient_chat::ui();
     else if (m.settings == POP_COUNTER) eclient_pop::ui();
     else if (m.settings == GATYO_AURA) eclient_gatyo_aura::ui();
