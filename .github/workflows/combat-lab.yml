@@ -79,6 +79,8 @@ jobs:
           "$RUNNER_TEMP/fly2-probe-test"
           g++ -std=c++17 -Wall -Wextra -Werror tests/placement_forward_test.cpp -o "$RUNNER_TEMP/placement-forward-test"
           "$RUNNER_TEMP/placement-forward-test"
+          g++ -std=c++17 -Wall -Wextra -Werror tests/flora_gatyo_test.cpp -o "$RUNNER_TEMP/flora-gatyo-test"
+          "$RUNNER_TEMP/flora-gatyo-test"
       - name: Build opt-in Combat Lab test APK
         env:
           ECLIENT_COMBAT_LAB: '1'
