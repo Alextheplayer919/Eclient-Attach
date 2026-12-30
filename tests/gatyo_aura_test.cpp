@@ -74,5 +74,28 @@ int main(){
     reset();target.state[2]={-1.f,0,0};predictBlend=1.f;backshot=2.f;float nearYes=yawAfter(8);
     assert(std::abs(nearNo-nearYes)<0.001f);
     assert(std::isfinite(nearYes));
+    // Range gates: past Rot range the aura stops locking, past Reach it stops swinging.
+    interval=1;predictBlend=0.f;predictSpeed=0.f;predictLead=0.f;backshot=0.f;rotationMode=GAX_ROT_SMOOTH;
+    reset();target.state[0]={20,0,0};target.state[2]={0,0,0};target.name="enemy";
+    range=32.f;rotRange=6.f;reach=3.f;
+    for(int i=0;i<4;i++)tick(&player,&level,&gm,actors);
+    assert(!current().active);
+    int hitsFar=gm.hits;
+    reset();target.state[0]={2,0,0};
+    for(int i=0;i<4;i++)tick(&player,&level,&gm,actors);
+    assert(current().active);
+    assert(gm.hits>hitsFar);
+    // Inside rot range but outside real reach: it locks on and never swings.
+    reset();target.state[0]={5,0,0};
+    range=32.f;rotRange=12.f;reach=3.f;
+    for(int i=0;i<4;i++)tick(&player,&level,&gm,actors);
+    assert(current().active);
+    int hitsBefore=gm.hits;
+    for(int i=0;i<4;i++)tick(&player,&level,&gm,actors);
+    assert(gm.hits==hitsBefore);
+    // Back inside reach: it swings again.
+    reset();target.state[0]={2,0,0};
+    for(int i=0;i<4;i++)tick(&player,&level,&gm,actors);
+    assert(gm.hits>hitsBefore);
     friendList.push_back("enemy");tick(&player,&level,&gm,actors);assert(!current().active);friendList.clear();ui();reset();assert(!current().active);
 }

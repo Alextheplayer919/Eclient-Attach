@@ -118,6 +118,30 @@ Sliders in the Gatyo KillAura panel: *Predict distance*, *Predict speed*,
 *Predict smoothing*, *Predict amount*, *Backshot*. As with every mode here, this
 is a client-side rotation; it does not prove the server accepted the hit.
 
+### Range, Rot range and Reach
+
+Three separate distances, because they do different jobs:
+
+* **Range** — target acquisition radius (scan). 1–32 blocks.
+* **Rot range** — how far away the rotations still lock onto a target. Clamped to
+  Range. Past it the aura stops turning the player, so the crosshair does not
+  keep chasing something that has already escaped.
+* **Reach** — how far a swing is actually thrown. 1–6 blocks, default 3.0.
+
+Bedrock's entity interaction range (the distance at which a hit is accepted) is
+about **2.9 blocks in survival and 5.6 in creative**, measured to the target's
+hitbox; touch input does not extend the entity range (the 6.2/11.5 figures are
+for blocks). So anything past ~3 blocks is a whiff: the swing is thrown, the
+server rejects it, and the opponent gets a free punish. Keeping Reach at the
+real value is what minimizes the damage you take and maximizes the damage you
+deal — you only swing when the hit can land, and Rot range lets you keep
+tracking the target from further out without wasting swings.
+
+Server-side tolerance is not the client value: a lagging server may accept a hit
+a fraction of a block past the nominal range, but that is not a reason to set
+Reach high. As with everything here, a thrown swing is an attempt, not proof of
+server-accepted damage.
+
 ### Quick Commands
 
 Other → Quick Commands lets you add, edit, remove and send saved slash commands (for example `/home new`). Editing uses an Android text dialog; commands are stored in the client configuration directory. Sending is queued to the game tick and uses Gatyo's pinned `MinecraftScreenModel::executeCommand` adapter. It is experimental: commands are subject to server permissions and the call is not proof that the server accepted one. This first version does not yet add quick commands to the floating shortcut buttons.

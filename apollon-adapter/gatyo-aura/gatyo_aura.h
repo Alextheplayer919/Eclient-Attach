@@ -7,7 +7,12 @@
 #include <vector>
 namespace eclient_gatyo_aura {
 static std::atomic<bool> enabled{false},moveCamera{true},swingEnabled{true},mobs{false},hurtCheck{false};
-static std::atomic<float> range{3.5f};
+// range   — how far away a target is acquired at all (scan radius).
+// rotRange — how far away the rotations still lock onto it. Clamped to range.
+// reach   — how far away a swing is actually thrown. Bedrock's entity
+//           interaction range is ~2.9 blocks in survival (5.6 in creative), so
+//           anything past this is a whiff that only hands the opponent a punish.
+static std::atomic<float> range{12.f}, rotRange{12.f}, reach{3.0f};
 static std::atomic<float> predictLead{0.15f}, predictSpeed{0.5f}, predictSmooth{0.8f};
 static std::atomic<float> predictBlend{0.0f}, backshot{0.0f};
 static std::atomic<int> interval{1},multiplier{1},rotationMode{GAX_ROT_NONE},targetMode{0};
@@ -104,10 +109,15 @@ static void tick(LocalPlayer* player,Level* level,GameMode* game,const std::vect
     Actor* target=candidates.front().actor;GaxV3 aim=GaxPos(target);aim.y+=.3f;
     float dx=aim.x-origin.x,dy=aim.y-origin.y,dz=aim.z-origin.z,dist=std::sqrt(dx*dx+dy*dy+dz*dz);
     int mode=std::clamp(rotationMode.load(),0,GAX_ROT_COUNT-1);
-    if(mode!=GAX_ROT_NONE && mode!=GAX_ROT_STRAFE && dist>.001f){rotation={GaxWrap90(std::asin(std::clamp(dy/dist,-1.f,1.f))*-kGaxRad2Deg),GaxWrap180(-std::atan2(dx,dz)*kGaxRad2Deg)};headYaw=rotation.y;}
+    // Rotation lock radius: past it the aura stops turning the player at all,
+    // so the crosshair cannot drift off after a target that has escaped.
+    const float rotRadius=std::min(rotRange.load(),radius);
+    const bool rotate=dist<=rotRadius;
+    if(rotate && mode!=GAX_ROT_NONE && mode!=GAX_ROT_STRAFE && dist>.001f){rotation={GaxWrap90(std::asin(std::clamp(dy/dist,-1.f,1.f))*-kGaxRad2Deg),GaxWrap180(-std::atan2(dx,dz)*kGaxRad2Deg)};headYaw=rotation.y;}
     GaxRotCtx ctx={50.f,.9f,8.f,1.f,3.f,.7f,1.5f,.1f,.1f,8,20,false,&rotation,&headYaw,1.f,
                    predictLead.load(),predictSpeed.load(),0.05f,25.0f,predictSmooth.load(),
                    predictBlend.load(),backshot.load()};
+    if(rotate){
     switch(mode){
     case GAX_ROT_SMOOTH:GaxSmooth(ctx,target,player);break;case GAX_ROT_NEMESIS:GaxNemesis(ctx,target,player);break;
     case GAX_ROT_VORTEX:GaxVortex(ctx,target,player);break;case GAX_ROT_FRONTSTRAFE:GaxFrontStrafe(ctx,target,player);break;
@@ -122,10 +132,15 @@ static void tick(LocalPlayer* player,Level* level,GameMode* game,const std::vect
     // rotation produced. Strafe (like Gatyo's source) and None keep their
     // rotation untouched.
     if(mode!=GAX_ROT_NONE && mode!=GAX_ROT_STRAFE)GaxPredictBlend(ctx,target,player);
+    }
     bool valid=std::isfinite(rotation.x)&&std::isfinite(rotation.y)&&std::isfinite(headYaw);
-    publish(valid && mode!=GAX_ROT_NONE && mode!=GAX_ROT_STRAFE);
+    publish(rotate && valid && mode!=GAX_ROT_NONE && mode!=GAX_ROT_STRAFE);
+    const float reachDist=reach.load();
+    const float reachSq=reachDist*reachDist;
     int n=(!cpvpEnabled && targetMode.load())?int(candidates.size()):1;
     for(int i=0;i<n;i++){Actor* actor=candidates[i].actor;
+        // candidates[i].dist is squared; past the real reach a swing is a whiff.
+        if(candidates[i].dist>reachSq)continue;
         if(hurtCheck.load() && !GaxIsFake(actor) && !FakePlayerIsNpc(actor) && static_cast<Mob*>(actor)->getHurtTime()>8)continue;
         for(int k=0;k<(cpvpEnabled?1:multiplier.load());k++){
 #ifdef ECLIENT_COMBAT_LAB
@@ -165,7 +180,9 @@ static void ui(){
     float pm=predictSmooth.load();if(ImGui::SliderFloat("Predict smoothing##gax",&pm,0.1f,1.f,"%.2f"))predictSmooth.store(pm);
     float pb=predictBlend.load();if(ImGui::SliderFloat("Predict amount##gax",&pb,0.f,1.f,"%.2f"))predictBlend.store(pb);
     float bs=backshot.load();if(ImGui::SliderFloat("Backshot##gax",&bs,0.f,2.f,"%.2f"))backshot.store(bs);
-    float r=range.load();if(ImGui::SliderFloat("Range##gax",&r,1.f,10.f,"%.1f blocks"))range.store(r);
+    float r=range.load();if(ImGui::SliderFloat("Range##gax",&r,1.f,32.f,"%.1f blocks"))range.store(r);
+    float rr=rotRange.load();if(ImGui::SliderFloat("Rot range##gax",&rr,0.f,32.f,"%.1f blocks"))rotRange.store(rr);
+    float rh=reach.load();if(ImGui::SliderFloat("Reach##gax",&rh,1.f,6.f,"%.2f blocks"))reach.store(rh);
     int n=interval.load();if(ImGui::SliderInt("Attack interval (ticks)",&n,1,40))interval.store(n);
     n=multiplier.load();if(ImGui::SliderInt("Hits per attack",&n,1,5))multiplier.store(n);
     int m=targetMode.load();const char* targets[]={"Nearest","Multiple"};if(ImGui::Combo("Targets",&m,targets,2))targetMode.store(m);
@@ -173,6 +190,6 @@ static void ui(){
     b=swingEnabled.load();if(ImGui::Checkbox("Swing##gax",&b))swingEnabled.store(b);
     b=hurtCheck.load();if(ImGui::Checkbox("Hurt check##gax",&b))hurtCheck.store(b);
     b=mobs.load();if(ImGui::Checkbox("Attack mobs##gax",&b))mobs.store(b);
-    ImGui::TextWrapped("Use this instead of the original KillAura. Strafe, like Gatyo's source, does not apply packet rotations. Modes may flag or be rejected.");
+    ImGui::TextWrapped("Range acquires targets, Rot range is how far the rotations still lock on, Reach is how far a swing is thrown. Bedrock's entity interaction range is about 2.9 blocks in survival (5.6 in creative), so Reach defaults to 3.0: past it a swing is a whiff that only hands the opponent a punish. Use this instead of the original KillAura. Strafe, like Gatyo's source, does not apply packet rotations. Modes may flag or be rejected.");
 }
 }
