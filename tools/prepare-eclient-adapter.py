@@ -172,6 +172,8 @@ s=s[:start]+'''JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_P
 }
 ''' + s[end:]
 replace('    g_Initialized=false;', '    g_Initialized=false;\n    eclientW.store(0); eclientH.store(0); g_window = nullptr;')
+# HUD extras: count every tick so the watermark can show an honest tick rate.
+replace('\tCI = thiz;', '\tCI = thiz;\n    eclient_hud_extras::noteTick();')
 replace('''    DobbyHook(reinterpret_cast<void*>((const void*(*)(...))dlsym(handle, OBFUSCATE("Java_com_mojang_minecraftpe_MainActivity_nativeKeyHandler"))), reinterpret_cast<void*>(new_Java_com_mojang_minecraftpe_MainActivity_nativeKeyHandler), reinterpret_cast<void**>(&old_Java_com_mojang_minecraftpe_MainActivity_nativeKeyHandler));
 \thexPatches.NativeKeyHandler = MemoryPatch::createWithHex(MineLib, Offsets64::NativeKeyHandler, "C0 03 5F D6");
 \thexPatches.NativeKeyHandler.Modify();''', '''    // The stock key handler is intentionally untouched in the injected build.''')
@@ -226,12 +228,33 @@ m = m[:cg_start] + '\t eclient_clickgui::draw();\n\t}\n' + m[cg_end:]
 arraylist_anchor = '\n    if (enableRainbow) {'
 if m.count(arraylist_anchor) != 1:
     raise ValueError('array list HUD anchor not found')
-m = m.replace(arraylist_anchor, '\n    if (!inMenu && !panic) eclient_arraylist::draw();\n    if (enableRainbow) {', 1)
+m = m.replace(arraylist_anchor, '\n    eclient_hud_extras::drawHud();\n    if (!inMenu && !panic) eclient_arraylist::draw();\n    if (enableRainbow) {', 1)
+# ESP health bar and gradient tracers live in menu_utils.h; world-space
+# target marker and waypoints are queued with the ESP draw calls here.
+m = m.replace('                        if (esp) RenderESP',
+              '                        eclient_hud_extras::drawWorldMarks(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        if (esp) RenderESP', 1)
+m = m.replace('\t          snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.2f, %.2f, %.2f"), playerPosX, playerPosY, playerPosZ);',
+              '\t          if (eclientCoordsDecimals) snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.2f, %.2f, %.2f"), playerPosX, playerPosY, playerPosZ); else snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.0f, %.0f, %.0f"), playerPosX, playerPosY, playerPosZ);', 1)
 menu.write_text(m)
+# menu_utils.h: shared HUD-extras toggles plus the two ESP render hooks.
+mu = jni / 'menu_utils.h'
+u = mu.read_text()
+def mu_replace(old, new):
+    global u
+    if u.count(old) != 1:
+        raise ValueError(f'unexpected menu_utils.h occurrence count: {u.count(old)} for {old[:80]!r}')
+    u = u.replace(old, new, 1)
+u = '#include "hud_extras.h"\n' + u
+mu_replace('                if (espPlatform) {',
+           '                if (eclientEspHealthBar) {\n                    eclient_hud_extras::drawEspHealthBar(draw_list, screenTop, healthY, player.health);\n                }\n                if (espPlatform) {')
+mu_replace('                    draw_list->AddLine(ImVec2(screenBottom.x, screenBottom.y), tracerEnd, currentColor, 2.0f * scaleGlobal);',
+           '                    if (eclientTracerGradient) {\n                        eclient_hud_extras::gradientTracer(draw_list, ImVec2(screenBottom.x, screenBottom.y), tracerEnd, currentColor);\n                    } else {\n                        draw_list->AddLine(ImVec2(screenBottom.x, screenBottom.y), tracerEnd, currentColor, 2.0f * scaleGlobal);\n                    }')
+mu.write_text(u)
 mk = jni / 'Android.mk'
 import shutil
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'menu' / 'module_menu.h', jni / 'module_menu.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'arraylist.h', jni / 'arraylist.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'hud_extras.h', jni / 'hud_extras.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'menu' / 'clickgui.h', jni / 'clickgui.h')
 if combat_lab:
     for file in ('combat_lab.h', 'live_console.h', 'gatyo_combat.h', 'gatyo_fake.h', 'fake_simulation.h', 'steve_skin.h', 'combat_modes.h'):
@@ -239,7 +262,7 @@ if combat_lab:
     path = jni / 'module_menu.h'
     menu_source = path.read_text()
     for old, new in (
-        ('HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE };', 'HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST };'),
+        ('HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS };', 'HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS };'),
         ('static Module other[] = {{"Quick Commands",nullptr,QUICK_COMMANDS},', 'static Module other[] = {{"Combat Console",nullptr,COMBAT_CONSOLE},{"Quick Commands",nullptr,QUICK_COMMANDS},'),
         ('static Module combat[] = {{"Gatyo KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA_TEST},{"Auto Use",nullptr,AUTO_USE_TEST},{"Auto Totem",nullptr,AUTO_TOTEM_TEST},{"Fake Player",nullptr,FAKE_PLAYER_TEST},{"Gatyo KillAura",'),
         ('    else if (m.settings == SCHEMATIC_PREVIEW)', '    else if (m.settings == CRYSTAL_AURA_TEST) eclient_gatyo::crystalUI();\n    else if (m.settings == AUTO_USE_TEST) eclient_autouse::ui();\n    else if (m.settings == AUTO_TOTEM_TEST) eclient_gatyo::totemUI();\n    else if (m.settings == FAKE_PLAYER_TEST) eclient_fake::ui();\n    else if (m.settings == SCHEMATIC_PREVIEW)'),

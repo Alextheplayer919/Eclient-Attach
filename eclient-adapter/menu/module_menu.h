@@ -1,10 +1,19 @@
 #pragma once
 // Included after E-Client's variables and Fly2 adapter. All toggles reference the
 // existing module variables; category selection never toggles a module.
+//
+// Notifications are gated by the Notifications module: the macro reroutes
+// every later call site (this file, hotkeys and the upstream frame code) to
+// the wrapper below, which no-ops while notifications are disabled.
+static void eclient_ui_notify(const std::string& text, float duration, ImVec4 line_color) {
+    if (eclientNotifs) AddNotification(text, duration, line_color);
+}
+#define AddNotification eclient_ui_notify
 namespace eclient_module_menu {
 struct Module { const char* name; bool* toggle; int settings; };
-enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE };
+enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS };
 static bool arrayList = true;
+static bool shortcutLock = false;
 static Module movement[] = {
     {"Fly2",nullptr,FLY2},{"Bypass Fly",nullptr,BYPASS_FLY},{"Speed",nullptr,SPEED},{"Water Speed",nullptr,WATER},{"Lava Speed",nullptr,LAVA},{"Jump",nullptr,JUMP},{"Gravity",nullptr,GRAVITY},{"Creative Fly",&creativeFly,SIMPLE},{"Force Creative Fly",&forceCreativeFly,SIMPLE},
     {"Ladder Fly",&ladderFly,SIMPLE},{"Damage Fly",&damageFly,SIMPLE},{"Always Sprint",&alwaysSprinting,SIMPLE},
@@ -17,19 +26,22 @@ static Module combat[] = {{"Gatyo KillAura",nullptr,GATYO_AURA},{"KillAura",&kil
     {"Auto Clicker",&autoClicker,AUTOCLICK},{"Anti Knockback",&antiKnockback,SIMPLE},{"Anti Bot",&antiBot,SIMPLE}};
 static Module building[] = {{"Schematic Preview",nullptr,SCHEMATIC_PREVIEW},{"Auto Mine",&clickAutoMine,SIMPLE},{"Auto Build",&fastBridge,SIMPLE},{"Block Reach",&blockReach,SIMPLE}};
 static Module visuals[] = {{"Array List",&arrayList,SIMPLE},{"Fog",nullptr,FOG},{"Font size",nullptr,FONT},{"Chams",nullptr,CHAMS},{"Xray",&xrayDefault,XRAY},
-    {"ESP",&esp,ESP},{"FOV",&enableFov,FOV},{"FullBright",&fullBright,SIMPLE},{"FPS Boost",&osmtBoost,SIMPLE},
+    {"ESP",&esp,ESP},{"ESP Health Bar",&eclientEspHealthBar,SIMPLE},{"ESP Health Gradient",&eclientEspHealthGradient,SIMPLE},{"Tracer Gradient",&eclientTracerGradient,SIMPLE},
+    {"Waypoints",&eclientWaypoints,WAYPOINTS},{"Unlimited FOV",&eclientCustomFov,SIMPLE},
+    {"FOV",&enableFov,FOV},{"FullBright",&fullBright,SIMPLE},{"FPS Boost",&osmtBoost,SIMPLE},
     {"Freelook",&look360,SIMPLE},{"No Hurt Cam",&noHurtCam,SIMPLE},{"No Cam Distortion",&noCamDist,SIMPLE},
     {"No Boat Rotation Limit",&noBoatRotation,SIMPLE},{"No Sleep Vignette",&noCamSleep,SIMPLE},
     {"Place Camera",&placeCam,SIMPLE},{"Anti Invisible",&antiInvis,SIMPLE},{"Derp",&derp,SIMPLE},
     {"No Blur",&noBlur,SIMPLE},{"Anti Blindness",&antiBlind,SIMPLE},{"Paperdoll",&showPaperdoll,SIMPLE},
     {"No Cave Vignette",&noCaveVignette,SIMPLE},{"Death Position",&deathPosition,SIMPLE},
     {"Show Position",&showPosition,POSITION},{"Near Players",&playerNear,PLAYERS}};
-static Module other[] = {{"Quick Commands",nullptr,QUICK_COMMANDS},{"Hotkeys",nullptr,HOTKEYS},{"Player List",nullptr,PLAYER_LIST},{"Info",nullptr,INFO},{"Shortcuts",nullptr,SHORTCUTS},{"LAN",nullptr,LAN},{"Config",nullptr,CONFIG},{"Marketplace",&unlockMarket,SIMPLE},{"Fast Drop",&fastDrop,SIMPLE},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE}};
+static Module hud[] = {{"Watermark",&eclientWatermark,WATERMARK},{"FPS Graph",&eclientFpsGraph,SIMPLE},{"Target HUD",&eclientTargetHud,TARGET_HUD},{"Info Panel",&eclientInfoPanel,INFO_PANEL},{"Session HUD",&eclientSessionHud,SIMPLE},{"Decimal coords",&eclientCoordsDecimals,SIMPLE}};
+static Module other[] = {{"Quick Commands",nullptr,QUICK_COMMANDS},{"Hotkeys",nullptr,HOTKEYS},{"Player List",nullptr,PLAYER_LIST},{"Info",nullptr,INFO},{"Shortcuts",nullptr,SHORTCUTS},{"LAN",nullptr,LAN},{"Config",nullptr,CONFIG},{"Notifications",&eclientNotifs,SIMPLE},{"UI Animations",&eclientUiAnimations,SIMPLE},{"Lock Buttons",&shortcutLock,SIMPLE},{"Marketplace",&unlockMarket,SIMPLE},{"Fast Drop",&fastDrop,SIMPLE},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE}};
 static Module actions[] = {{"Fly up (hold)",nullptr,SHORTCUT_UP},{"Fly down (hold)",nullptr,SHORTCUT_DOWN}};
 static int selected[8] = {0,0,0,0,0,0,0,0};
 static Module* list(int category, int& count) {
 #define LIST(n, a) case n: count = IM_ARRAYSIZE(a); return a
-    switch (category) { LIST(0,movement); LIST(1,combat); LIST(2,building); LIST(4,visuals); LIST(6,other); default: count=0; return nullptr; }
+    switch (category) { LIST(0,movement); LIST(1,combat); LIST(2,building); LIST(4,visuals); LIST(6,other); LIST(7,hud); default: count=0; return nullptr; }
 #undef LIST
 }
 static Module* shortcutList(int category,int& count) {
@@ -40,7 +52,7 @@ static Module* shortcutList(int category,int& count) {
 // floating ImGui button, with configurable modules, dragging and locking.
 struct Shortcut {int category,index;float x,y;};
 static std::vector<Shortcut> shortcuts;
-static bool shortcutLock=false,shortcutLoaded=false,shortcutDragged=false;
+static bool shortcutLoaded=false,shortcutDragged=false;
 static float shortcutScale=1.0f,shortcutOpacity=.85f;
 static std::mutex shortcutRectsMutex;static std::string shortcutRects;
 static std::string shortcutsPath(){return std::string("/data/data/")+GameName+"/xal/shortcuts.json";}
@@ -390,7 +402,32 @@ static void settingsPanel(const Module& m) {
         case MOBAURA: auraSettings(true); break;
         case HITBOX: ImGui::SliderFloat("Size", &hitBoxValue, 0.6f, 10.0f, "%.1f"); break;
         case AUTOCLICK: ImGui::SliderInt("Delay", &maxAutoClickTick, 1, 150); break;
-        case FOV: ImGui::SliderFloat("FOV", &fov, -90, 90, "%.0f"); break;
+        case FOV: ImGui::SliderFloat("FOV", &fov, eclientCustomFov ? -180.0f : -90.0f, eclientCustomFov ? 180.0f : 90.0f, "%.0f"); break;
+        case WATERMARK:
+            ImGui::Checkbox("Show FPS", &eclientWmFps); ImGui::Checkbox("Show TPS", &eclientWmTps);
+            ImGui::Checkbox("Show coordinates", &eclientWmCoords); ImGui::Checkbox("Show version", &eclientWmVersion); break;
+        case TARGET_HUD:
+            ImGui::Checkbox("Marker above the target", &eclientTargetHudFollow);
+            ImGui::TextWrapped("Shows the nearest attackable player in range with health and distance."); break;
+        case INFO_PANEL:
+            ImGui::Checkbox("Speed (m/s)", &eclientInfoBps); ImGui::Checkbox("Movement direction", &eclientInfoDirection); break;
+        case WAYPOINTS: {
+            ImGui::Checkbox("Show waypoint distance", &eclientWaypointDistance);
+            if (ImGui::Button("Add waypoint at my position")) eclient_hud_extras::addWaypoint();
+            ImGui::SameLine();
+            if (ImGui::Button("Clear all")) eclient_hud_extras::clearWaypoints();
+            auto& list = eclient_hud_extras::waypoints();
+            for (size_t i = 0; i < list.size(); ++i) {
+                ImGui::PushID((int)i);
+                char buf[128];
+                snprintf(buf, sizeof(buf), "%s   %.1f, %.1f, %.1f", list[i].name.c_str(), list[i].x, list[i].y, list[i].z);
+                ImGui::BulletText("%s", buf);
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Remove")) eclient_hud_extras::removeWaypoint(i);
+                ImGui::PopID();
+            }
+            break;
+        }
         case POSITION: ImGui::SliderFloat("X", &offsetTextPosX,-1500,1500,"%.0f"); ImGui::SliderFloat("Y", &offsetTextPosY,-1000,1000,"%.0f"); break;
         case PLAYERS: ImGui::SliderFloat("X", &offsetTextPlayerNearPosX,-1500,1500,"%.0f"); ImGui::SliderFloat("Y", &offsetTextPlayerNearPosY,-1000,1000,"%.0f"); break;
         case ESP: ImGui::Checkbox("Box",&espBox); ImGui::Checkbox("Line",&espLine); ImGui::Checkbox("Distance",&espDistance); ImGui::Checkbox("Nametag",&espNametag); ImGui::Checkbox("Health",&espHealth); ImGui::Checkbox("Platform",&espPlatform); break;

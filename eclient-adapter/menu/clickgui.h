@@ -15,8 +15,8 @@
 #include <cstdio>
 namespace eclient_clickgui {
 struct Category { int page; const char* name; };
-static const std::array<Category, 5> kCategories = {{
-    {0, "Movement"}, {1, "Combat"}, {2, "Building"}, {4, "Visuals"}, {6, "Other"},
+static const std::array<Category, 6> kCategories = {{
+    {0, "Movement"}, {1, "Combat"}, {2, "Building"}, {4, "Visuals"}, {6, "Other"}, {7, "HUD"},
 }};
 static bool g_open = true;
 static bool g_dragged = false;

@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cmath>
 namespace eclient_arraylist {
-static const int kCategories[] = {0, 1, 2, 4, 6};
+static const int kCategories[] = {0, 1, 2, 4, 6, 7};
 static std::unordered_map<std::string, float> g_fade;
 struct Entry { std::string name; float width; };
 static std::vector<Entry> collect() {
@@ -48,8 +48,9 @@ static void draw() {
     for (auto& e : entries) if (g_fade.find(e.name) == g_fade.end()) g_fade.emplace(e.name, 0.0f);
     for (auto& e : entries) {
         float& alpha = g_fade[e.name];
+        if (!eclientUiAnimations) alpha = 1.0f;
         if (alpha <= 0.02f) continue;
-        float slide = (1.0f - alpha) * 48.0f * scaleGlobal;
+        float slide = eclientUiAnimations ? (1.0f - alpha) * 48.0f * scaleGlobal : 0.0f;
         float textY = y;
         float w = e.width + padX * 2.0f + bar;
         float right = (float)screenWidth - margin + slide;

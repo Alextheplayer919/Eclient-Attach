@@ -67,7 +67,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'E-Client source code by ZEFF' not in overlay
     assert 'switch (pageId)' not in transformed
     assert 'case 8:' not in transformed
-    assert (jni / 'clickgui.h').exists() and (jni / 'arraylist.h').exists()
+    assert (jni / 'clickgui.h').exists() and (jni / 'arraylist.h').exists() and (jni / 'hud_extras.h').exists()
+    assert 'eclient_clickgui::draw()' in transformed and 'hud_extras.h' in (jni / 'menu_utils.h').read_text()
+    assert 'eclient_hud_extras::drawHud()' in transformed
+    assert 'eclient_hud_extras::drawWorldMarks' in transformed
+    assert 'eclient_hud_extras::noteTick()' in main
+    assert 'static Module hud[]' in menu and 'LIST(7,hud)' in menu
+    for added in ('Watermark', 'FPS Graph', 'Target HUD', 'Info Panel', 'Session HUD', 'Decimal coords',
+                  'Waypoints', 'ESP Health Bar', 'ESP Health Gradient', 'Tracer Gradient', 'Unlimited FOV',
+                  'Notifications', 'UI Animations', 'Lock Buttons'):
+        assert '"' + added + '"' in menu, added
+    assert 'case WATERMARK' in menu and 'case WAYPOINTS' in menu and 'case TARGET_HUD' in menu and 'case INFO_PANEL' in menu
     assert '"Classic"' not in menu
     # Module rows contain modules, not options or diagnostics; moved controls
     # remain available independently of the parent module's enabled state.

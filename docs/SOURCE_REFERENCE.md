@@ -16,6 +16,7 @@ This is a file-level inventory, not a line-by-line semantic audit. The [build an
 - `README.md` — 30 lines
 - `SOURCE_INVENTORY.txt` — 61 lines
 - `eclient-adapter/compat/placement_forward.h` — 12 lines
+- `eclient-adapter/hud/hud_extras.h` — 440 lines
 - `eclient-adapter/fly/README.md` — 74 lines
 - `eclient-adapter/fly/fly2.cpp` — 40 lines
 - `eclient-adapter/fly/fly2.h` — 25 lines
