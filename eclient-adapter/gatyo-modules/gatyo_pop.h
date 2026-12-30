@@ -27,9 +27,12 @@ static bool g_popOthersByActorEvent = false;
 static size_t g_popMessageNext = 0, g_popDeathNext = 0;
 static std::atomic<int> g_totalPops{0};
 
-// Other modules (ESP, TargetHUD) that display pop counts should OR in here.
+// hud_extras.h (included before this header in the client build) declares the
+// Target HUD options; the totem/pops row there needs counts even with the Pop
+// Counter module off.
 inline bool PopTracking() {
-	return popCounter;
+	// eclientTargetHudTotems is declared in hud_extras.h, processed earlier in the translation unit.
+	return popCounter || eclientTargetHudTotems;
 }
 
 inline void PopCounterReset() {

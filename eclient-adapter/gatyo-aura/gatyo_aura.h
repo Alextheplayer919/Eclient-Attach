@@ -223,6 +223,8 @@ static std::atomic<float> hf4Smooth{0.35f}, hf4Speed{18.0f}, hf4Delay{2.0f};
 static std::atomic<int> aimSpot{0};
 static float bodyYaw{0.0f};
 static std::atomic<int> interval{1},multiplier{1},rotationMode{GAX_ROT_NONE},targetMode{0};
+static std::atomic<bool> gaxTargetVisualize{false};
+static float gaxTvColor[4] = {.85f,.3f,1.f,1.f};
 static GaxRot rotation{};static float headYaw=0;static int tickCount=0;static bool running=false;
 struct Published {bool active=false;float pitch=0,yaw=0,head=0;std::chrono::steady_clock::time_point time{};};
 static std::mutex publishMutex;static Published published;
@@ -236,6 +238,13 @@ static bool FakePlayerIsNpc(Actor* a) {return a && a==npcActor;}
 static GaxV3 FakePlayerNpcStep(){return npcStep;}
 static const GaxBox& FakePlayerNpcBox(){return npcBox;}
 static const GaxBox& FakePlayerBox(){return fakeBox;}
+// Target Visualize: AABB of the current aura target, refreshed every tick
+// candidates are produced (before the rotation-interval gate), with a flag the
+// overlay reads to decide whether to draw the wire box.
+static GaxBox g_targetVizBox{};
+static std::atomic<bool> g_targetVizValid{false};
+static const GaxBox& targetVizBox() { return g_targetVizBox; }
+static bool targetVizActive() { return g_targetVizValid.load(); }
 static void publish(bool active) {
     std::lock_guard<std::mutex> guard(publishMutex);
     published={active,rotation.x,rotation.y,headYaw,std::chrono::steady_clock::now()};
@@ -245,7 +254,7 @@ static Published current() {
     if(!enabled.load() || std::chrono::steady_clock::now()-result.time>std::chrono::milliseconds(500))result.active=false;
     return result;
 }
-static void reset(){publish(false);running=false;tickCount=0;fakeReady=false;npcActor=nullptr;g_gaxFsTargetYaw.clear();GaxPredictReset();
+static void reset(){g_targetVizValid=false;publish(false);running=false;tickCount=0;fakeReady=false;npcActor=nullptr;g_gaxFsTargetYaw.clear();GaxPredictReset();
     g_gaxHf2.clear();g_gaxHf3.clear();g_gaxHf4.clear();g_gaxClTrack.clear();g_gaxHvh.clear();GaxSkyReset();
     g_hf1Seeded=g_hf2Seeded=g_hf3Seeded=g_hf4Seeded=false;g_gaxTickSerial=0;bodyYaw=0.0f;}
 static void updateFake() {
@@ -303,6 +312,7 @@ static void tick(LocalPlayer* player,Level* level,GameMode* game,const std::vect
         if(mob->getHealth()>0)add(mob);
     }
     std::sort(candidates.begin(),candidates.end(),[](const Candidate& a,const Candidate& b){return a.dist<b.dist;});
+    if(!candidates.empty()){g_targetVizBox=GaxAABB(candidates.front().actor);g_targetVizValid=true;}else g_targetVizValid=false;
     if(candidates.empty()){
 #ifdef ECLIENT_COMBAT_LAB
         if(eclient_gatyo::cpvpActive())eclient_gatyo::cpvpTrack(0,{});
@@ -454,6 +464,8 @@ static void ui(){
     b=swingEnabled.load();if(ImGui::Checkbox("Swing##gax",&b))swingEnabled.store(b);
     b=hurtCheck.load();if(ImGui::Checkbox("Hurt check##gax",&b))hurtCheck.store(b);
     b=mobs.load();if(ImGui::Checkbox("Attack mobs##gax",&b))mobs.store(b);
+    b=gaxTargetVisualize.load();if(ImGui::Checkbox("Target Visualize",&b))gaxTargetVisualize.store(b);
+    if(gaxTargetVisualize.load())ImGui::ColorEdit4("Target Visualize color",gaxTvColor,ImGuiColorEditFlags_NoInputs);
     float h2s=hf2Smooth.load();if(ImGui::SliderFloat("HeadFirst V2 smoothing",&h2s,0.05f,0.95f,"%.2f"))hf2Smooth.store(h2s);
     float h2c=hf2Speed.load();if(ImGui::SliderFloat("HeadFirst V2 speed (deg/tick)",&h2c,1.f,45.f,"%.1f"))hf2Speed.store(h2c);
     float h2d=hf2Delay.load();if(ImGui::SliderFloat("HeadFirst V2 body delay (ticks)",&h2d,0.f,10.f,"%.0f"))hf2Delay.store(h2d);
@@ -475,4 +487,28 @@ static void ui(){
     float fol=floraOrcLam.load();if(ImGui::SliderFloat("Flora Orchid damping",&fol,0.01f,1.0f,"%.2f"))floraOrcLam.store(fol);
     ImGui::TextWrapped("Range acquires targets, Rot range is how far the rotations still lock on, Reach is how far a swing is thrown. Bedrock's entity interaction range is about 2.9 blocks in survival (5.6 in creative), so Reach defaults to 3.0: past it a swing is a whiff that only hands the opponent a punish. Orbit size scales how wide every rotation's aim sweeps around the target (1.0x is the original, it never changes the rotation speed); combine a big Orbit size with a big Rot range to spin from further away. Aim spot picks which body part to hit: Reach aims at the part of the hitbox nearest your eye level, which is how reach is actually measured, so it wastes the least. Use this instead of the original KillAura. Strafe, like Gatyo's source, does not apply packet rotations. Modes may flag or be rejected.");
 }
+// Wire box around the current aura target. Called from the overlay where the
+// ESP world marks are queued; only while the aura is on, a rotation mode is
+// selected and a target exists this frame.
+static void drawTargetVisualize(ImDrawList* draw_list, vec3_t cameraPos, glm::vec2 axisFov, glm::mat4 viewMatrix) {
+    if (!enabled.load() || !gaxTargetVisualize.load() || rotationMode.load() < 1 || !targetVizActive()) return;
+    glm::vec2 displaySize((float)screenWidth, (float)screenHeight);
+    glm::vec3 camPos(cameraPos.x, cameraPos.y, cameraPos.z);
+    const GaxBox& b = targetVizBox();
+    glm::vec3 corners[8] = {
+        {b.lower.x, b.lower.y, b.lower.z}, {b.upper.x, b.lower.y, b.lower.z}, {b.upper.x, b.lower.y, b.upper.z}, {b.lower.x, b.lower.y, b.upper.z},
+        {b.lower.x, b.upper.y, b.lower.z}, {b.upper.x, b.upper.y, b.lower.z}, {b.upper.x, b.upper.y, b.upper.z}, {b.lower.x, b.upper.y, b.upper.z},
+    };
+    glm::vec2 screen[8];
+    for (int i = 0; i < 8; i++) {
+        if (!OWorldToScreen(camPos, corners[i], screen[i], axisFov, displaySize, viewMatrix)) return;
+    }
+    static const int edges[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+    ImU32 color = ImGui::ColorConvertFloat4ToU32(ImVec4(gaxTvColor[0], gaxTvColor[1], gaxTvColor[2], gaxTvColor[3]));
+    float thickness = ImMax(1.0f, 1.5f * scaleGlobal);
+    for (const auto& e : edges) {
+        draw_list->AddLine(ImVec2(screen[e[0]].x, screen[e[0]].y), ImVec2(screen[e[1]].x, screen[e[1]].y), color, thickness);
+    }
+}
+
 }

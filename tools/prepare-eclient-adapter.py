@@ -234,7 +234,7 @@ m = m.replace(arraylist_anchor, '\n    eclient_hud_extras::drawHud();\n    if (!
 # ESP health bar and gradient tracers live in menu_utils.h; world-space
 # target marker and waypoints are queued with the ESP draw calls here.
 m = m.replace('                        if (esp) RenderESP',
-              '                        eclient_hud_extras::drawWorldMarks(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        if (esp) RenderESP', 1)
+              '                        eclient_hud_extras::drawWorldMarks(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        eclient_gatyo_aura::drawTargetVisualize(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        if (esp) RenderESP', 1)
 m = m.replace('\t          snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.2f, %.2f, %.2f"), playerPosX, playerPosY, playerPosZ);',
               '\t          if (eclientCoordsDecimals) snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.2f, %.2f, %.2f"), playerPosX, playerPosY, playerPosZ); else snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.0f, %.0f, %.0f"), playerPosX, playerPosY, playerPosZ);', 1)
 menu.write_text(m)

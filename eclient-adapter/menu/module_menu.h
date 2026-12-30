@@ -420,6 +420,8 @@ static void settingsPanel(const Module& m) {
             ImGui::Checkbox("Show coordinates", &eclientWmCoords); ImGui::Checkbox("Show version", &eclientWmVersion); break;
         case TARGET_HUD:
             ImGui::Checkbox("Marker above the target", &eclientTargetHudFollow);
+            ImGui::Checkbox("Compare health", &eclientTargetHudCompare);
+            ImGui::Checkbox("Target totems and pops", &eclientTargetHudTotems);
             ImGui::TextWrapped("Shows the nearest attackable player in range with health and distance."); break;
         case INFO_PANEL:
             ImGui::Checkbox("Speed (m/s)", &eclientInfoBps); ImGui::Checkbox("Movement direction", &eclientInfoDirection); break;

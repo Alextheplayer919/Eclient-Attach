@@ -21,7 +21,10 @@
 
 bool eclientWatermark = false, eclientWmFps = true, eclientWmTps = true, eclientWmCoords = true, eclientWmVersion = true;
 bool eclientCoordsDecimals = false, eclientSessionHud = false, eclientFpsGraph = false;
-bool eclientTargetHud = false, eclientTargetHudFollow = false;
+bool eclientTargetHud = false, eclientTargetHudFollow = false, eclientTargetHudCompare = true, eclientTargetHudTotems = true;
+// Forward declaration of the pop counter; gatyo_pop.h is always included after
+// this header in the client build.
+namespace eclient_pop { inline int popsOf(const std::string& name); }
 bool eclientInfoPanel = false, eclientInfoDirection = true, eclientInfoBps = true;
 bool eclientWaypoints = false, eclientWaypointDistance = true;
 bool eclientCustomFov = false, eclientEspHealthBar = false, eclientEspHealthGradient = false, eclientTracerGradient = false;
@@ -115,7 +118,47 @@ struct TargetInfo {
     vec3_t pos{};
     float distance = 0.0f;
     float hitBoxY = 1.8f;
+    int selfHealth = 20;
+    int pops = 0;
+    bool totem = false;
 };
+
+// Offhand totem probe of another player. Memoized at 500 ms; arm64 only
+// (reads the game's own offhand slot through its functions).
+struct TotemProbe {
+    std::chrono::steady_clock::time_point at = {};
+    std::string name;
+    bool holds = false;
+};
+static TotemProbe g_totemProbe;
+static bool targetHoldsTotem(const std::string& name) {
+#if !defined(__aarch64__)
+    return false;
+#else
+    if (name.empty()) return false;
+    auto now = std::chrono::steady_clock::now();
+    if (g_totemProbe.name == name && now - g_totemProbe.at < std::chrono::milliseconds(500)) return g_totemProbe.holds;
+    bool holds = false;
+    Level* level = localPlayer ? localPlayer->getLevel() : nullptr;
+    if (level && level->getGameplayUserManager()) {
+        Player* found = nullptr;
+        level->getGameplayUserManager()->forEachActivePlayer([&](Player& player) {
+            if (player.getName() == name) { found = &player; return false; }
+            return true;
+        }, true);
+        uintptr_t base = getAbsoluteAddress(MineLib, 0);
+        if (found && base) {
+            auto offhandSlot = (void* (*)(void*))(base + 0xc9486c8);  // Actor::getOffhandSlot
+            void* stack = offhandSlot(found);
+            auto isNull = (bool (*)(void*))(base + 0xd3e3d80);        // ItemStackBase::isNull
+            auto isInstance = (bool (*)(void*, void*, bool))(base + 0xd3e11ac);  // ItemStackBase::isInstance
+            if (stack && !isNull(stack) && isInstance(stack, (void*)(base + 0x10722418), false)) holds = true;  // VanillaItemNames::TotemOfUndying
+        }
+    }
+    g_totemProbe = {now, name, holds};
+    return holds;
+#endif
+}
 
 inline TargetInfo nearestTarget(float maxRange) {
     TargetInfo info;
@@ -135,6 +178,11 @@ inline TargetInfo nearestTarget(float maxRange) {
         info.pos = *player.position;
         info.distance = std::sqrt(d2);
         info.hitBoxY = player.hitBox.y > 0.3f ? player.hitBox.y : 1.8f;
+    }
+    if (info.valid) {
+        info.selfHealth = localPlayer ? localPlayer->getHealth() : 20;
+        info.pops = eclient_pop::popsOf(info.name);
+        info.totem = targetHoldsTotem(info.name);
     }
     return info;
 }
@@ -369,8 +417,9 @@ inline void drawHud() {
     if (eclientTargetHud) {
         TargetInfo target = nearestTarget(64.0f);
         if (target.valid) {
+            bool extra = eclientTargetHudCompare || eclientTargetHudTotems;
             float pw = 250.0f * s;
-            float ph = 78.0f * s;
+            float ph = (extra ? 104.0f : 78.0f) * s;
             float px = (float)screenWidth - pw - 10.0f * s;
             float py = (float)screenHeight * 0.40f;
             draw_list->AddRectFilled(ImVec2(px, py), ImVec2(px + pw, py + ph), IM_COL32(8, 6, 12, 190), 6.0f * s);
@@ -388,7 +437,26 @@ inline void drawHud() {
             char buf[96];
             snprintf(buf, sizeof(buf), "HP %d   %.1fm", target.health, target.distance);
             ImVec2 size = ImGui::CalcTextSize(buf);
-            draw_list->AddText(ImVec2(px + pw - size.x - 12.0f * s, py + 60.0f * s), dim, buf);
+            float rowY = by + bh + 6.0f * s;
+            draw_list->AddText(ImVec2(px + pw - size.x - 12.0f * s, rowY), dim, buf);
+            if (eclientTargetHudTotems) {
+                std::string totemRow;
+                if (target.pops > 0) totemRow += "Pops " + std::to_string(target.pops);
+                if (target.totem) {
+                    if (!totemRow.empty()) totemRow += "   ";
+                    totemRow += "Totem";
+                }
+                if (!totemRow.empty()) draw_list->AddText(ImVec2(px + 12.0f * s, rowY), IM_COL32(251, 188, 4, 255), totemRow.c_str());
+            }
+            if (eclientTargetHudCompare) {
+                const char* verdict = "Even";
+                ImVec4 verdictColor(0.65f, 0.65f, 0.72f, 1.0f);
+                if (target.selfHealth > target.health) { verdict = "Winning"; verdictColor = ImVec4(0.43f, 0.91f, 0.63f, 1.0f); }
+                else if (target.selfHealth < target.health) { verdict = "Losing"; verdictColor = ImVec4(0.96f, 0.38f, 0.50f, 1.0f); }
+                char verdictBuf[128];
+                snprintf(verdictBuf, sizeof(verdictBuf), "%s  ·  %d vs %d", verdict, target.selfHealth, target.health);
+                draw_list->AddText(ImVec2(px + 12.0f * s, py + ph - ImGui::GetFontSize() - 8.0f * s), ImGui::ColorConvertFloat4ToU32(verdictColor), verdictBuf);
+            }
         }
     }
 }
