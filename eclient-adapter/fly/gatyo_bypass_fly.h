@@ -401,6 +401,17 @@ static void FlyOnNormalTick(LocalPlayer* player) {
 }
 
 static void ui() {
+    bool gato=gatoFly;if(ImGui::Checkbox("Gatyo Fly",&gato))gatoFly=gato;
+    if(gatoFly){
+        ImGui::Indent();
+        ImGui::SliderFloat("Horizontal speed",&flyHSpeed,.2f,3.0f,"%.2f");
+        ImGui::SliderFloat("Vertical speed",&flyVSpeed,.2f,3.0f,"%.2f");
+        ImGui::Checkbox("Fly Dynamic",&flyDynamic);ImGui::SameLine();ImGui::Checkbox("Fly Anti-Kick",&flyAntiKick);
+        if(flyAntiKick){ImGui::SliderFloat("Anti-kick interval (s)",&flyKickInterval,.5f,3.0f,"%.2f");ImGui::SliderFloat("Anti-kick amount",&flyKickAmount,.01f,.3f,"%.2f");}
+        else ImGui::SliderFloat("Glide",&flyGlide,-.15f,.0f,"%.3f");
+        if(flyDynamic){ImGui::SliderFloat("Dynamic horizontal",&flyHDynamic,.5f,2.0f,"%.2f");ImGui::SliderFloat("Dynamic vertical",&flyVDynamic,.5f,2.0f,"%.2f");}
+        ImGui::Unindent();
+    }
     bool on=bypassFly.load();if(ImGui::Checkbox("Bypass Fly",&on))bypassFly.store(on);
     bool look=flyLookControl.load();if(ImGui::Checkbox("Look up/down as vertical control",&look))flyLookControl.store(look);
     auto slider=[](const char* label,std::atomic<float>& setting,float lo,float hi,const char* fmt){float v=setting.load();if(ImGui::SliderFloat(label,&v,lo,hi,fmt))setting.store(v);};

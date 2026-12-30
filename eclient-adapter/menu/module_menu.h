@@ -11,11 +11,11 @@ static void eclient_ui_notify(const std::string& text, float duration, ImVec4 li
 #define AddNotification eclient_ui_notify
 namespace eclient_module_menu {
 struct Module { const char* name; bool* toggle; int settings; };
-enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS };
+enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER };
 static bool arrayList = true;
 static bool shortcutLock = false;
 static Module movement[] = {
-    {"Fly2",nullptr,FLY2},{"Bypass Fly",nullptr,BYPASS_FLY},{"Speed",nullptr,SPEED},{"Water Speed",nullptr,WATER},{"Lava Speed",nullptr,LAVA},{"Jump",nullptr,JUMP},{"Gravity",nullptr,GRAVITY},{"Creative Fly",&creativeFly,SIMPLE},{"Force Creative Fly",&forceCreativeFly,SIMPLE},
+    {"Fly2",nullptr,FLY2},{"Bypass Fly",nullptr,BYPASS_FLY},{"Gatyo Fly",nullptr,GATYO_FLY},{"Fly Dynamic",&eclient_bypass_fly::flyDynamic,SIMPLE},{"Fly Anti-Kick",&eclient_bypass_fly::flyAntiKick,SIMPLE},{"Speed",nullptr,SPEED},{"Water Speed",nullptr,WATER},{"Lava Speed",nullptr,LAVA},{"Jump",nullptr,JUMP},{"Gravity",nullptr,GRAVITY},{"Creative Fly",&creativeFly,SIMPLE},{"Force Creative Fly",&forceCreativeFly,SIMPLE},
     {"Ladder Fly",&ladderFly,SIMPLE},{"Damage Fly",&damageFly,SIMPLE},{"Always Sprint",&alwaysSprinting,SIMPLE},
     {"No SlowDown",&noSlowDown,SIMPLE},{"No Web",&offSlowdownTrigger,SIMPLE},{"No Jump Delay",&noJumpDelay,SIMPLE},
     {"Fast Fall",&fastFall,SIMPLE},{"Step",&step,SIMPLE},{"Noclip",&noclip,SIMPLE},{"No Water",&offWaterTrigger,SIMPLE},
@@ -36,7 +36,7 @@ static Module visuals[] = {{"Array List",&arrayList,SIMPLE},{"Fog",nullptr,FOG},
     {"No Cave Vignette",&noCaveVignette,SIMPLE},{"Death Position",&deathPosition,SIMPLE},
     {"Show Position",&showPosition,POSITION},{"Near Players",&playerNear,PLAYERS}};
 static Module hud[] = {{"Watermark",&eclientWatermark,WATERMARK},{"FPS Graph",&eclientFpsGraph,SIMPLE},{"Target HUD",&eclientTargetHud,TARGET_HUD},{"Info Panel",&eclientInfoPanel,INFO_PANEL},{"Session HUD",&eclientSessionHud,SIMPLE},{"Decimal coords",&eclientCoordsDecimals,SIMPLE}};
-static Module other[] = {{"Quick Commands",nullptr,QUICK_COMMANDS},{"Hotkeys",nullptr,HOTKEYS},{"Player List",nullptr,PLAYER_LIST},{"Info",nullptr,INFO},{"Shortcuts",nullptr,SHORTCUTS},{"LAN",nullptr,LAN},{"Config",nullptr,CONFIG},{"Notifications",&eclientNotifs,SIMPLE},{"UI Animations",&eclientUiAnimations,SIMPLE},{"Lock Buttons",&shortcutLock,SIMPLE},{"Marketplace",&unlockMarket,SIMPLE},{"Fast Drop",&fastDrop,SIMPLE},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE}};
+static Module other[] = {{"Chat",nullptr,CHAT_MODULE},{"Pop Counter",nullptr,POP_COUNTER},{"Quick Commands",nullptr,QUICK_COMMANDS},{"Hotkeys",nullptr,HOTKEYS},{"Player List",nullptr,PLAYER_LIST},{"Info",nullptr,INFO},{"Shortcuts",nullptr,SHORTCUTS},{"LAN",nullptr,LAN},{"Config",nullptr,CONFIG},{"Notifications",&eclientNotifs,SIMPLE},{"UI Animations",&eclientUiAnimations,SIMPLE},{"Lock Buttons",&shortcutLock,SIMPLE},{"Marketplace",&unlockMarket,SIMPLE},{"Fast Drop",&fastDrop,SIMPLE},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE}};
 static Module actions[] = {{"Fly up (hold)",nullptr,SHORTCUT_UP},{"Fly down (hold)",nullptr,SHORTCUT_DOWN}};
 static int selected[8] = {0,0,0,0,0,0,0,0};
 static Module* list(int category, int& count) {
@@ -58,7 +58,7 @@ static std::mutex shortcutRectsMutex;static std::string shortcutRects;
 static std::string shortcutsPath(){return std::string("/data/data/")+GameName+"/xal/shortcuts.json";}
 static bool shortcutSupported(const Module& m) {
     if(m.toggle)return true;
-    if(m.settings==FLY2 || m.settings==BYPASS_FLY || m.settings==GATYO_AURA || m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN)return true;
+    if(m.settings==FLY2 || m.settings==BYPASS_FLY || m.settings==GATYO_FLY || m.settings==CHAT_MODULE || m.settings==POP_COUNTER || m.settings==GATYO_AURA || m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN)return true;
 #ifdef ECLIENT_COMBAT_LAB
     if(m.settings==CRYSTAL_AURA_TEST || m.settings==AUTO_TOTEM_TEST || m.settings==FAKE_PLAYER_TEST)return true;
 #endif
@@ -68,6 +68,9 @@ static bool shortcutState(const Module& m) {
     if(m.toggle)return *m.toggle;
     if(m.settings==FLY2)return eclient_fly2_adapter::enabled.load();
     if(m.settings==BYPASS_FLY)return eclient_bypass_fly::bypassFly.load();
+    if(m.settings==GATYO_FLY)return eclient_bypass_fly::gatoFly;
+    if(m.settings==CHAT_MODULE)return chatModule;
+    if(m.settings==POP_COUNTER)return popCounter;
     if(m.settings==GATYO_AURA)return eclient_gatyo_aura::enabled.load();
 #ifdef ECLIENT_COMBAT_LAB
     if(m.settings==CRYSTAL_AURA_TEST)return eclient_gatyo::autoPlace.load();
@@ -81,6 +84,9 @@ static void shortcutToggle(const Module& m) {
     bool value=!shortcutState(m);
     if(m.settings==FLY2)eclient_fly2_adapter::enabled.store(value);
     else if(m.settings==BYPASS_FLY)eclient_bypass_fly::bypassFly.store(value);
+    else if(m.settings==GATYO_FLY)eclient_bypass_fly::gatoFly=value;
+    else if(m.settings==CHAT_MODULE)chatModule=value;
+    else if(m.settings==POP_COUNTER)popCounter=value;
     else if(m.settings==GATYO_AURA)eclient_gatyo_aura::enabled.store(value);
 #ifdef ECLIENT_COMBAT_LAB
     else if(m.settings==CRYSTAL_AURA_TEST){eclient_gatyo::autoPlace.store(value);eclient_combat_lab::breakAura.store(value);}
@@ -337,6 +343,9 @@ static void settingsPanel(const Module& m) {
     else if (m.settings == SCHEMATIC_PREVIEW) eclient_preview::settings();
     else if (m.settings == FLY2) eclient_fly2_adapter::draw();
     else if (m.settings == BYPASS_FLY) eclient_bypass_fly::ui();
+    else if (m.settings == GATYO_FLY) eclient_bypass_fly::ui();
+    else if (m.settings == CHAT_MODULE) eclient_chat::ui();
+    else if (m.settings == POP_COUNTER) eclient_pop::ui();
     else if (m.settings == GATYO_AURA) eclient_gatyo_aura::ui();
     else if (m.settings == SHORTCUTS) shortcutSettings();
     else if (m.settings == HOTKEYS) hotkeySettings();

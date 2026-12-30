@@ -93,7 +93,7 @@ replace('        BeginDraw();', '''        BeginDraw();
 # Queue touch transitions on the GL thread for ImGui's event processing: directly
 # changing MouseDown can collapse a fast DOWN+UP into a single invisible tap.
 replace("\tio.MousePos = ImVec2(PosX, PosY);\n\tio.MouseDown[0] = down;", "\tio.AddMousePosEvent(PosX, PosY);\n\tio.AddMouseButtonEvent(0, down);")
-replace('#include "menu_utils.h"', '#include "menu_utils.h"\n#include "fly2_adapter.h"\n#include "gatyo_bypass_fly.h"\n#include "placement_forward.h"\n#include "gatyo_aura.h"\n#include "module_menu.h"')
+replace('#include "menu_utils.h"', '#include "menu_utils.h"\n#include "fly2_adapter.h"\n#include "gatyo_bypass_fly.h"\n#include "placement_forward.h"\n#include "gatyo_aura.h"\n#include "gatyo_chat.h"\n#include "gatyo_pop.h"\n#include "module_menu.h"')
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_setFly2LogPath(JNIEnv* env, jclass, jstring path) { if (!path) return; const char* chars = env->GetStringUTFChars(path, nullptr); if (chars) { eclient_fly2_adapter::setLogPath(chars); env->ReleaseStringUTFChars(path, chars); } }')
 replace('#include "module_menu.h"', '#include "preview_adapter.h"\n#include "quick_commands.h"\n#include "module_menu.h"')
 replace('#include "module_menu.h"', '''#include "module_menu.h"
@@ -196,7 +196,7 @@ for name, hexbytes in mod.EXPECTED.items():
     lines.append(f'    {{ const unsigned char expected[] = {{{data}}}; auto address = getAbsoluteAddress(MineLib, Offsets64::{name}); if (!address || memcmp((void*)address, expected, sizeof(expected))) return false; }}')
 validate = 'static bool eclientValidateTarget() {\n#if defined(__aarch64__)\n'+'\n'.join(lines)+'\n    return true;\n#else\n    return false;\n#endif\n}\n\n'
 replace('void *hack_thread(void *) {', validate+'void *hack_thread(void *) {')
-replace('    void* result = old_NormalTick(player);', '    if (gameReady) eclient_quick_commands::flush(); else eclient_quick_commands::clearQueue();\n    void* result = old_NormalTick(player);')
+replace('    void* result = old_NormalTick(player);', '    if (gameReady) { eclient_quick_commands::flush(); eclient_chat::FlushSendQueue(); } else { eclient_quick_commands::clearQueue(); eclient_chat::ClearSendQueue(); eclient_pop::PopCounterReset(); }\n    void* result = old_NormalTick(player);')
 # Include the combat modules and console in the default client. An explicit
 # ECLIENT_COMBAT_LAB=0 remains available for isolated compatibility testing.
 combat_lab = os.environ.get('ECLIENT_COMBAT_LAB', '1') != '0'
@@ -208,7 +208,7 @@ if combat_lab:
     replace('if (mobAura) {', 'if (mobAura && !eclient_gatyo::cpvpActive() && !eclient_autouse::busy()) {')
     replace('if (killAura) {', 'if (killAura && !eclient_gatyo::cpvpActive() && !eclient_autouse::busy()) {')
     replace('    const auto result = eclient::compat::forwardPlacement(old_GameMode_FastBridge, args);', '    const auto result = eclient_combat_lab::placementExperiment(old_GameMode_FastBridge, args);\n    if (eclient_autouse::traceUse.load()) eclient_console::log.add("Use trace: useItemOn called (result %llu)", (unsigned long long)result);')
-    replace('\tRenderHook();', '\teclient_combat_lab::install();\n\tRenderHook();')
+    replace('\tRenderHook();', '\teclient_combat_lab::install();\n\teclient_pop::InstallHooks();\n\tRenderHook();')
 p.write_text(s)
 menu = jni / 'menu.h'
 m = menu.read_text()
@@ -262,8 +262,8 @@ if combat_lab:
     path = jni / 'module_menu.h'
     menu_source = path.read_text()
     for old, new in (
-        ('HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS };', 'HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS };'),
-        ('static Module other[] = {{"Quick Commands",nullptr,QUICK_COMMANDS},', 'static Module other[] = {{"Combat Console",nullptr,COMBAT_CONSOLE},{"Quick Commands",nullptr,QUICK_COMMANDS},'),
+        ('HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER };', 'HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER };'),
+        ('static Module other[] = {{"Chat",nullptr,CHAT_MODULE},', 'static Module other[] = {{"Combat Console",nullptr,COMBAT_CONSOLE},{"Chat",nullptr,CHAT_MODULE},'),
         ('static Module combat[] = {{"Gatyo KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA_TEST},{"Auto Use",nullptr,AUTO_USE_TEST},{"Auto Totem",nullptr,AUTO_TOTEM_TEST},{"Fake Player",nullptr,FAKE_PLAYER_TEST},{"Gatyo KillAura",'),
         ('    else if (m.settings == SCHEMATIC_PREVIEW)', '    else if (m.settings == CRYSTAL_AURA_TEST) eclient_gatyo::crystalUI();\n    else if (m.settings == AUTO_USE_TEST) eclient_autouse::ui();\n    else if (m.settings == AUTO_TOTEM_TEST) eclient_gatyo::totemUI();\n    else if (m.settings == FAKE_PLAYER_TEST) eclient_fake::ui();\n    else if (m.settings == SCHEMATIC_PREVIEW)'),
     ):
@@ -283,3 +283,5 @@ mk.write_text(m)
 
 for file in ('gatyo_aura.h', 'gatyo_rotation.h', 'flora_gatyo.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'gatyo-aura' / file, jni / file)
+for file in ('gatyo_chat.h', 'gatyo_pop.h'):
+    shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'gatyo-modules' / file, jni / file)
