@@ -28,6 +28,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'eclient_quick_commands::flush()' in main
     assert 'Quick Commands' in menu and 'eclient_quick_commands::ui()' in menu
     assert 'eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource)' in main
+    assert (jni/'item_counter.h').exists() and (jni/'item_counter_icons.h').exists()
+    assert 'eclient_item_counter::tick(player)' in main and 'eclient_item_counter::draw()' in (jni/'menu.h').read_text()
+    assert (jni/'target_viz.h').exists() and 'eclient_target_viz::draw(draw_list' in (jni/'menu.h').read_text()
     assert 'eclient_gatyo_aura::applyPacket(a1)' in main
     assert 'eclient_gatyo_aura::applyLocal' in main
     assert 'eclient_module_menu::drawShortcuts()' in main

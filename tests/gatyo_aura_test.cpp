@@ -27,7 +27,8 @@ namespace eclient_bypass_fly {float g_moveInputX=0,g_moveInputZ=0,g_moveDeadzone
 bool panic=false,inMenu=false,antiBot=false;std::vector<std::string> friendList,botList;
 bool MobDetected(int){return true;}
 template<class T>T ImClamp(T v,T a,T b){return std::clamp(v,a,b);}
-namespace ImGui {bool Checkbox(const char*,bool*){return false;}bool Combo(const char*,int*,const char* const[],int){return false;}bool SliderFloat(const char*,float*,float,float,const char*){return false;}bool SliderInt(const char*,int*,int,int){return false;}void TextWrapped(const char*,...){}}
+enum ImGuiColorEditFlags_{ImGuiColorEditFlags_NoInputs=1<<6};
+namespace ImGui {bool Checkbox(const char*,bool*){return false;}bool Combo(const char*,int*,const char* const[],int){return false;}bool SliderFloat(const char*,float*,float,float,const char*){return false;}bool SliderInt(const char*,int*,int,int){return false;}bool ColorEdit4(const char*,float*,int){return false;}void TextWrapped(const char*,...){}}
 #ifdef ECLIENT_COMBAT_LAB
 namespace eclient_fake_sim {struct Vec {float x=0,y=0,z=0;};struct State {Vec feet{},velocity{};float pitch=0,yaw=0;};}
 namespace eclient_fake {bool auraSnapshot(eclient_fake_sim::State&,bool&,Actor*&){return false;}void auraHit(LocalPlayer*){++attackCount;}}

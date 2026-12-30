@@ -94,6 +94,8 @@ replace('        BeginDraw();', '''        BeginDraw();
 # changing MouseDown can collapse a fast DOWN+UP into a single invisible tap.
 replace("\tio.MousePos = ImVec2(PosX, PosY);\n\tio.MouseDown[0] = down;", "\tio.AddMousePosEvent(PosX, PosY);\n\tio.AddMouseButtonEvent(0, down);")
 replace('#include "menu_utils.h"', '#include "menu_utils.h"\n#include "fly2_adapter.h"\n#include "gatyo_bypass_fly.h"\n#include "placement_forward.h"\n#include "gatyo_aura.h"\n#include "gatyo_chat.h"\n#include "gatyo_pop.h"\n#include "gatyo_norender.h"\n#include "module_menu.h"')
+replace('#include "gatyo_norender.h"\n#include "module_menu.h"', '#include "gatyo_norender.h"\n#include "item_counter.h"\n#include "module_menu.h"')
+replace('#include "gatyo_aura.h"', '#include "gatyo_aura.h"\n#include "target_viz.h"')
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_setFly2LogPath(JNIEnv* env, jclass, jstring path) { if (!path) return; const char* chars = env->GetStringUTFChars(path, nullptr); if (chars) { eclient_fly2_adapter::setLogPath(chars); env->ReleaseStringUTFChars(path, chars); } }')
 replace('#include "module_menu.h"', '#include "preview_adapter.h"\n#include "quick_commands.h"\n#include "module_menu.h"')
 replace('#include "module_menu.h"', '''#include "module_menu.h"
@@ -199,6 +201,7 @@ replace('void *hack_thread(void *) {', validate+'void *hack_thread(void *) {')
 replace('    void* result = old_NormalTick(player);', '    if (gameReady) { eclient_quick_commands::flush(); eclient_chat::FlushSendQueue(); } else { eclient_quick_commands::clearQueue(); eclient_chat::ClearSendQueue(); eclient_pop::PopCounterReset(); }\n    void* result = old_NormalTick(player);')
 # NoRender rides ClientInstance::onTick: before the panic cut so the developer options are restored on panic/menu.
 replace('    eclient_hud_extras::noteTick();', '    eclient_hud_extras::noteTick();\n\teclient_norender::NoRenderOnClientTick(thiz);')
+replace('    void* result = old_NormalTick(player);', '    if (gameReady) eclient_item_counter::tick(player);\n    void* result = old_NormalTick(player);')
 # Include the combat modules and console in the default client. An explicit
 # ECLIENT_COMBAT_LAB=0 remains available for isolated compatibility testing.
 combat_lab = os.environ.get('ECLIENT_COMBAT_LAB', '1') != '0'
@@ -231,10 +234,11 @@ arraylist_anchor = '\n    if (enableRainbow) {'
 if m.count(arraylist_anchor) != 1:
     raise ValueError('array list HUD anchor not found')
 m = m.replace(arraylist_anchor, '\n    eclient_hud_extras::drawHud();\n    if (!inMenu && !panic) eclient_arraylist::draw();\n    if (enableRainbow) {', 1)
+m = m.replace('    eclient_hud_extras::drawHud();\n', '    eclient_hud_extras::drawHud();\n    eclient_item_counter::draw();\n', 1)
 # ESP health bar and gradient tracers live in menu_utils.h; world-space
 # target marker and waypoints are queued with the ESP draw calls here.
 m = m.replace('                        if (esp) RenderESP',
-              '                        eclient_hud_extras::drawWorldMarks(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        eclient_gatyo_aura::drawTargetVisualize(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        if (esp) RenderESP', 1)
+              '                        eclient_hud_extras::drawWorldMarks(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        eclient_target_viz::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        if (esp) RenderESP', 1)
 m = m.replace('\t          snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.2f, %.2f, %.2f"), playerPosX, playerPosY, playerPosZ);',
               '\t          if (eclientCoordsDecimals) snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.2f, %.2f, %.2f"), playerPosX, playerPosY, playerPosZ); else snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.0f, %.0f, %.0f"), playerPosX, playerPosY, playerPosZ);', 1)
 menu.write_text(m)
@@ -257,6 +261,9 @@ import shutil
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'menu' / 'module_menu.h', jni / 'module_menu.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'arraylist.h', jni / 'arraylist.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'hud_extras.h', jni / 'hud_extras.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'item_counter.h', jni / 'item_counter.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'item_counter_icons.h', jni / 'item_counter_icons.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'target_viz.h', jni / 'target_viz.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'menu' / 'clickgui.h', jni / 'clickgui.h')
 if combat_lab:
     for file in ('combat_lab.h', 'live_console.h', 'gatyo_combat.h', 'gatyo_fake.h', 'fake_simulation.h', 'steve_skin.h', 'combat_modes.h'):

@@ -243,8 +243,6 @@ static const GaxBox& FakePlayerBox(){return fakeBox;}
 // overlay reads to decide whether to draw the wire box.
 static GaxBox g_targetVizBox{};
 static std::atomic<bool> g_targetVizValid{false};
-static const GaxBox& targetVizBox() { return g_targetVizBox; }
-static bool targetVizActive() { return g_targetVizValid.load(); }
 static void publish(bool active) {
     std::lock_guard<std::mutex> guard(publishMutex);
     published={active,rotation.x,rotation.y,headYaw,std::chrono::steady_clock::now()};
@@ -487,28 +485,4 @@ static void ui(){
     float fol=floraOrcLam.load();if(ImGui::SliderFloat("Flora Orchid damping",&fol,0.01f,1.0f,"%.2f"))floraOrcLam.store(fol);
     ImGui::TextWrapped("Range acquires targets, Rot range is how far the rotations still lock on, Reach is how far a swing is thrown. Bedrock's entity interaction range is about 2.9 blocks in survival (5.6 in creative), so Reach defaults to 3.0: past it a swing is a whiff that only hands the opponent a punish. Orbit size scales how wide every rotation's aim sweeps around the target (1.0x is the original, it never changes the rotation speed); combine a big Orbit size with a big Rot range to spin from further away. Aim spot picks which body part to hit: Reach aims at the part of the hitbox nearest your eye level, which is how reach is actually measured, so it wastes the least. Use this instead of the original KillAura. Strafe, like Gatyo's source, does not apply packet rotations. Modes may flag or be rejected.");
 }
-// Wire box around the current aura target. Called from the overlay where the
-// ESP world marks are queued; only while the aura is on, a rotation mode is
-// selected and a target exists this frame.
-static void drawTargetVisualize(ImDrawList* draw_list, vec3_t cameraPos, glm::vec2 axisFov, glm::mat4 viewMatrix) {
-    if (!enabled.load() || !gaxTargetVisualize.load() || rotationMode.load() < 1 || !targetVizActive()) return;
-    glm::vec2 displaySize((float)screenWidth, (float)screenHeight);
-    glm::vec3 camPos(cameraPos.x, cameraPos.y, cameraPos.z);
-    const GaxBox& b = targetVizBox();
-    glm::vec3 corners[8] = {
-        {b.lower.x, b.lower.y, b.lower.z}, {b.upper.x, b.lower.y, b.lower.z}, {b.upper.x, b.lower.y, b.upper.z}, {b.lower.x, b.lower.y, b.upper.z},
-        {b.lower.x, b.upper.y, b.lower.z}, {b.upper.x, b.upper.y, b.lower.z}, {b.upper.x, b.upper.y, b.upper.z}, {b.lower.x, b.upper.y, b.upper.z},
-    };
-    glm::vec2 screen[8];
-    for (int i = 0; i < 8; i++) {
-        if (!OWorldToScreen(camPos, corners[i], screen[i], axisFov, displaySize, viewMatrix)) return;
-    }
-    static const int edges[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
-    ImU32 color = ImGui::ColorConvertFloat4ToU32(ImVec4(gaxTvColor[0], gaxTvColor[1], gaxTvColor[2], gaxTvColor[3]));
-    float thickness = ImMax(1.0f, 1.5f * scaleGlobal);
-    for (const auto& e : edges) {
-        draw_list->AddLine(ImVec2(screen[e[0]].x, screen[e[0]].y), ImVec2(screen[e[1]].x, screen[e[1]].y), color, thickness);
-    }
-}
-
 }

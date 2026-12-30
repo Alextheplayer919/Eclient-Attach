@@ -73,7 +73,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'eclient_hud_extras::drawWorldMarks' in transformed
     assert 'eclient_hud_extras::noteTick()' in main
     assert 'static Module hud[]' in menu and 'LIST(7,hud)' in menu
-    for added in ('Watermark', 'FPS Graph', 'Target HUD', 'Info Panel', 'Session HUD', 'Decimal coords',
+    assert 'eclient_item_counter::draw()' in transformed
+    for added in ('Watermark', 'FPS Graph', 'Target HUD', 'Item Counter', 'Info Panel', 'Session HUD', 'Decimal coords',
                   'Waypoints', 'ESP Health Bar', 'ESP Health Gradient', 'Tracer Gradient', 'Unlimited FOV',
                   'Notifications', 'UI Animations', 'Lock Buttons'):
         assert '"' + added + '"' in menu, added

@@ -11,7 +11,7 @@ static void eclient_ui_notify(const std::string& text, float duration, ImVec4 li
 #define AddNotification eclient_ui_notify
 namespace eclient_module_menu {
 struct Module { const char* name; bool* toggle; int settings; };
-enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER };
+enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER, ITEM_COUNTER };
 static bool arrayList = true;
 static bool shortcutLock = false;
 static Module movement[] = {
@@ -35,7 +35,7 @@ static Module visuals[] = {{"Array List",&arrayList,SIMPLE},{"Fog",nullptr,FOG},
     {"No Blur",&noBlur,SIMPLE},{"Anti Blindness",&antiBlind,SIMPLE},{"Paperdoll",&showPaperdoll,SIMPLE},
     {"No Cave Vignette",&noCaveVignette,SIMPLE},{"Death Position",&deathPosition,SIMPLE},
     {"Show Position",&showPosition,POSITION},{"Near Players",&playerNear,PLAYERS}};
-static Module hud[] = {{"Watermark",&eclientWatermark,WATERMARK},{"FPS Graph",&eclientFpsGraph,SIMPLE},{"Target HUD",&eclientTargetHud,TARGET_HUD},{"Info Panel",&eclientInfoPanel,INFO_PANEL},{"Session HUD",&eclientSessionHud,SIMPLE},{"Decimal coords",&eclientCoordsDecimals,SIMPLE}};
+static Module hud[] = {{"Watermark",&eclientWatermark,WATERMARK},{"FPS Graph",&eclientFpsGraph,SIMPLE},{"Target HUD",&eclientTargetHud,TARGET_HUD},{"Item Counter",nullptr,ITEM_COUNTER},{"Info Panel",&eclientInfoPanel,INFO_PANEL},{"Session HUD",&eclientSessionHud,SIMPLE},{"Decimal coords",&eclientCoordsDecimals,SIMPLE}};
 static Module other[] = {{"Chat",nullptr,CHAT_MODULE},{"Pop Counter",nullptr,POP_COUNTER},{"Quick Commands",nullptr,QUICK_COMMANDS},{"Hotkeys",nullptr,HOTKEYS},{"Player List",nullptr,PLAYER_LIST},{"Info",nullptr,INFO},{"Shortcuts",nullptr,SHORTCUTS},{"LAN",nullptr,LAN},{"Config",nullptr,CONFIG},{"Notifications",&eclientNotifs,SIMPLE},{"UI Animations",&eclientUiAnimations,SIMPLE},{"Lock Buttons",&shortcutLock,SIMPLE},{"Marketplace",&unlockMarket,SIMPLE},{"Fast Drop",&fastDrop,SIMPLE},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE}};
 static Module actions[] = {{"Fly up (hold)",nullptr,SHORTCUT_UP},{"Fly down (hold)",nullptr,SHORTCUT_DOWN}};
 static int selected[8] = {0,0,0,0,0,0,0,0};
@@ -58,7 +58,7 @@ static std::mutex shortcutRectsMutex;static std::string shortcutRects;
 static std::string shortcutsPath(){return std::string("/data/data/")+GameName+"/xal/shortcuts.json";}
 static bool shortcutSupported(const Module& m) {
     if(m.toggle)return true;
-    if(m.settings==FLY2 || m.settings==BYPASS_FLY || m.settings==GATYO_FLY || m.settings==CHAT_MODULE || m.settings==POP_COUNTER || m.settings==NO_RENDER || m.settings==GATYO_AURA || m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN)return true;
+    if(m.settings==FLY2 || m.settings==BYPASS_FLY || m.settings==GATYO_FLY || m.settings==CHAT_MODULE || m.settings==POP_COUNTER || m.settings==NO_RENDER || m.settings==GATYO_AURA || m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN || m.settings==ITEM_COUNTER)return true;
 #ifdef ECLIENT_COMBAT_LAB
     if(m.settings==CRYSTAL_AURA_TEST || m.settings==AUTO_TOTEM_TEST || m.settings==FAKE_PLAYER_TEST)return true;
 #endif
@@ -72,6 +72,7 @@ static bool shortcutState(const Module& m) {
     if(m.settings==CHAT_MODULE)return chatModule;
     if(m.settings==POP_COUNTER)return popCounter;
     if(m.settings==NO_RENDER)return noRender;
+    if(m.settings==ITEM_COUNTER)return itemCounter;
     if(m.settings==GATYO_AURA)return eclient_gatyo_aura::enabled.load();
 #ifdef ECLIENT_COMBAT_LAB
     if(m.settings==CRYSTAL_AURA_TEST)return eclient_gatyo::autoPlace.load();
@@ -89,6 +90,7 @@ static void shortcutToggle(const Module& m) {
     else if(m.settings==CHAT_MODULE)chatModule=value;
     else if(m.settings==POP_COUNTER)popCounter=value;
     else if(m.settings==NO_RENDER)noRender=value;
+    else if(m.settings==ITEM_COUNTER)itemCounter=value;
     else if(m.settings==GATYO_AURA)eclient_gatyo_aura::enabled.store(value);
 #ifdef ECLIENT_COMBAT_LAB
     else if(m.settings==CRYSTAL_AURA_TEST){eclient_gatyo::autoPlace.store(value);eclient_combat_lab::breakAura.store(value);}
@@ -347,6 +349,7 @@ static void settingsPanel(const Module& m) {
     else if (m.settings == BYPASS_FLY) eclient_bypass_fly::ui();
     else if (m.settings == GATYO_FLY) eclient_bypass_fly::ui();
     else if (m.settings == NO_RENDER) eclient_norender::ui();
+    else if (m.settings == ITEM_COUNTER) eclient_item_counter::ui();
     else if (m.settings == CHAT_MODULE) eclient_chat::ui();
     else if (m.settings == POP_COUNTER) eclient_pop::ui();
     else if (m.settings == GATYO_AURA) eclient_gatyo_aura::ui();
