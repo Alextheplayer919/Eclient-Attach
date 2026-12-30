@@ -1,4 +1,4 @@
-#include "../apollon-adapter/schematic/mcstructure.h"
+#include "../eclient-adapter/schematic/mcstructure.h"
 #include <cassert>
 #include <algorithm>
 #include <cstdint>

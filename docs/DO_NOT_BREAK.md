@@ -7,7 +7,7 @@ commit `082d9cf`.
 ## The boot chain (order matters)
 
 1. APK install → Android instantiates **ContentProviders before
-   `Application.onCreate`** → `com.rubidiumclient.host.EClientLoaderProvider.<clinit>`
+   `Application.onCreate`** → `com.eclient.host.EClientLoaderProvider.<clinit>`
    runs `System.loadLibrary("eclient_host")`.
 2. `JNI_OnLoad` (`src/host/JniBootstrap.cpp`) stores the `JavaVM*` for the GUI
    and starts `MinecraftHost::bootstrapLoop`.
@@ -256,8 +256,8 @@ It is additive: the game boots and plays exactly as before with it disabled.
   toggle. Composites share one name (see "NoBlur"). The join is checked by
   `native/runtime/tests/host/check_module_patch_coverage.py` (see rule 9).
 - Loader class/authority: smali + patcher + manifest edit:
-  `com.rubidiumclient.host.EClientLoaderProvider` /
-  `com.rubidiumclient.eclientloader`.
+  `com.eclient.host.EClientLoaderProvider` /
+  `com.eclient.eclientloader`.
 - Library name `eclient_host`: smali `loadLibrary` ↔ CMake target ↔ patcher.
 - NDK 28.2.13676358 / ANDROID_PLATFORM android-26 / arm64-v8a /
   `-z max-page-size=16384`: CMake + workflow + scripts.

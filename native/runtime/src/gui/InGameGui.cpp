@@ -75,7 +75,7 @@ void drawModuleList() {
                         enabled = module->enabled;
                     }
                 }
-                // ── FlyX sliders (Apollon-style factors 0.1-2.0) ──────────────────
+                // ── FlyX sliders (E-Client-style factors 0.1-2.0) ──────────────────
                 if (module->name == "FlyX" && enabled) {
                     float h = eclient_runtime::modules::gameplay::getFlyXUpH();
                     float v = eclient_runtime::modules::gameplay::getFlyXUpV();
@@ -84,7 +84,7 @@ void drawModuleList() {
                     if (ImGui::SliderFloat("Up V Factor##FlyX", &v, 0.1f, 2.0f, "%.2fx")) eclient_runtime::modules::gameplay::setFlyXUpV(v);
                     ImGui::Unindent(12);
                 }
-                // ── KillAura full settings (Apollon v4.62) ──────────────────────
+                // ── KillAura full settings (E-Client v4.62) ──────────────────────
                 if (module->name == "KillAura" && enabled) {
                     ImGui::Indent(12);
                     float kr = eclient_runtime::modules::gameplay::getKillRange();

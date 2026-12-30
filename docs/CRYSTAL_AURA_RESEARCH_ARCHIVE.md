@@ -15,7 +15,7 @@ crystal. It tracks pending actions, checks configurable distances and handles
 tick resets. All of these inputs must be established by a game adapter; the
 planner does not estimate crystal damage or prove placements are safe.
 
-The supplied Apollon wrapper provides actor iteration, player enumeration,
+The supplied E-Client wrapper provides actor iteration, player enumeration,
 GameMode attack, and BlockSource::getBlock/isAir. It does not provide verified
 obsidian/bedrock identity, inventory slot selection, a tested useItemOn ABI,
 or a client-side player factory/lifecycle. A real fake-player entity needs a
@@ -44,7 +44,7 @@ lost if the process dies before the next copy to Downloads.
 
 ## Block identity investigation
 
-The original Apollon `Block_getRenderLayer` uses `Block::getBlockTypeClassCustom()`
+The original E-Client `Block_getRenderLayer` uses `Block::getBlockTypeClassCustom()`
 and reads its `std::string` at BlockType+8 on ARM64. Its existing Xray checks
 the exact description `tile.obsidian` in `allowToXrayRender`; this is a useful
 existing in-process path, not the wiki's numeric ID or the prior token. The
@@ -109,7 +109,7 @@ caveats are the same as above. No new inventory hook or game action is invoked.
 
 Combat > Crystal Aura > Diagnostics and tools > Crystal break test arms a single attack attempt for 10 seconds. On a
 ready game tick it finds the nearest existing crystal actor within 4 blocks and
-calls Apollon's existing GameMode::attack wrapper once, then disarms. It cancels
+calls E-Client's existing GameMode::attack wrapper once, then disarms. It cancels
 on panic, leaving the world, or an unready tick. No actor pointer is retained
 across ticks. "Attack sent" means only that the native call was made, not that
 Minecraft or a server accepted it. This uses an upstream ABI that has not been

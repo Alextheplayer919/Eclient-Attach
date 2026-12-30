@@ -14,6 +14,6 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_rubidiumclient_core_runtime_NativeRuntimeBridge_nativeHostStop(JNIEnv*, jclass) {
+Java_com_eclient_core_runtime_NativeRuntimeBridge_nativeHostStop(JNIEnv*, jclass) {
     eclient_runtime::host::MinecraftHost::instance().stop();
 }

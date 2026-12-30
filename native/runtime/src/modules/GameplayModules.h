@@ -9,7 +9,7 @@ void setFlyXUpH(float v);
 float getFlyXUpV();
 void setFlyXUpV(float v);
 
-// KillAura settings (Apollon full — 1.21.111)
+// KillAura settings (E-Client full — 1.21.111)
 float getKillRange();
 void setKillRange(float v);
 float getRotationsRange();

@@ -21,7 +21,7 @@ struct LocalPlayer {
     bool isAttackableGamemode() { return survival; }
 };
 #define ECLIENT_FLY2_TEST
-#include "../apollon-adapter/fly/fly2_adapter.h"
+#include "../eclient-adapter/fly/fly2_adapter.h"
 int main() {
     using namespace eclient_fly2_adapter;
     LocalPlayer p, other;

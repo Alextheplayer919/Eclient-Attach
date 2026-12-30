@@ -2,13 +2,13 @@
 #include <cassert>
 #include <vector>
 #include <thread>
-#include "../apollon-adapter/compat/placement_forward.h"
+#include "../eclient-adapter/compat/placement_forward.h"
 struct vec3_t {float x,y,z;};
 class Mob {public:int type=0;vec3_t p{};int getEntityTypeId(){return type;}vec3_t* getPosition(){return &p;}};
 class LocalPlayer:public Mob{};
 class GameMode {public:int calls=0;Mob* last=nullptr;void attack(Mob* a,bool){++calls;last=a;}};
 namespace ImGui {bool Button(const char*){return false;}void TextWrapped(const char*,...){}}
-#include "../apollon-adapter/combat-lab/combat_lab.h"
+#include "../eclient-adapter/combat-lab/combat_lab.h"
 int calls=0;
 std::uint64_t forward(std::uintptr_t,std::uintptr_t,std::uintptr_t,std::uint32_t,std::uintptr_t,std::uintptr_t,std::uint32_t){++calls;return 42;}
 int main(){

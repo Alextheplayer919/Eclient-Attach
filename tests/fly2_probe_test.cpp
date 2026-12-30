@@ -1,4 +1,4 @@
-#include "../apollon-adapter/fly/fly2_probe.h"
+#include "../eclient-adapter/fly/fly2_probe.h"
 #include <cassert>
 int main() {
     using namespace eclient::fly2::probe;

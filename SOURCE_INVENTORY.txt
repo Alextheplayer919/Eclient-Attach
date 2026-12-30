@@ -1,6 +1,6 @@
 ./README.md
 ./SOURCE_INVENTORY.txt
-./docs/APOLLON_RECOVERED.md
+./docs/ECLIENT_RECOVERED.md
 ./docs/DO_NOT_BREAK.md
 ./docs/PATCHING_FROM_PHONE.md
 ./docs/PERF_AUDIT.md
@@ -25,6 +25,7 @@
 ./native/runtime/src/modules/ModuleManager.cpp
 ./native/runtime/src/modules/ModuleManager.h
 ./native/runtime/src/profile/Offsets_1_21_111.h
+./native/runtime/src/profile/Offsets_1_21_111_libHope.h
 ./native/runtime/src/profile/PatchManager.cpp
 ./native/runtime/src/profile/PatchManager.h
 ./native/vendor/arm64hook/And64InlineHook.cpp
