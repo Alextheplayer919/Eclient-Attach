@@ -109,6 +109,9 @@ extern "C" JNIEXPORT jint JNICALL Java_com_mojang_minecraftpe_platforms_Platform
 extern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getSearchEditText(JNIEnv* env, jclass) { auto text=eclient_clickgui::searchEditText(); return env->NewStringUTF(text.c_str()); }
 extern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_submitSearchEdit(JNIEnv* env, jclass, jstring value) { if(!value)return; auto text=env->GetStringUTFChars(value,nullptr); if(text){eclient_clickgui::submitSearchEdit(text);env->ReleaseStringUTFChars(value,text);} }''')
 replace('#include "module_menu.h"', '#include "module_menu.h"\n#include "arraylist.h"\n#include "clickgui.h"')
+replace('#include "clickgui.h"', '#include "clickgui.h"\n#include "blockactor_crash_guard.h"')
+# Anti-crash for block-entity rendering: install inside hack_thread, right after the
+# pop-counter hooks, so it rides the same target-validation gate.
 # Run cleanup even on E-Client's early panic/menu/death exits. The original
 # tick runs first so its Creative Fly bookkeeping cannot undo Fly2 this frame.
 normal_start = s.index('void *NormalTick(LocalPlayer *thiz) {')
@@ -213,7 +216,7 @@ if combat_lab:
     replace('if (mobAura) {', 'if (mobAura && !eclient_gatyo::cpvpActive() && !eclient_autouse::busy()) {')
     replace('if (killAura) {', 'if (killAura && !eclient_gatyo::cpvpActive() && !eclient_autouse::busy()) {')
     replace('    const auto result = eclient::compat::forwardPlacement(old_GameMode_FastBridge, args);', '    const auto result = eclient_combat_lab::placementExperiment(old_GameMode_FastBridge, args);\n    if (eclient_autouse::traceUse.load()) eclient_console::log.add("Use trace: useItemOn called (result %llu)", (unsigned long long)result);')
-    replace('\tRenderHook();', '\teclient_combat_lab::install();\n\teclient_pop::InstallHooks();\n\tRenderHook();')
+    replace('\tRenderHook();', '\teclient_combat_lab::install();\n\teclient_pop::InstallHooks();\n\teclient_blockactor_guard::InstallHooks();\n\tRenderHook();')
 # Feed NormalTick's entity list into the world-render scan (holes, all-ESP, pearls, log out spots).
 tick_anchor = '\t\tif (!mobList.empty()) {'
 if s.count(tick_anchor) != 1:
@@ -504,3 +507,4 @@ for file in ('gatyo_aura.h', 'gatyo_rotation.h', 'flora_gatyo.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'gatyo-aura' / file, jni / file)
 for file in ('gatyo_chat.h', 'gatyo_pop.h', 'gatyo_norender.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'gatyo-modules' / file, jni / file)
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'blockactor-guard' / 'blockactor_crash_guard.h', jni / 'blockactor_crash_guard.h')
