@@ -128,7 +128,21 @@ struct GaxRotCtx {
 	// backshot pushes the aim along the target's escape direction while the
 	// target is retreating, so the swing lands on their back.
 	float predictBlend, backshot;
+	// Size of the rotation's aim offset, as a multiplier. 1.0 is the original
+	// behaviour; it scales how far the aim point sweeps around the target
+	// (orbit radius, lateral offset, corner step) without touching the angular
+	// speed, which stays on the GaxClock / tick multipliers.
+	float rotScale;
+	// Which part of the target hitbox to put the aim on. Reach (the default)
+	// aims at the hitbox height nearest our own eye level — the point of the
+	// box closest to the attacker's eye, which is how reach is actually measured
+	// (eye to nearest hitbox point), so it wastes none of it. Vanilla leaves
+	// the active mode's pitch untouched; Head and Feet pin the aim to the top
+	// or bottom of the box. Horizontal aim always keeps whatever the mode produced.
+	int aimSpot;
 };
+
+static float GaxSize(GaxRotCtx& c, float blocks) { return blocks * c.rotScale; }
 
 static GaxV3 GaxNormalize(const GaxV3& v) {
 	float len = sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
@@ -172,8 +186,8 @@ static void GaxAlpha(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	float height = box.upper.y - box.lower.y;
 	float width = box.upper.x - box.lower.x;
 	predY += height * 0.65f;
-	float w38 = width * 0.38f;
-	float h15 = height * 0.15f;
+	float w38 = GaxSize(c, width * 0.38f);
+	float h15 = GaxSize(c, height * 0.15f);
 
 	GaxV3 n = GaxNormalize({predX - lpPos.x, predY - lpPos.y, predZ - lpPos.z});
 	GaxV3 right = GaxNormalize({-n.z, 0.0f, n.x});
@@ -290,16 +304,16 @@ static void GaxNemesis(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	float vOff = kS ? 0.1f : (kW ? (kSp ? 0.25f : 0.85f) : 0.5f);
 	float aimY = vOff * h + pred.y;
 	if (kA && !kD) {
-		pred.x += px * 0.45f;
-		pred.z += pz * 0.45f;
+		pred.x += px * GaxSize(c, 0.45f);
+		pred.z += pz * GaxSize(c, 0.45f);
 	} else if (!kA && kD) {
-		pred.x -= px * 0.45f;
-		pred.z -= pz * 0.45f;
+		pred.x -= px * GaxSize(c, 0.45f);
+		pred.z -= pz * GaxSize(c, 0.45f);
 	}
 	if (kS && (kA || kD)) {
 		float tf = (float)GaxClock();
-		pred.x += sinf(tf * 25.0f) * 0.3f;
-		pred.z += cosf(tf * 25.0f) * 0.3f;
+		pred.x += sinf(tf * 25.0f) * GaxSize(c, 0.3f);
+		pred.z += cosf(tf * 25.0f) * GaxSize(c, 0.3f);
 		aimY += cosf(tf * 18.0f) * 0.2f;
 	}
 	GaxAimLerp(c, pred.x - lpPos.x, aimY - lpPos.y, pred.z - lpPos.z, 0.9f);
@@ -318,7 +332,7 @@ static void GaxVortex(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	float radiusBase = (box.upper.x - box.lower.x) * 0.5f;
 	float h = GaxHeight(target);
 	float ang = (float)GaxClock() * 16.0f;
-	float radius = radiusBase * 1.3f;
+	float radius = radiusBase * 1.3f * c.rotScale;
 	float aimX = tPos.x + tVel.x * tPred;
 	float aimY = tPos.y + tVel.y * tPred;
 	float aimZ = tPos.z + tVel.z * tPred;
@@ -347,7 +361,7 @@ static void GaxFrontStrafe(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 		if (GaxKey(kGaxKeyW) || GaxKey(kGaxKeyA) || GaxKey(kGaxKeyS) || GaxKey(kGaxKeyD) || speed2D <= 0.1f) {
 			// ruta A: orbita temporal alrededor del target
 			float ang = (float)GaxClock() * 3.0f;
-			float r = c.c158;
+			float r = GaxSize(c, c.c158);
 			float dx = tPos.x + cosf(ang) * r - lPos.x;
 			float dz = tPos.z + sinf(ang) * r - lPos.z;
 			float d = (float)sqrt((double)dx * dx + dy0sq + (double)dz * dz);
@@ -364,8 +378,8 @@ static void GaxFrontStrafe(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 			while (delta > 180.0f) delta -= 360.0f;
 			while (delta < -180.0f) delta += 360.0f;
 			float ang = (cur + delta * c.c160) * 0.0174532924f;
-			float dx = tPos.x - sinf(ang) - lPos.x;
-			float dz = tPos.z + cosf(ang) - lPos.z;
+			float dx = tPos.x - sinf(ang) * c.rotScale - lPos.x;
+			float dz = tPos.z + cosf(ang) * c.rotScale - lPos.z;
 			float d = (float)sqrt((double)dx * dx + dy0sq + (double)dz * dz);
 			if (d > 0.001f) {
 				pitch = asinf(dy0 / d) * -kGaxRad2Deg;
@@ -391,9 +405,9 @@ static void GaxFrontStrafe(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 				dirY = vely / speed3;
 				dirZ = velz / speed3;
 			}
-			float dy = pY + dirY * c.c15C - lPos.y;
-			float dx = pX + dirX * c.c15C - lPos.x;
-			float dz = pZ + dirZ * c.c15C - lPos.z;
+			float dy = pY + dirY * GaxSize(c, c.c15C) - lPos.y;
+			float dx = pX + dirX * GaxSize(c, c.c15C) - lPos.x;
+			float dz = pZ + dirZ * GaxSize(c, c.c15C) - lPos.z;
 			float d = (float)sqrt((double)dy * dy + (double)dx * dx + (double)dz * dz);
 			if (d > 0.001f) {
 				pitch = asinf(dy / d) * -kGaxRad2Deg;
@@ -569,8 +583,8 @@ static void GaxAirHvHPro(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	float aimZ = tPos.z + spd * vel.z + s3 * (0.5f * acc.z + (1.0f / 6.0f) * jerk.z);
 	if (state == 1 || state == 2) {
 		float ang = atan2f(aimZ - g_gaxAirLastTarget.z, aimX - g_gaxAirLastTarget.x) + (state == 1 ? 0.3f : -0.3f);
-		aimX += cosf(ang) * 0.5f;
-		aimZ += sinf(ang) * 0.5f;
+		aimX += cosf(ang) * GaxSize(c, 0.5f);
+		aimZ += sinf(ang) * GaxSize(c, 0.5f);
 	}
 	aimY += 0.3f;  // Vertical Offset por defecto del modulo original
 
@@ -666,7 +680,7 @@ static void GaxScore(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	float x = v.x * lead + p.x;
 	float z = v.z * lead + p.z;
 	float yAim = (bb.upper.y - bb.lower.y) * 0.7f + (v.y * lead + p.y);
-	float off = (bb.upper.x - bb.lower.x) * 0.4f;
+	float off = GaxSize(c, (bb.upper.x - bb.lower.x) * 0.4f);
 	switch ((++g_gaxScoreCounter / 2) % 4) {
 		case 0: z += off; x += off; break;
 		case 1: x -= off; z += off; break;
@@ -712,8 +726,8 @@ static void GaxLegion(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	tryCorner(bxU + ayU, czU, ux, uy, uz);
 	float ang = (float)GaxClock() * 30.0f;
 	float dy = (bestY - 0.35f) - eye.y;
-	float dx = (sinf(ang) * 0.15f + bestX) - eye.x;
-	float dz = (cosf(ang) * 0.15f + bestZ) - eye.z;
+	float dx = (sinf(ang) * GaxSize(c, 0.15f) + bestX) - eye.x;
+	float dz = (cosf(ang) * GaxSize(c, 0.15f) + bestZ) - eye.z;
 	GaxStoreAim(*c.rotOut, dx, dy, dz, sqrt((double)dy * dy + (double)dx * dx + (double)dz * dz));
 }
 
@@ -752,36 +766,36 @@ static void GaxValhalla(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 		float d = sqrtf(dxp * dxp + dzp * dzp);
 		if (d > 0.001f) {
 			float sign = kA ? 1.0f : -1.0f;
-			aimX += -(dzp / d) * 0.45f * sign;
-			aimZ += (dxp / d) * 0.45f * sign;
+			aimX += -(dzp / d) * GaxSize(c, 0.45f) * sign;
+			aimZ += (dxp / d) * GaxSize(c, 0.45f) * sign;
 		}
 	}
 	if (kS && (kA || kD)) {
 		float tf = (float)GaxClock();
-		aimX += sinf(tf * 25.0f) * 0.3f;
-		aimZ += cosf(tf * 25.0f) * 0.3f;
-		aimY += cosf(tf * 18.0f) * 0.2f;
+		aimX += sinf(tf * 25.0f) * GaxSize(c, 0.3f);
+		aimZ += cosf(tf * 25.0f) * GaxSize(c, 0.3f);
+		aimY += cosf(tf * 18.0f) * GaxSize(c, 0.2f);
 	}
 	if (state == 1 || state == 2) {
 		float ang = atan2f(aimZ - g_gaxValLastTarget.z, aimX - g_gaxValLastTarget.x) + (state == 1 ? 0.3f : -0.3f);
-		aimX += cosf(ang) * 0.5f;
-		aimZ += sinf(ang) * 0.5f;
+		aimX += cosf(ang) * GaxSize(c, 0.5f);
+		aimZ += sinf(ang) * GaxSize(c, 0.5f);
 	}
 
 	float dist2D = sqrtf((aimX - lpPos.x) * (aimX - lpPos.x) + (aimZ - lpPos.z) * (aimZ - lpPos.z));
-	float orbitRadius = dist2D > 3.0f ? w * 0.5f * 0.8f : w * 0.5f * 1.3f;
+	float orbitRadius = (dist2D > 3.0f ? w * 0.5f * 0.8f : w * 0.5f * 1.3f) * c.rotScale;
 	float orbitSpeed = dist2D > 3.0f ? 12.0f : 16.0f;
 	float orbitAng = (float)GaxClock() * orbitSpeed;
 	aimX += cosf(orbitAng) * orbitRadius;
 	aimZ += sinf(orbitAng) * orbitRadius;
-	aimY += sinf(orbitAng * 0.5f) * (h * 0.3f);
+	aimY += sinf(orbitAng * 0.5f) * GaxSize(c, h * 0.3f);
 
-	float cornerOff = w * 0.38f;
+	float cornerOff = GaxSize(c, w * 0.38f);
 	switch ((g_gaxValTick / 2) % 4) {
-		case 0: aimX -= cornerOff; aimZ -= cornerOff; aimY += h * 0.15f; break;
-		case 1: aimX += cornerOff; aimZ += cornerOff; aimY += h * 0.15f; break;
-		case 2: aimX += cornerOff; aimZ += cornerOff; aimY -= h * 0.15f; break;
-		case 3: aimX -= cornerOff; aimZ -= cornerOff; aimY -= h * 0.15f; break;
+		case 0: aimX -= cornerOff; aimZ -= cornerOff; aimY += GaxSize(c, h * 0.15f); break;
+		case 1: aimX += cornerOff; aimZ += cornerOff; aimY += GaxSize(c, h * 0.15f); break;
+		case 2: aimX += cornerOff; aimZ += cornerOff; aimY -= GaxSize(c, h * 0.15f); break;
+		case 3: aimX -= cornerOff; aimZ -= cornerOff; aimY -= GaxSize(c, h * 0.15f); break;
 	}
 	aimY += 0.3f;
 
@@ -828,11 +842,11 @@ static void GaxBerserk(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 		aimZ += vel.z * lead;
 	}
 	float orbitAng = (float)g_gaxBerTick * 0.35f;
-	float orbitR = dist3 < 4.0f ? w * 0.8f : w * 0.4f;
+	float orbitR = (dist3 < 4.0f ? w * 0.8f : w * 0.4f) * c.rotScale;
 	aimX += cosf(orbitAng) * orbitR;
 	aimZ += sinf(orbitAng) * orbitR;
 	if (dist3 < 3.0f) {
-		float off = w * 0.3f;
+		float off = GaxSize(c, w * 0.3f);
 		switch (g_gaxBerTick % 4) {
 			case 0: aimX -= off; aimZ -= off; break;
 			case 1: aimX += off; aimZ += off; break;
@@ -1049,9 +1063,9 @@ static void GaxRagnarok(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	float d2 = sqrtf(dx0 * dx0 + dz0 * dz0);
 	float nx = d2 > 0.05f ? -dz0 / d2 : 1.0f;
 	float nz = d2 > 0.05f ? dx0 / d2 : 0.0f;
-	float ax = GaxClampf(cx + nx * sinf(phi) * 0.05f, pred.x - hw, pred.x + hw);
-	float az = GaxClampf(cz + nz * sinf(phi) * 0.05f, pred.z - hw, pred.z + hw);
-	float ay = GaxClampf(cy + cosf(phi) * 0.05f, pred.y + 0.20f, pred.y + h - 0.18f);
+	float ax = GaxClampf(cx + nx * sinf(phi) * GaxSize(c, 0.05f), pred.x - hw, pred.x + hw);
+	float az = GaxClampf(cz + nz * sinf(phi) * GaxSize(c, 0.05f), pred.z - hw, pred.z + hw);
+	float ay = GaxClampf(cy + cosf(phi) * GaxSize(c, 0.05f), pred.y + 0.20f, pred.y + h - 0.18f);
 	GaxWriteRot(c, ax - eye.x, ay - eye.y, az - eye.z);
 }
 
@@ -1062,8 +1076,8 @@ static void GaxFenrir(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	float hw = std::max(0.05f, w * 0.5f - 0.05f);
 	float vx = g_gaxTrFenrir.velEma.x, vz = g_gaxTrFenrir.velEma.z;
 	float sp = sqrtf(vx * vx + vz * vz);
-	float leadX = sp > 0.04f ? (vx / sp) * 0.09f : 0.0f;
-	float leadZ = sp > 0.04f ? (vz / sp) * 0.09f : 0.0f;
+	float leadX = sp > 0.04f ? (vx / sp) * GaxSize(c, 0.09f) : 0.0f;
+	float leadZ = sp > 0.04f ? (vz / sp) * GaxSize(c, 0.09f) : 0.0f;
 	float ax = GaxClampf(GaxClampf(eye.x, pred.x - hw, pred.x + hw) + leadX, pred.x - hw, pred.x + hw);
 	float az = GaxClampf(GaxClampf(eye.z, pred.z - hw, pred.z + hw) + leadZ, pred.z - hw, pred.z + hw);
 	float ay = GaxClampf(eye.y, pred.y + 0.22f, pred.y + h - 0.20f);
@@ -1221,6 +1235,65 @@ static void GaxPredictBlend(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	c.rotOut->x = GaxWrap90(c.rotOut->x + (pitch - c.rotOut->x) * b);
 	c.rotOut->y = GaxWrap180(c.rotOut->y + dYaw * b);
 	if (c.headYaw) *c.headYaw = c.rotOut->y;
+}
+
+// Aim-spot layer names, shared with the UI combo in gatyo_aura.h.
+static const char* kGaxAimSpotNames[] = {"Reach (eye level)", "Vanilla (leave mode's pitch)", "Head", "Feet"};
+static const int kGaxAimSpotCount = 4;
+
+// Horizontal ray distance from the eye to the near face of a box (XZ slab
+// test). -1 when the ray misses the box or the eye is inside it.
+static float GaxBoxSlabDist(const GaxV3& eye, float ux, float uz, const GaxBox& box) {
+	float tEnter = 0.0f, tExit = 1e9f;
+	if (fabsf(ux) < 1e-6f) {
+		if (eye.x < box.lower.x || eye.x > box.upper.x) return -1.0f;
+	} else {
+		float ta = (box.lower.x - eye.x) / ux, tb = (box.upper.x - eye.x) / ux;
+		if (ta > tb) { float t = ta; ta = tb; tb = t; }
+		if (ta > tEnter) tEnter = ta;
+		if (tb < tExit) tExit = tb;
+	}
+	if (fabsf(uz) < 1e-6f) {
+		if (eye.z < box.lower.z || eye.z > box.upper.z) return -1.0f;
+	} else {
+		float ta = (box.lower.z - eye.z) / uz, tb = (box.upper.z - eye.z) / uz;
+		if (ta > tb) { float t = ta; ta = tb; tb = t; }
+		if (ta > tEnter) tEnter = ta;
+		if (tb < tExit) tExit = tb;
+	}
+	if (tExit < tEnter) return -1.0f;
+	return tEnter > 0.001f ? tEnter : -1.0f;
+}
+
+// Layer the chosen body part on top of the rotation the active mode produced,
+// keeping the mode's yaw (its horizontal sweep / corner cycle) untouched: only
+// the pitch is re-aimed so the ray comes out at the chosen height of the near
+// face of the hitbox. Reach — the point of the hitbox nearest to our own eye
+// level — is the spot that maximises legitimate reach, because Minecraft
+// measures reach as the distance from the attacker's eye to the nearest point
+// of the target's hitbox. Vanilla skips the layer entirely.
+static void GaxAimSpotLayer(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	if (c.aimSpot == 1) return;
+	GaxV3 eye = GaxPos(lp);
+	const GaxBox& box = GaxAABB(target);
+	float wantY;
+	switch (c.aimSpot) {
+		case 2: wantY = box.upper.y - 0.2f; break;                       // Head
+		case 3: wantY = box.lower.y + 0.1f; break;                       // Feet
+		default: wantY = GaxClampf(eye.y, box.lower.y, box.upper.y); break;  // Reach
+	}
+	// Minecraft yaw: 0 faces +Z and yaw = -atan2f(dx, dz), so the horizontal
+	// aim direction is (-sin(yaw), cos(yaw)).
+	float yaw = c.rotOut->y / kGaxRad2Deg;
+	float ux = -sinf(yaw), uz = cosf(yaw);
+	float t = GaxBoxSlabDist(eye, ux, uz, box);
+	if (t <= 0.001f) return;  // miss or eye inside the box: keep the mode's pitch
+	float dy = wantY - eye.y;
+	float dist = sqrtf(t * t + dy * dy);
+	if (dist <= 0.001f) return;
+	float pitch = GaxWrap90(asinf(GaxClampf(dy / dist, -1.0f, 1.0f)) * -kGaxRad2Deg);
+	if (!std::isfinite(pitch)) return;
+	c.rotOut->x = pitch;
 }
 
 } // namespace eclient_gatyo_aura

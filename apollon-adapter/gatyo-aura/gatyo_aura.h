@@ -15,6 +15,15 @@ static std::atomic<bool> enabled{false},moveCamera{true},swingEnabled{true},mobs
 static std::atomic<float> range{12.f}, rotRange{12.f}, reach{3.0f};
 static std::atomic<float> predictLead{0.15f}, predictSpeed{0.5f}, predictSmooth{0.8f};
 static std::atomic<float> predictBlend{0.0f}, backshot{0.0f};
+// rotScale scales the aim offsets of every rotation (orbit radius, lateral /
+// jitter / corner offsets) without touching their angular speed. 1.0 is the
+// original behaviour; raise it to paint a wider circle around the target,
+// lower it to tighten the sweep.
+static std::atomic<float> rotScale{1.0f};
+// aimSpot picks which body part to aim at: 0 Reach (the hitbox height nearest
+// our eye level, the most legitimate reach), 1 Vanilla (keep the mode's own
+// pitch), 2 Head, 3 Feet.
+static std::atomic<int> aimSpot{0};
 static std::atomic<int> interval{1},multiplier{1},rotationMode{GAX_ROT_NONE},targetMode{0};
 static GaxRot rotation{};static float headYaw=0;static int tickCount=0;static bool running=false;
 struct Published {bool active=false;float pitch=0,yaw=0,head=0;std::chrono::steady_clock::time_point time{};};
@@ -116,7 +125,7 @@ static void tick(LocalPlayer* player,Level* level,GameMode* game,const std::vect
     if(rotate && mode!=GAX_ROT_NONE && mode!=GAX_ROT_STRAFE && dist>.001f){rotation={GaxWrap90(std::asin(std::clamp(dy/dist,-1.f,1.f))*-kGaxRad2Deg),GaxWrap180(-std::atan2(dx,dz)*kGaxRad2Deg)};headYaw=rotation.y;}
     GaxRotCtx ctx={50.f,.9f,8.f,1.f,3.f,.7f,1.5f,.1f,.1f,8,20,false,&rotation,&headYaw,1.f,
                    predictLead.load(),predictSpeed.load(),0.05f,25.0f,predictSmooth.load(),
-                   predictBlend.load(),backshot.load()};
+                   predictBlend.load(),backshot.load(),rotScale.load(),aimSpot.load()};
     if(rotate){
     switch(mode){
     case GAX_ROT_SMOOTH:GaxSmooth(ctx,target,player);break;case GAX_ROT_NEMESIS:GaxNemesis(ctx,target,player);break;
@@ -131,7 +140,7 @@ static void tick(LocalPlayer* player,Level* level,GameMode* game,const std::vect
     // Prediction is a layer, not a mode: blend it over whatever the active
     // rotation produced. Strafe (like Gatyo's source) and None keep their
     // rotation untouched.
-    if(mode!=GAX_ROT_NONE && mode!=GAX_ROT_STRAFE)GaxPredictBlend(ctx,target,player);
+    if(mode!=GAX_ROT_NONE && mode!=GAX_ROT_STRAFE){GaxPredictBlend(ctx,target,player);GaxAimSpotLayer(ctx,target,player);}
     }
     bool valid=std::isfinite(rotation.x)&&std::isfinite(rotation.y)&&std::isfinite(headYaw);
     publish(rotate && valid && mode!=GAX_ROT_NONE && mode!=GAX_ROT_STRAFE);
@@ -183,6 +192,8 @@ static void ui(){
     float r=range.load();if(ImGui::SliderFloat("Range##gax",&r,1.f,32.f,"%.1f blocks"))range.store(r);
     float rr=rotRange.load();if(ImGui::SliderFloat("Rot range##gax",&rr,0.f,32.f,"%.1f blocks"))rotRange.store(rr);
     float rh=reach.load();if(ImGui::SliderFloat("Reach##gax",&rh,1.f,6.f,"%.2f blocks"))reach.store(rh);
+    float rs=rotScale.load();if(ImGui::SliderFloat("Orbit size##gax",&rs,0.25f,4.0f,"%.2fx"))rotScale.store(rs);
+    int as=aimSpot.load();if(ImGui::Combo("Aim spot##gax",&as,kGaxAimSpotNames,kGaxAimSpotCount))aimSpot.store(as);
     int n=interval.load();if(ImGui::SliderInt("Attack interval (ticks)",&n,1,40))interval.store(n);
     n=multiplier.load();if(ImGui::SliderInt("Hits per attack",&n,1,5))multiplier.store(n);
     int m=targetMode.load();const char* targets[]={"Nearest","Multiple"};if(ImGui::Combo("Targets",&m,targets,2))targetMode.store(m);
@@ -190,6 +201,6 @@ static void ui(){
     b=swingEnabled.load();if(ImGui::Checkbox("Swing##gax",&b))swingEnabled.store(b);
     b=hurtCheck.load();if(ImGui::Checkbox("Hurt check##gax",&b))hurtCheck.store(b);
     b=mobs.load();if(ImGui::Checkbox("Attack mobs##gax",&b))mobs.store(b);
-    ImGui::TextWrapped("Range acquires targets, Rot range is how far the rotations still lock on, Reach is how far a swing is thrown. Bedrock's entity interaction range is about 2.9 blocks in survival (5.6 in creative), so Reach defaults to 3.0: past it a swing is a whiff that only hands the opponent a punish. Use this instead of the original KillAura. Strafe, like Gatyo's source, does not apply packet rotations. Modes may flag or be rejected.");
+    ImGui::TextWrapped("Range acquires targets, Rot range is how far the rotations still lock on, Reach is how far a swing is thrown. Bedrock's entity interaction range is about 2.9 blocks in survival (5.6 in creative), so Reach defaults to 3.0: past it a swing is a whiff that only hands the opponent a punish. Orbit size scales how wide every rotation's aim sweeps around the target (1.0x is the original, it never changes the rotation speed); combine a big Orbit size with a big Rot range to spin from further away. Aim spot picks which body part to hit: Reach aims at the part of the hitbox nearest your eye level, which is how reach is actually measured, so it wastes the least. Use this instead of the original KillAura. Strafe, like Gatyo's source, does not apply packet rotations. Modes may flag or be rejected.");
 }
 }

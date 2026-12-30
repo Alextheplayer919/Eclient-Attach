@@ -97,5 +97,31 @@ int main(){
     reset();target.state[0]={2,0,0};
     for(int i=0;i<4;i++)tick(&player,&level,&gm,actors);
     assert(gm.hits>hitsBefore);
+    // Target boxes live at the world position of the target (the real client
+    // stores the AABB in world coordinates too).
+    auto placeBox=[&](){target.box.lower={target.state[0].x-.3f,target.state[0].y,target.state[0].z-.3f};target.box.upper={target.state[0].x+.3f,target.state[0].y+1.8f,target.state[0].z+.3f};};
+    // Orbit size scales the aim offset of the current rotations, never their
+    // angular speed: with Vanilla pitch the swept point differs by the size
+    // factor, so the emitted rotation must move while staying finite.
+    rotRange=12.f;reach=3.f;range=8.f;interval=1;rotationMode=GAX_ROT_VORTEX;
+    predictBlend=0.f;predictSpeed=0.f;predictLead=0.f;backshot=0.f;aimSpot=1;
+    reset();target.state[0]={2,0,0};target.state[2]={0,0,0};target.name="enemy";placeBox();
+    rotScale=1.f;for(int i=0;i<3;i++)tick(&player,&level,&gm,actors);float yawSmall=current().yaw,pitchSmall=current().pitch;
+    reset();target.state[0]={2,0,0};target.state[2]={0,0,0};placeBox();rotScale=2.5f;for(int i=0;i<3;i++)tick(&player,&level,&gm,actors);float yawBig=current().yaw,pitchBig=current().pitch;
+    assert(std::isfinite(yawSmall)&&std::isfinite(pitchSmall)&&std::isfinite(yawBig)&&std::isfinite(pitchBig));
+    assert(std::abs(yawSmall-yawBig)+std::abs(pitchSmall-pitchBig)>0.05f);
+    rotScale=1.f;aimSpot=0;
+    // Aim spot: Reach re-pitches the rotation onto the hitbox height nearest
+    // the attacker's eye; Vanilla keeps the mode's pitch; Head and Feet differ.
+    rotationMode=GAX_ROT_PREDICT;predictSmooth=1.f;
+    aimSpot=1;reset();target.state[0]={2,0,0};target.state[2]={0,0,0};placeBox();for(int i=0;i<6;i++)tick(&player,&level,&gm,actors);float vanillaPitch=current().pitch;
+    aimSpot=0;reset();target.state[0]={2,0,0};target.state[2]={0,0,0};placeBox();for(int i=0;i<6;i++)tick(&player,&level,&gm,actors);float reachPitch=current().pitch;
+    assert(std::abs(vanillaPitch-reachPitch)>0.25f);
+    assert(std::abs(reachPitch)<0.01f);
+    aimSpot=2;reset();target.state[0]={2,0,0};target.state[2]={0,0,0};placeBox();for(int i=0;i<6;i++)tick(&player,&level,&gm,actors);float headPitch=current().pitch;
+    aimSpot=3;reset();target.state[0]={2,0,0};target.state[2]={0,0,0};placeBox();for(int i=0;i<6;i++)tick(&player,&level,&gm,actors);float feetPitch=current().pitch;
+    assert(headPitch<-15.f);
+    assert(std::abs(feetPitch)<std::abs(headPitch));
+    aimSpot=0;
     friendList.push_back("enemy");tick(&player,&level,&gm,actors);assert(!current().active);friendList.clear();ui();reset();assert(!current().active);
 }

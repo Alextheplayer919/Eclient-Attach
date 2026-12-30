@@ -142,6 +142,45 @@ a fraction of a block past the nominal range, but that is not a reason to set
 Reach high. As with everything here, a thrown swing is an attempt, not proof of
 server-accepted damage.
 
+### Orbit size (layer over the existing rotations)
+
+The rotations already sweep around the target: Vortex orbits at
+`radiusBase * 1.3`, FrontStrafe at its internal orbit radius, Valhalla inside
+`max/min` orbit radii, Berserk at `w * 0.8` / `w * 0.4`, Legion at a fixed
+0.15, and Nemesis / Alpha / Valhalla / Score / AirHVH Pro spread small lateral
+corner offsets. **Orbit size** (`Orbit size##gax`, 0.25–4.0, default 1.0) is a
+single multiplier on all of those offsets. Angular speed is untouched: the
+clock/tick multipliers that drive each sweep (Vortex `clock * 16`, FrontStrafe
+`clock * 3`, Berserk `tick * 0.35`, Legion `clock * 30`, and so on) are exactly
+the same, only the arc radius changes. It is not a separate rotation mode — it
+scales whatever mode is already selected, so a 1.0 leaves behaviour unchanged.
+
+Larger values put a visibly wider circle around the target before you close
+in, which pairs naturally with a raised Rot range: the aura can keep locking
+on and sweeping from further away. Smaller values tighten the sweep to the
+hitbox. Combined with prediction (`Predict amount`) the orbit circles the
+*predicted* position, so wider sweeps still lead a moving target.
+
+### Aim spot (which body part to hit)
+
+Reach in Minecraft is measured as the distance from the attacker's **eye** to
+the nearest point of the target's **hitbox** — not to a fixed point like the
+head or the centre. The aim point that maximizes legitimate reach is therefore
+the part of the hitbox at or nearest your own eye level, with the horizontal
+aim kept on the hitbox; that is the **Reach (eye level)** spot and it is the
+default. **Vanilla** keeps each mode's own pitch untouched; **Head** pins the
+aim high on the box; **Feet** pins it low.
+
+The aim spot is a layer on top of every rotation (like Predict amount): it
+re-pitches the rotation so the ray exits the near face of the hitbox at the
+chosen height, keeping the mode's yaw (the horizontal sweep / corner cycle)
+untouched. Aiming high when the target is above you, low when it is below you,
+is the same rule — the clamp puts the aim on the nearest face of the hitbox.
+
+Note this is still an aim rule, not a guarantee: hit registration happens
+server-side, and prediction/aim only make the swing land where the player
+wants it to. As with Reach, the client cannot force the server to accept a hit.
+
 ### Quick Commands
 
 Other → Quick Commands lets you add, edit, remove and send saved slash commands (for example `/home new`). Editing uses an Android text dialog; commands are stored in the client configuration directory. Sending is queued to the game tick and uses Gatyo's pinned `MinecraftScreenModel::executeCommand` adapter. It is experimental: commands are subject to server permissions and the call is not proof that the server accepted one. This first version does not yet add quick commands to the floating shortcut buttons.
