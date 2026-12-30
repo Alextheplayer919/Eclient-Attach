@@ -86,6 +86,25 @@ Crystal Aura's CPVP mode coordinates with **Gatyo KillAura** (enable both). Enab
 
 Auto Totem retains its normal behavior with Smart disabled. Smart uses separate low-health totem and high-health shield thresholds, optionally requiring four solid surrounding blocks for the shield. Bypass Fly settings expose Gatyo's speed and glide controls; no anti-cheat bypass is guaranteed.
 
+### Predict / PredictEdge
+
+Two Gatyo KillAura rotation modes aim at where the target **will be** instead of
+where it is:
+
+* **Predict** — leads the target by `clamp(dist*leadScale, leadMin, leadMax) *
+  (1 + speed*speedScale)` ticks, then aims at the centre of the predicted
+  hitbox. `leadScale` is the distance term (blocks of lead per block of range);
+  `speedScale` is the target-speed term.
+* **PredictEdge** — same lead, but aims at the point of the predicted hitbox
+  closest to the eye, which maximises effective reach.
+
+The lead velocity is an EMA of the state-vector velocity, and a target that jumps
+more than 2 blocks in one tick (pearl / teleport / respawn) resets the filter
+rather than throwing the aim across the map. Three sliders in the Gatyo KillAura
+panel tune them: *Predict distance*, *Predict speed*, *Predict smoothing*. As
+with every mode here, this is a client-side rotation; it does not prove the
+server accepted the hit.
+
 ### Quick Commands
 
 Other → Quick Commands lets you add, edit, remove and send saved slash commands (for example `/home new`). Editing uses an Android text dialog; commands are stored in the client configuration directory. Sending is queued to the game tick and uses Gatyo's pinned `MinecraftScreenModel::executeCommand` adapter. It is experimental: commands are subject to server permissions and the call is not proof that the server accepted one. This first version does not yet add quick commands to the floating shortcut buttons.

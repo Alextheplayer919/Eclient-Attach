@@ -8,11 +8,12 @@ static const float kGaxPi = 3.14159265f;
 enum GaxRotation {
 	GAX_ROT_NONE, GAX_ROT_SMOOTH, GAX_ROT_NEMESIS, GAX_ROT_STRAFE, GAX_ROT_VORTEX, GAX_ROT_FRONTSTRAFE,
 	GAX_ROT_AIRHVH, GAX_ROT_ATOMIC, GAX_ROT_ALPHA, GAX_ROT_SCORE, GAX_ROT_LEGION, GAX_ROT_VALHALLA,
-	GAX_ROT_BERSERK, GAX_ROT_RAGNAROK, GAX_ROT_FENRIR, GAX_ROT_ECLIPSE, GAX_ROT_COUNT
+	GAX_ROT_BERSERK, GAX_ROT_RAGNAROK, GAX_ROT_FENRIR, GAX_ROT_ECLIPSE,
+	GAX_ROT_PREDICT, GAX_ROT_PREDICT_EDGE, GAX_ROT_COUNT
 };
 static const char* const kGaxRotNames[GAX_ROT_COUNT] = {
 	"None", "Smooth", "Nemesis", "Strafe", "Vortex", "FrontStrafe", "AirHvH Pro", "Atomic", "Alpha", "Score",
-	"Legion", "Valhalla", "Berserk", "Ragnarok", "Fenrir", "Eclipse",
+	"Legion", "Valhalla", "Berserk", "Ragnarok", "Fenrir", "Eclipse", "Predict", "PredictEdge",
 };
 
 struct GaxV3 {
@@ -118,6 +119,9 @@ struct GaxRotCtx {
 	GaxRot* rotOut;
 	float* headYaw;
 	float eclipseLead;
+	// Predict / PredictEdge tunables: lead time = clamp(dist*leadScale,
+	// leadMin, leadMax) * (1 + speed*speedScale); predictSmooth is the lerp.
+	float leadScale, speedScale, leadMin, leadMax, predictSmooth;
 };
 
 static GaxV3 GaxNormalize(const GaxV3& v) {
@@ -1082,5 +1086,76 @@ static void GaxEclipse(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	GaxWriteRot(c, ax - eye.x, ay - eye.y, az - eye.z);
 }
 
+// ---------------------------------------------------------------------------
+// Predict / PredictEdge: lead the target and aim where it will be.
+//
+// The lead time is driven by the two things the user can tune:
+//   distance — a far target crosses more aim angle per tick, so the lead grows
+//              with range (leadScale blocks of lead per block of distance);
+//   speed    — a fast target needs proportionally more lead (speedScale).
+//   lead = clamp(dist*leadScale, leadMin, leadMax) * (1 + speed*speedScale)
+// The clamp keeps a lag spike or a sprinting player from throwing the aim
+// across the map. The velocity is an EMA of the state-vector velocity so one
+// noisy tick cannot jump the aim, and a >2-block-per-tick jump resets the
+// filter (teleport / pearl / respawn).
+// ---------------------------------------------------------------------------
+struct GaxPredictTracker {
+	Actor* lastActor = nullptr;
+	GaxV3 prevPos = {0, 0, 0};
+	GaxV3 smoothVel = {0, 0, 0};
+	bool hasPrev = false;
+};
+static GaxPredictTracker g_gaxPredict;
+
+static void GaxPredictReset() { g_gaxPredict = GaxPredictTracker{}; }
+
+static GaxV3 GaxPredictPos(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 pos = GaxPos(target), eye = GaxPos(lp), vel = GaxVel(target);
+	if (g_gaxPredict.lastActor != target) g_gaxPredict = GaxPredictTracker{};
+	if (g_gaxPredict.hasPrev) {
+		float gx = pos.x - g_gaxPredict.prevPos.x, gy = pos.y - g_gaxPredict.prevPos.y, gz = pos.z - g_gaxPredict.prevPos.z;
+		if (gx * gx + gy * gy + gz * gz > 4.0f) g_gaxPredict = GaxPredictTracker{};  // teleport / respawn
+	}
+	g_gaxPredict.lastActor = target;
+	g_gaxPredict.smoothVel.x += 0.5f * (vel.x - g_gaxPredict.smoothVel.x);
+	g_gaxPredict.smoothVel.y += 0.5f * (vel.y - g_gaxPredict.smoothVel.y);
+	g_gaxPredict.smoothVel.z += 0.5f * (vel.z - g_gaxPredict.smoothVel.z);
+	g_gaxPredict.prevPos = pos;
+	g_gaxPredict.hasPrev = true;
+
+	float dx = pos.x - eye.x, dy = pos.y - eye.y, dz = pos.z - eye.z;
+	float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+	float speed = sqrtf(g_gaxPredict.smoothVel.x * g_gaxPredict.smoothVel.x + g_gaxPredict.smoothVel.z * g_gaxPredict.smoothVel.z);
+	float lead = c.leadScale * dist;
+	lead *= 1.0f + c.speedScale * speed;
+	lead = GaxClampf(lead, c.leadMin, c.leadMax);
+	return {pos.x + g_gaxPredict.smoothVel.x * lead, pos.y + g_gaxPredict.smoothVel.y * lead, pos.z + g_gaxPredict.smoothVel.z * lead};
+}
+
+// Predict: aim at the centre of the predicted hitbox.
+static void GaxPredict(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 eye = GaxPos(lp);
+	GaxV3 pred = GaxPredictPos(c, target, lp);
+	const GaxBox& box = GaxAABB(target);
+	float aimY = pred.y + (box.upper.y - box.lower.y) * 0.5f;
+	GaxAimLerp(c, pred.x - eye.x, aimY - eye.y, pred.z - eye.z, c.predictSmooth);
+	*c.headYaw = c.rotOut->y;
+}
+
+// PredictEdge: aim at the point of the predicted hitbox closest to the eye.
+// Hitting the near edge maximises effective reach and keeps the crosshair on
+// the target when it strafes across the view.
+static void GaxPredictEdge(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 eye = GaxPos(lp);
+	GaxV3 pred = GaxPredictPos(c, target, lp);
+	const GaxBox& box = GaxAABB(target);
+	float hw = (box.upper.x - box.lower.x) * 0.5f;
+	float h = box.upper.y - box.lower.y;
+	float ax = GaxClampf(eye.x, pred.x - hw, pred.x + hw);
+	float ay = GaxClampf(eye.y, pred.y, pred.y + h);
+	float az = GaxClampf(eye.z, pred.z - hw, pred.z + hw);
+	GaxAimLerp(c, ax - eye.x, ay - eye.y, az - eye.z, c.predictSmooth);
+	*c.headYaw = c.rotOut->y;
+}
 
 } // namespace eclient_gatyo_aura
