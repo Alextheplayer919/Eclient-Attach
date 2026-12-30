@@ -45,18 +45,18 @@ rotation modules are active. Disable other flight modules when testing.
 
 ## Gatyo KillAura (GatoAuraX) adaptation
 
-`apollon-adapter/gatyo-aura/gatyo_rotation.h` carries 29 rotation
-choices (the original set, the Predict pair and eleven modes added in the
+`apollon-adapter/gatyo-aura/gatyo_rotation.h` carries 34 rotation
+choices (the original set, the Predict pair and sixteen modes added in the
 port below) and their algorithms. `gatyo_aura.h` adapts its nearest/multiple
 player selection, attack interval, multiplier, hurt check, optional mobs and
 local/packet application to Apollon's game wrappers. A separate module keeps
 Apollon's original KillAura intact; do not enable both at once. Friends and
 bot-list entries are excluded. Eclipse uses Gatyo's fixed 1.0 lead, not the
-unavailable external ping source. The module now includes melee weapon
-switching (Full and Silent), random hit chance, a global rotation-speed
-multiplier and ten additional rotation engines; see the port section below.
-Auto trident, rain mode, target visualization and non-melee weapon classes
-remain unimplemented (see below for why).
+unavailable external ping source. The module now includes weapon switching,
+Rain Mode and Auto Trident, random hit chance, a global rotation-speed
+multiplier and sixteen additional rotation engines; see the port section
+below. Target visualization and non-sword/axe/mace weapon classes remain
+unimplemented.
 
 None is no rotation. Strafe exists in Gatyo's dropdown but its source does not
 apply its computed sway to the packet or local actor. Other modes calculate
@@ -187,9 +187,9 @@ wants it to. As with Reach, the client cannot force the server to accept a hit.
 
 ### Additional rotation engines (port)
 
-Seven fast engines and four head-first engines were ported into the KillAura and
-registered as rotation modes, plus an HvH classifier that can pick the mode for
-you. All of them are client-side rotations on the same packet/local application
+Six fast engines, four head-first engines and the FLORA profile family were
+ported into the KillAura and registered as rotation modes, plus an HvH
+classifier that can pick the mode for you. All of them are client-side rotations on the same packet/local application
 paths as the original modes; nothing here proves the server accepted a hit.
 
 **Fast engines**
@@ -230,6 +230,15 @@ step globally (Slider **Rotation speed##gax**), and the per-tick angular step
 of every rotation is additionally capped (30 degrees per tick at most), so no
 mode can snap the camera without bound.
 
+**FLORA** — five polar profiles (**Flora Sunflower**, **Flora Mimosa**, **Flora
+Lotus**, **Flora Orchid**, **Flora Auto**) that reweight the step Smooth
+already decided: the look and base rate are unchanged, the profile only scales
+the step, so it never overshoots (|w| <= 1). **Flora Auto** picks the profile
+from the HvH classifier's current style (Mimosa for jitter/snap, Orchid for
+spinner, Lotus for idle/locked, Sunflower otherwise). Weights are deterministic
+and deterministic-bounded by construction; sliders expose the ten profile
+parameters (petals, folds, waves, sharpness, damping...).
+
 **HvHGod** — a per-enemy style classifier (windowed samples, three sightings
 plus an eight-tick hold) that maps the detected style onto an existing mode:
 a spinner gets Atomic, a jitterer gets Smooth, a snapper gets Nemesis, an
@@ -251,16 +260,29 @@ mode per target; it is not a separate engine.
 * A swingable predicate is shared by the weapon switch and the swing loop, so
   the swap and the hit always agree.
 
-**Melee weapon switching** (*Switch weapon*: Off / Full (keep best) / Silent
-(swap on hit)) — keeps the best melee weapon in the hotbar. Mace outranks axe
-outranks sword; tier order is netherite > diamond > iron > stone > golden >
-unknown. Full leaves the best weapon selected; Silent swaps for the hit and
-swaps back immediately after. The item path is the same one used by Auto Use
-and Crystal Aura, so it is the tested one; the weapon class/tier choice is a
-documented heuristic, not vanilla damage math. **Trident and the rain mode
-are not ported**: the weather/sky dependency to pick them does not exist in
-this client, so they were not faked. **Rain and auto-trident in general remain
-unimplemented.**
+**Weapon switching, Rain Mode, Auto Trident** — one shared helper swaps the
+held weapon for the attack and swaps back right after (like the swap in the
+reference KA, both for the trident context and for the weapon pick):
+
+* **Weapon switch (best weapon)** swaps to the highest-scoring hotbar weapon
+  for the hit (Bedrock base damage by exact item name: netherite > diamond >
+  iron > stone > golden swords/axes, mace 6, trident 8; ties go to the weapon
+  in hand). Swap and restore happen on the same tick path as Auto Use/Crystal
+  Aura's equipment packet, so it shares the tested item path.
+* **Rain Mode** throws the trident when it is raining over the target *and*
+  the sky above the target is open (double-pass scan, cached 10 ticks like the
+  reference). The rain level is read from live game memory
+  (BlockSource +56 -> Dimension, Dimension +0x1A0 -> Weather, Weather +0x38 =
+  rain level > 0.2) via `process_vm_readv`; the offsets are documented but
+  **unverified**, and any failure leaves the feature inert rather than unsafe.
+* **Auto Trident** throws the trident when the target stands in water (feet or
+  body), regardless of the weather.
+
+Trident picks win over the plain best weapon. All swaps restore the previous
+slot after the hit; the earlier *Full (keep best)* / *Silent* split was an
+adapter invention and is dropped in favour of the source behaviour. The damage
+values are a documented heuristic, not verified vanilla math — and treat the
+weather path (unverified offsets) as experimental until tested on a device.
 
 **Rotation speed and the Smooth change** — **Rotation speed##gax**
 (0.25–4.0, default 1.0) multiplies every smoothing step in every rotation.

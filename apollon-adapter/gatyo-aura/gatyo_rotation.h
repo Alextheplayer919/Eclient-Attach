@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
+#include "flora_gatyo.h"
 namespace eclient_gatyo_aura {
 static const float kGaxRad2Deg = 57.295776f;
 static const float kGaxPi = 3.14159265f;
@@ -35,13 +36,16 @@ enum GaxRotation {
 	GAX_ROT_PREDICT, GAX_ROT_PREDICT_EDGE,
 	GAX_ROT_SNAP, GAX_ROT_CLOSEST, GAX_ROT_FRONTSX, GAX_ROT_ASTRAL, GAX_ROT_HUNTER, GAX_ROT_CLOUD,
 	GAX_ROT_HEADFIRST, GAX_ROT_HEADFIRST_V2, GAX_ROT_HEADFIRST_V3, GAX_ROT_HEADFIRST_V4,
-	GAX_ROT_HVHGOD, GAX_ROT_COUNT
+	GAX_ROT_HVHGOD,
+	GAX_ROT_FLORA_SUNFLOWER, GAX_ROT_FLORA_MIMOSA, GAX_ROT_FLORA_LOTUS, GAX_ROT_FLORA_ORCHID, GAX_ROT_FLORA_AUTO,
+	GAX_ROT_COUNT
 };
 static const char* const kGaxRotNames[GAX_ROT_COUNT] = {
 	"None", "Smooth", "Nemesis", "Strafe", "Vortex", "FrontStrafe", "AirHvH Pro", "Atomic", "Alpha", "Score",
 	"Legion", "Valhalla", "Berserk", "Ragnarok", "Fenrir", "Eclipse", "Predict", "PredictEdge",
 	"Snap", "Closest", "FrontsX", "Astral", "Hunter", "Cloud",
 	"HeadFirst", "HeadFirstV2", "HeadFirstV3", "HeadFirstV4", "HvHGod",
+	"Flora Sunflower", "Flora Mimosa", "Flora Lotus", "Flora Orchid", "Flora Auto",
 };
 
 struct GaxV3 {
@@ -176,6 +180,11 @@ struct GaxRotCtx {
 	float hf2Smooth, hf2Speed, hf2Delay;
 	float hf3Smooth, hf3Speed, hf3Delay;
 	float hf4Smooth, hf4Speed, hf4Delay;
+	// FLORA: polar profile parameters for the Smooth step weighting.
+	float floraSunK, floraSunC, floraSunRho;
+	float floraMimM, floraMimS;
+	float floraLotK, floraLotS;
+	float floraOrcN, floraOrcM, floraOrcLam;
 	// Aim displacement clamp for the V4 engine (never lead past this).
 	float aimLimit;
 	// Delayed body yaw for the head-first engines; every other rotation
@@ -2331,6 +2340,45 @@ static float GaxClosestDistSq(const GaxV3& p, const GaxBox& b) {
 	if (p.y < b.lower.y) dy = b.lower.y - p.y; else if (p.y > b.upper.y) dy = p.y - b.upper.y;
 	if (p.z < b.lower.z) dz = b.lower.z - p.z; else if (p.z > b.upper.z) dz = p.z - b.upper.z;
 	return dx * dx + dy * dy + dz * dz;
+}
+
+// ---------------------------------------------------------------------------
+// FLORA: polar profiles weight the Smooth step (never overshoot: |w| <= 1).
+// The look and base rate come from GaxSmooth unchanged; the profile only
+// rescales the step it already decided. Flora Auto picks the profile from the
+// HvH classifier's current style.
+// ---------------------------------------------------------------------------
+static FloraMath::Kind GaxFloraAutoKind(GaxStyle st) {
+	switch (st) {
+		case GAX_STYLE_JITTER: case GAX_STYLE_SNAP: return FloraMath::Kind::Mimosa;   // dynamic answer
+		case GAX_STYLE_SPINNER: return FloraMath::Kind::Orchid;                       // irregular pattern
+		case GAX_STYLE_IDLE: case GAX_STYLE_LOCKED: return FloraMath::Kind::Lotus;    // stable
+		default: return FloraMath::Kind::Sunflower;   // STRAFER, AIR, UNKNOWN: progressive default
+	}
+}
+static FloraMath::Params GaxFloraCurrent(const GaxRotCtx& c) {
+	FloraMath::Params p;
+	p.sunK = (int)lrintf(c.floraSunK); p.sunC = c.floraSunC; p.sunRho = c.floraSunRho;
+	p.mimM = (int)lrintf(c.floraMimM); p.mimS = c.floraMimS;
+	p.lotK = (int)lrintf(c.floraLotK); p.lotS = c.floraLotS;
+	p.orcN = (int)lrintf(c.floraOrcN); p.orcM = (int)lrintf(c.floraOrcM); p.orcLam = c.floraOrcLam;
+	return FloraMath::Sanitize(p);
+}
+static void GaxFlora(GaxRotCtx& c, Actor* target, LocalPlayer* lp, FloraMath::Kind kind) {
+	GaxRot before = *c.rotOut;
+	GaxSmooth(c, target, lp);
+	GaxRot after = *c.rotOut;
+	float dY = GaxWrap180(after.y - before.y);
+	float dP = after.x - before.x;
+	if (!std::isfinite(dY)) dY = 0.0f;
+	if (!std::isfinite(dP)) dP = 0.0f;
+	float mag = sqrtf(dY * dY + dP * dP);          // magnitude of the step (proxy of the angular error)
+	float w = FloraMath::Weight(kind, mag, GaxFloraCurrent(c));
+	c.rotOut->y = GaxWrap180(before.y + dY * w);
+	c.rotOut->x = GaxWrap90(before.x + dP * w);
+}
+static void GaxFloraAuto(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxFlora(c, target, lp, GaxFloraAutoKind(GaxHvhUpdate(target, lp)));
 }
 
 // Aim-spot layer names, shared with the UI combo in gatyo_aura.h.

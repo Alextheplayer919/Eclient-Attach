@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (jni/'quick_commands.h').exists()
     assert 'eclient_quick_commands::flush()' in main
     assert 'Quick Commands' in menu and 'eclient_quick_commands::ui()' in menu
-    assert 'eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI)' in main
+    assert 'eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource)' in main
     assert 'eclient_gatyo_aura::applyPacket(a1)' in main
     assert 'eclient_gatyo_aura::applyLocal' in main
     assert 'eclient_module_menu::drawShortcuts()' in main

@@ -18,15 +18,39 @@ static std::atomic<bool> enabled{false},moveCamera{true},swingEnabled{true},mobs
 //           interaction range is ~2.9 blocks in survival (5.6 in creative), so
 //           anything past this is a whiff that only hands the opponent a punish.
 static std::atomic<float> range{12.f}, rotRange{12.f}, reach{3.0f};
-// Melee weapon switching: Full keeps the best melee weapon in the hotbar,
-// Silent swaps to it for the hit and swaps back right after. Item choice is a
-// documented heuristic - mace outranks axe outranks sword, and tier is ordered
-// netherite > diamond > iron > stone > golden > wooden - not vanilla damage
-// math. Trident/Rain are not part of this: the weather/sky dependency to pick
-// them does not exist in this client, so they were not faked.
+// weaponSwitch: swap to the best hotbar weapon for the attack (Bedrock base
+// damage by name), restore after. rainMode: trident when it rains over the
+// target with the sky open. autoTrident: trident when the target is in water.
+// Swaps are for the attack and always restore afterwards.
+static std::atomic<bool> weaponSwitch{false}, rainMode{false}, autoTrident{false};
+// FLORA polar profile parameters (defaults match the supported profile set).
+static std::atomic<float> floraSunK{8.f}, floraSunC{0.15f}, floraSunRho{0.6f};
+static std::atomic<float> floraMimM{3.f}, floraMimS{1.2f};
+static std::atomic<float> floraLotK{8.f}, floraLotS{1.0f};
+static std::atomic<float> floraOrcN{3.f}, floraOrcM{2.f}, floraOrcLam{1.0f};
+// Weapon switching, Rain Mode and Auto Trident. Bedrock base damage by weapon
+// name (claimed values, documented heuristic, not verified against the game or
+// the server): netherite/diamond/iron/stone/golden swords 8/7/6/5/4/4, mace 6,
+// netherite/diamond/iron/stone/golden/wooden axes 7/6/5/4/3/3, trident 8.
+// Rain Mode throws the trident when it rains over the target with the sky open;
+// Auto Trident throws it when the target stands in water. Swaps are for the
+// attack and swap back right after, like the swap in the reference KA (both
+// trident context and plain weapon switching). The rain path reads live game
+// memory through process_vm_readv with documented, unverified offsets:
+// BlockSource +56 -> Dimension*, Dimension +0xE0 (byte "has weather"),
+// Dimension +0x1A0 -> Weather*, Weather +0x38 -> rain level (rain > 0.2 is
+// raining). Any failure leaves the feature inert - rain is never detected and
+// no trident is forced. Only on the pinned arm64 build.
+// Trident and rain are NOT new rotation modes; they are a swap for the hit.
 #if defined(__aarch64__)
+#include <sys/uio.h>
+#include <unistd.h>
 static uintptr_t GaxSwitchBase() { static uintptr_t p=0; if(!p)p=getAbsoluteAddress(MineLib,0); return p; }
 template<class T> static T GaxSwitchFn(uintptr_t off) { return reinterpret_cast<T>(GaxSwitchBase()+off); }
+static bool GaxSafeRead(uintptr_t addr, void* out, size_t size) {
+    struct iovec local={out,size}, remote={(void*)addr,size};
+    return process_vm_readv(getpid(),&local,1,&remote,1,0)==(ssize_t)size;
+}
 static void* GaxSwitchInventory(LocalPlayer* p) {
     auto* pi=*reinterpret_cast<char**>(reinterpret_cast<char*>(p)+1392);
     return pi ? *reinterpret_cast<void**>(pi+184) : nullptr;
@@ -45,24 +69,78 @@ static bool GaxSwitchItemId(void* stack,std::string& out) {
     out=full.substr(cut==std::string::npos?0:cut+1);
     return !out.empty();
 }
-static int GaxNameTier(const std::string& id) {
-    if(id.find("netherite")!=std::string::npos) return 60;
-    if(id.find("diamond")!=std::string::npos) return 50;
-    if(id.find("iron")!=std::string::npos) return 40;
-    if(id.find("stone")!=std::string::npos) return 30;
-    if(id.find("golden")!=std::string::npos) return 20;
-    return 10;  // unknown tier, still melee, lowest priority
+static float GaxWeaponScore(const std::string& id) {
+    static const std::pair<const char*,float> kWeapons[] = {
+        {"netherite_sword",8.f},{"diamond_sword",7.f},{"iron_sword",6.f},{"stone_sword",5.f},
+        {"golden_sword",4.f},{"wooden_sword",4.f},{"trident",8.f},{"mace",6.f},
+        {"netherite_axe",7.f},{"diamond_axe",6.f},{"iron_axe",5.f},{"stone_axe",4.f},
+        {"golden_axe",3.f},{"wooden_axe",3.f},
+    };
+    for(const auto& w:kWeapons) if(id==w.first) return w.second;
+    return 0.0f;
 }
-static int GaxMeleeScore(void* stack) {
-    std::string id;
-    if(!GaxSwitchItemId(stack,id)) return 0;
-    bool mace=id.find("mace")!=std::string::npos;
-    bool axe=!mace && id.find("axe")!=std::string::npos;
-    bool sword=!mace && !axe && id.find("sword")!=std::string::npos;
-    if(!mace && !axe && !sword) return 0;
-    int cls=mace?300:(axe?200:100);
-    return cls+GaxNameTier(id);
+static int GaxBestWeaponSlot(LocalPlayer* player) {
+    void* container=GaxSwitchInventory(player); if(!container) return -1;
+    auto* pi=*reinterpret_cast<char**>(reinterpret_cast<char*>(player)+1392); if(!pi) return -1;
+    int client=*reinterpret_cast<int*>(pi+16);
+    int best=-1; float bestScore=0.0f;
+    for(int i=0;i<9;i++){
+        std::string id;
+        if(!GaxSwitchItemId(GaxSwitchSlot(container,i),id)) continue;
+        float score=GaxWeaponScore(id);
+        // Ties go to the weapon in the hand (no pointless swaps).
+        if(score>bestScore || (score==bestScore && score>0.0f && i==client)) { bestScore=score; best=i; }
+    }
+    return best;
 }
+static int GaxTridentSlot(LocalPlayer* player) {
+    void* container=GaxSwitchInventory(player); if(!container) return -1;
+    auto* pi=*reinterpret_cast<char**>(reinterpret_cast<char*>(player)+1392); if(!pi) return -1;
+    int client=*reinterpret_cast<int*>(pi+16);
+    if(client>=0 && client<9){ std::string id; if(GaxSwitchItemId(GaxSwitchSlot(container,client),id) && id=="trident") return client; }
+    for(int i=0;i<9;i++){ std::string id; if(GaxSwitchItemId(GaxSwitchSlot(container,i),id) && id=="trident") return i; }
+    return -1;
+}
+static float GaxRainLevel(BlockSource* region) {
+    if(!region) return 0.0f;
+    uintptr_t dim=0, weather=0; uint8_t hasWeather=0; float rain=0.0f;
+    if(!GaxSafeRead((uintptr_t)region+56,&dim,8) || !dim) return 0.0f;       // BlockSource +56 -> Dimension*
+    if(!GaxSafeRead(dim+0xE0,&hasWeather,1) || !hasWeather) return 0.0f;      // Dimension: byte "has weather"
+    if(!GaxSafeRead(dim+0x1A0,&weather,8) || !weather) return 0.0f;           // Dimension +0x1A0 -> Weather*
+    if(!GaxSafeRead(weather+0x38,&rain,4) || !(rain>=0.0f && rain<=1.0f)) return 0.0f;  // Weather +0x38 -> rain level
+    return rain;
+}
+static bool GaxRaining(BlockSource* region) { return GaxRainLevel(region) > 0.2f; }
+static Block* GaxBlockAt(BlockSource* region,int x,int y,int z) {
+    if(!region) return nullptr;
+    vec3_ti pos{x,y,z};
+    return region->getBlock(pos);
+}
+// Sky open above `eye` (any non-air block caps it). Double pass like the
+// reference: coarse 8-block stride, then per block.
+static bool GaxSkyOpen(BlockSource* region,const GaxV3& eye) {
+    if(!region) return false;
+    int x=(int)floorf(eye.x), y0=(int)floorf(eye.y)+1, z=(int)floorf(eye.z);
+    for(int y=y0;y<=320;y+=8){ Block* b=GaxBlockAt(region,x,y,z); if(!b || !b->isAir()) return false; }
+    for(int y=y0;y<=320;y++){ Block* b=GaxBlockAt(region,x,y,z); if(!b || !b->isAir()) return false; }
+    return true;
+}
+static const char* GaxBlockName(Block* block) {
+    if(!block) return "";
+    BlockType* type=block->getBlockTypeClassCustom(); if(!type) return "";
+    const std::string& name=*reinterpret_cast<const std::string*>(reinterpret_cast<char*>(type)+8);
+    size_t cut=name.find_last_of(".:");
+    return name.c_str()+(cut==std::string::npos?0:cut+1);
+}
+// Water at the feet or the body of `eye`.
+static bool GaxInWater(BlockSource* region,const GaxV3& eye) {
+    if(!region) return false;
+    int x=(int)floorf(eye.x), feet=(int)floorf(eye.y-1.62f), z=(int)floorf(eye.z);
+    for(int dy=0;dy<2;dy++) if(std::strstr(GaxBlockName(GaxBlockAt(region,x,feet+dy,z)),"water")) return true;
+    return false;
+}
+struct GaxSkyCache { bool open=false; int cooldown=0; }; static GaxSkyCache g_gaxSky;
+static void GaxSkyReset() { g_gaxSky = GaxSkyCache{}; }
 static void GaxSwitchSend(LocalPlayer* player,void* ci,void* container,int selected) {
     alignas(16) unsigned char packet[0xa8]{};
     auto rid=GaxSwitchFn<std::uint64_t(*)(Actor*)>(0xc938058)(player);
@@ -77,16 +155,28 @@ static void GaxSwitchSend(LocalPlayer* player,void* ci,void* container,int selec
     } else reinterpret_cast<void(*)(void*,void*)>((*reinterpret_cast<void***>(player))[0x738/8])(player,packet);
     reinterpret_cast<void(*)(void*)>((*reinterpret_cast<void***>(packet))[0])(packet);
 }
-static int GaxSwitchWeapon(LocalPlayer* player,void* ci,int mode) {
+// Picks the slot the attack wants: trident (rain/water) first, else the best
+// weapon when the switch is on. -1 = no swap. Returns the previous slot (>=0)
+// when a swap happened; the caller swaps back after the attack.
+static int GaxSwitchContext(LocalPlayer* player, BlockSource* region, Actor* target, void* ci) {
     void* container=GaxSwitchInventory(player); if(!container) return -1;
     auto* pi=*reinterpret_cast<char**>(reinterpret_cast<char*>(player)+1392); if(!pi) return -1;
-    int selected=*reinterpret_cast<int*>(pi+16); if(selected<0 || selected>=9) return -1;
-    int bestSlot=-1, bestScore=0;
-    for(int i=0;i<9;i++) { int sc=GaxMeleeScore(GaxSwitchSlot(container,i)); if(sc>bestScore) { bestScore=sc; bestSlot=i; } }
-    if(bestSlot<0 || bestSlot==selected) return -1;
-    *reinterpret_cast<int*>(pi+16)=bestSlot;
-    GaxSwitchSend(player,ci,container,bestSlot);
-    return mode==2 ? selected : -1;  // Silent: previous slot to restore after the hit
+    int client=*reinterpret_cast<int*>(pi+16); if(client<0 || client>=9) return -1;
+    int slot=-1;
+    if(rainMode.load()) {
+        GaxV3 eye=GaxPos(target);
+        if(g_gaxSky.cooldown>0) g_gaxSky.cooldown--; else { g_gaxSky.open=GaxSkyOpen(region,eye); g_gaxSky.cooldown=10; }
+        if(g_gaxSky.open && GaxRaining(region)) slot=GaxTridentSlot(player);
+    }
+    if(slot<0 && autoTrident.load()) {
+        GaxV3 eye=GaxPos(target);
+        if(GaxInWater(region,eye)) slot=GaxTridentSlot(player);
+    }
+    if(slot<0 && weaponSwitch.load()) slot=GaxBestWeaponSlot(player);
+    if(slot<0 || slot==client) return -1;
+    *reinterpret_cast<int*>(pi+16)=slot;
+    GaxSwitchSend(player,ci,container,slot);
+    return client;  // previous slot, to swap back after the attack
 }
 static void GaxSwitchRestore(LocalPlayer* player,void* ci,int previous) {
     void* container=GaxSwitchInventory(player); if(!container) return;
@@ -95,8 +185,9 @@ static void GaxSwitchRestore(LocalPlayer* player,void* ci,int previous) {
     GaxSwitchSend(player,ci,container,previous);
 }
 #else
-static int GaxSwitchWeapon(LocalPlayer*,void*,int) { return -1; }
+static int GaxSwitchContext(LocalPlayer*,BlockSource*,Actor*,void*) { return -1; }
 static void GaxSwitchRestore(LocalPlayer*,void*,int) {}
+static void GaxSkyReset() {}
 #endif
 
 static std::atomic<float> predictLead{0.15f}, predictSpeed{0.5f}, predictSmooth{0.8f};
@@ -112,11 +203,6 @@ static std::atomic<float> rotSpeed{1.0f};
 // randomizeHit/hitChance: chance per swing to actually go out, as a percentage.
 static std::atomic<bool> randomizeHit{false};
 static std::atomic<int> hitChance{100};
-// switchMode: 0 Off, 1 Full (keep the best melee weapon), 2 Silent (swap for
-// the hit and swap back after). Melee only (sword/axe/mace, tiered by name).
-// Heuristic, not vanilla damage values. Trident/Rain are not included: the
-// weather/sky dependency to pick them does not exist in this client.
-static std::atomic<int> switchMode{0};
 // Head-first engine tuning (V2/V3/V4): smoothing (0.05..0.95), per-tick speed
 // cap (degrees), body-delay (ticks). The engine sources do not carry these.
 static std::atomic<float> hf2Smooth{0.40f}, hf2Speed{22.0f}, hf2Delay{3.0f};
@@ -151,7 +237,7 @@ static Published current() {
     return result;
 }
 static void reset(){publish(false);running=false;tickCount=0;fakeReady=false;npcActor=nullptr;g_gaxFsTargetYaw.clear();GaxPredictReset();
-    g_gaxHf2.clear();g_gaxHf3.clear();g_gaxHf4.clear();g_gaxClTrack.clear();g_gaxHvh.clear();
+    g_gaxHf2.clear();g_gaxHf3.clear();g_gaxHf4.clear();g_gaxClTrack.clear();g_gaxHvh.clear();GaxSkyReset();
     g_hf1Seeded=g_hf2Seeded=g_hf3Seeded=g_hf4Seeded=false;g_gaxTickSerial=0;bodyYaw=0.0f;}
 static void updateFake() {
     fakeReady=false;npcActor=nullptr;
@@ -168,7 +254,7 @@ static void updateFake() {
     fakeReady=true;
 #endif
 }
-static void tick(LocalPlayer* player,Level* level,GameMode* game,const std::vector<Mob*>& actors,void* ci=nullptr){
+static void tick(LocalPlayer* player,Level* level,GameMode* game,const std::vector<Mob*>& actors,void* ci=nullptr,BlockSource* region=nullptr){
     if(!enabled.load() || panic || inMenu || !player || !level || !game || !GaxValid(player)){
 #ifdef ECLIENT_COMBAT_LAB
         if(eclient_gatyo::cpvpActive())eclient_gatyo::cpvpTrack(0,{});
@@ -249,6 +335,10 @@ static void tick(LocalPlayer* player,Level* level,GameMode* game,const std::vect
                    hf2Smooth.load(),hf2Speed.load(),hf2Delay.load(),
                    hf3Smooth.load(),hf3Speed.load(),hf3Delay.load(),
                    hf4Smooth.load(),hf4Speed.load(),hf4Delay.load(),
+                   floraSunK.load(),floraSunC.load(),floraSunRho.load(),
+                   floraMimM.load(),floraMimS.load(),
+                   floraLotK.load(),floraLotS.load(),
+                   floraOrcN.load(),floraOrcM.load(),floraOrcLam.load(),
                    radius,&bodyYaw};
     if(rotate){
     switch(mode){
@@ -265,6 +355,11 @@ static void tick(LocalPlayer* player,Level* level,GameMode* game,const std::vect
     case GAX_ROT_HUNTER:GaxHunter(ctx,target,player);break;case GAX_ROT_CLOUD:GaxCloud(ctx,target,player);break;
     case GAX_ROT_HEADFIRST:GaxHeadFirst(ctx,target,player);break;case GAX_ROT_HEADFIRST_V2:GaxHeadFirstV2(ctx,target,player);break;
     case GAX_ROT_HEADFIRST_V3:GaxHeadFirstV3(ctx,target,player);break;case GAX_ROT_HEADFIRST_V4:GaxHeadFirstV4(ctx,target,player);break;
+    case GAX_ROT_FLORA_SUNFLOWER:GaxFlora(ctx,target,player,FloraMath::Kind::Sunflower);break;
+    case GAX_ROT_FLORA_MIMOSA:GaxFlora(ctx,target,player,FloraMath::Kind::Mimosa);break;
+    case GAX_ROT_FLORA_LOTUS:GaxFlora(ctx,target,player,FloraMath::Kind::Lotus);break;
+    case GAX_ROT_FLORA_ORCHID:GaxFlora(ctx,target,player,FloraMath::Kind::Orchid);break;
+    case GAX_ROT_FLORA_AUTO:GaxFloraAuto(ctx,target,player);break;
     default:break;}
     // Prediction is a layer, not a mode: blend it over whatever the active
     // rotation produced. Strafe (like Gatyo's source) and None keep their
@@ -289,8 +384,7 @@ static void tick(LocalPlayer* player,Level* level,GameMode* game,const std::vect
         return true;};
     bool willSwing=false;for(int i=0;i<n;i++)if(swingable(i)){willSwing=true;break;}
     int switchRestore=-1;
-    int sm=switchMode.load();
-    if(willSwing && sm!=0) switchRestore=GaxSwitchWeapon(player,ci,sm);
+    if(willSwing) switchRestore=GaxSwitchContext(player,region,target,ci);
     for(int i=0;i<n;i++){Actor* actor=candidates[i].actor;
         if(!swingable(i))continue;
         for(int k=0;k<(cpvpEnabled?1:multiplier.load());k++){
@@ -341,7 +435,9 @@ static void ui(){
     int as=aimSpot.load();if(ImGui::Combo("Aim spot##gax",&as,kGaxAimSpotNames,kGaxAimSpotCount))aimSpot.store(as);
     bool rnd=randomizeHit.load();if(ImGui::Checkbox("Randomize hit##gax",&rnd))randomizeHit.store(rnd);
     int hc=hitChance.load();if(ImGui::SliderInt("Hit chance",&hc,1,100))hitChance.store(hc);
-    int sm=switchMode.load();const char* switchModes[]={"Off","Full (keep best)","Silent (swap on hit)"};if(ImGui::Combo("Switch weapon",&sm,switchModes,3))switchMode.store(sm);
+    b=weaponSwitch.load();if(ImGui::Checkbox("Weapon switch (best weapon)##gax",&b))weaponSwitch.store(b);
+    b=rainMode.load();if(ImGui::Checkbox("Rain Mode (trident in rain)##gax",&b))rainMode.store(b);
+    b=autoTrident.load();if(ImGui::Checkbox("Auto Trident (trident in water)##gax",&b))autoTrident.store(b);
     int n=interval.load();if(ImGui::SliderInt("Attack interval (ticks)",&n,1,40))interval.store(n);
     n=multiplier.load();if(ImGui::SliderInt("Hits per attack",&n,1,5))multiplier.store(n);
     int m=targetMode.load();const char* targets[]={"Nearest","Multiple"};if(ImGui::Combo("Targets",&m,targets,2))targetMode.store(m);
@@ -358,6 +454,16 @@ static void ui(){
     float h4s=hf4Smooth.load();if(ImGui::SliderFloat("HeadFirst V4 smoothing",&h4s,0.05f,0.95f,"%.2f"))hf4Smooth.store(h4s);
     float h4c=hf4Speed.load();if(ImGui::SliderFloat("HeadFirst V4 speed (deg/tick)",&h4c,1.f,45.f,"%.1f"))hf4Speed.store(h4c);
     float h4d=hf4Delay.load();if(ImGui::SliderFloat("HeadFirst V4 body delay (ticks)",&h4d,0.f,10.f,"%.0f"))hf4Delay.store(h4d);
+    float fsk=floraSunK.load();if(ImGui::SliderFloat("Flora Sunflower petals",&fsk,1.f,16.f,"%.0f"))floraSunK.store(fsk);
+    float fsc=floraSunC.load();if(ImGui::SliderFloat("Flora Sunflower offset",&fsc,-0.5f,0.99f,"%.2f"))floraSunC.store(fsc);
+    float fsr=floraSunRho.load();if(ImGui::SliderFloat("Flora Sunflower radius",&fsr,0.01f,1.0f,"%.2f"))floraSunRho.store(fsr);
+    float fmm=floraMimM.load();if(ImGui::SliderFloat("Flora Mimosa folds",&fmm,1.f,8.f,"%.0f"))floraMimM.store(fmm);
+    float fms=floraMimS.load();if(ImGui::SliderFloat("Flora Mimosa sharpness",&fms,0.05f,5.0f,"%.2f"))floraMimS.store(fms);
+    float flk=floraLotK.load();if(ImGui::SliderFloat("Flora Lotus waves",&flk,1.f,16.f,"%.0f"))floraLotK.store(flk);
+    float fls=floraLotS.load();if(ImGui::SliderFloat("Flora Lotus shape",&fls,0.05f,5.0f,"%.2f"))floraLotS.store(fls);
+    float fon=floraOrcN.load();if(ImGui::SliderFloat("Flora Orchid waves A",&fon,2.f,16.f,"%.0f"))floraOrcN.store(fon);
+    float fom=floraOrcM.load();if(ImGui::SliderFloat("Flora Orchid waves B",&fom,1.f,15.f,"%.0f"))floraOrcM.store(fom);
+    float fol=floraOrcLam.load();if(ImGui::SliderFloat("Flora Orchid damping",&fol,0.01f,1.0f,"%.2f"))floraOrcLam.store(fol);
     ImGui::TextWrapped("Range acquires targets, Rot range is how far the rotations still lock on, Reach is how far a swing is thrown. Bedrock's entity interaction range is about 2.9 blocks in survival (5.6 in creative), so Reach defaults to 3.0: past it a swing is a whiff that only hands the opponent a punish. Orbit size scales how wide every rotation's aim sweeps around the target (1.0x is the original, it never changes the rotation speed); combine a big Orbit size with a big Rot range to spin from further away. Aim spot picks which body part to hit: Reach aims at the part of the hitbox nearest your eye level, which is how reach is actually measured, so it wastes the least. Use this instead of the original KillAura. Strafe, like Gatyo's source, does not apply packet rotations. Modes may flag or be rejected.");
 }
 }

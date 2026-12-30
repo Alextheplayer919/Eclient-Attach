@@ -19,6 +19,7 @@ struct Mob:Actor {int getHealth(){return 20;}int getHurtTime(){return 0;}};
 struct Player:Mob {std::string name="enemy";const std::string& getName(){return name;}const std::string& getNameTag(){return name;}bool isAttackableGamemode(){return true;}};
 struct LocalPlayer:Player {void swing(){}};
 struct GameplayUserManager {Player* p=nullptr;void forEachActivePlayer(std::function<bool(Player&)> f,bool){if(p)f(*p);}};
+struct BlockSource;  // only the pointer type is used in the aura's signature; methods are aarch64-only
 struct Level {GameplayUserManager manager;GameplayUserManager* getGameplayUserManager(){return &manager;}};
 int attackCount=0;struct GameMode {int hits=0;Actor* last=nullptr;void attack(Actor* a,bool){++hits;last=a;++attackCount;}};
 namespace Fields64 {constexpr int GetPosition=0x208,ActorRotation=0x218;}
@@ -76,6 +77,22 @@ int main(){
     reset();target.state[2]={-1.f,0,0};predictBlend=1.f;backshot=2.f;float nearYes=yawAfter(8);
     assert(std::abs(nearNo-nearYes)<0.001f);
     assert(std::isfinite(nearYes));
+    // FLORA: every profile keeps weights finite and inside [floor, 1].
+    #include "../apollon-adapter/gatyo-aura/flora_gatyo.h"
+    {
+        FloraMath::Params fp;
+        for (int k = 0; k < 4; k++) {
+            float w0 = FloraMath::WeightFloor((FloraMath::Kind)k);
+            for (int e = 0; e <= 180; e += 3) {
+                float w = FloraMath::Weight((FloraMath::Kind)k, (float)e, fp);
+                assert(std::isfinite(w) && w >= w0 - 0.001f && w <= 1.0f);
+            }
+        }
+        FloraMath::Params raw; raw.sunK = 999; raw.sunRho = -4.f; raw.mimS = 100.f; raw.orcM = 99;
+        FloraMath::Params clean = FloraMath::Sanitize(raw);
+        assert(clean.sunK >= 1 && clean.sunK <= 16 && clean.sunRho >= 0.01f && clean.sunRho <= 1.0f);
+        assert(clean.mimS >= 0.05f && clean.mimS <= 5.0f && clean.orcM >= 1 && clean.orcM < clean.orcN);
+    }
     // Range gates: past Rot range the aura stops locking, past Reach it stops swinging.
     interval=1;predictBlend=0.f;predictSpeed=0.f;predictLead=0.f;backshot=0.f;rotationMode=GAX_ROT_SMOOTH;
     reset();target.state[0]={20,0,0};target.state[2]={0,0,0};target.name="enemy";
