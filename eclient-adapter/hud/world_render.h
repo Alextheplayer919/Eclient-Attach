@@ -32,9 +32,9 @@
 // only carries the implementation and every user of the globals is included
 // after variables.h.
 
-namespace eclient_world_render {
+GLuint CreateTextureFromMemoryPNG(const unsigned char* png_data, int png_size);  // defined in menu_utils.h (global)
 
-GLuint CreateTextureFromMemoryPNG(const unsigned char* png_data, int png_size);  // defined in menu_utils.h
+namespace eclient_world_render {
 
 inline double nowSeconds() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
