@@ -1,19 +1,47 @@
 #pragma once
 // Rotation algorithms adapted from user-provided gatoaurax_gatyo.h.
+#include <algorithm>
 #include <map>
+#include <unordered_map>
+#include <climits>
+#include <cmath>
+#include <cstdint>
+#include <vector>
 namespace eclient_gatyo_aura {
 static const float kGaxRad2Deg = 57.295776f;
 static const float kGaxPi = 3.14159265f;
+static const float kGaxTau = 6.2831853f;
+// Smooth-mode step scale and per-tick degrees-per-tick cap used by GaxAimLerp.
+static const float kGaxSmoothScale = 0.6f;
+static const float kGaxMaxDegTick = 30.0f;
+// A swing is thrown only when the emitted rotation aims within this angle of
+// the target's closest hitbox point (degrees).
+static const float kGaxHitAngleDeg = 35.0f;
+// Fast (direct) rotation engines: pin exactly below this error, gain turbo.
+static const float kGaxFastLockDeg = 4.0f;
+static const float kGaxFastTurbo = 1.0f;
+static const float kGaxFrontXNum = 24.0f, kGaxFrontXMin = 0.8f, kGaxFrontXMax = 0.99f, kGaxFrontXCap = 0.995f;
+// Cloud engine: lead ticks and the star's radius as a fraction of the hitbox width.
+static const float kGaxCloudLead = 2.0f;
+static const float kGaxStarFrac = 0.35f;
+// Analytic prediction constants for the head-first V4 engine.
+static const float kGaxGravity = -0.08f;
+static const float kGaxKeepVel = 0.98f;
 
 enum GaxRotation {
 	GAX_ROT_NONE, GAX_ROT_SMOOTH, GAX_ROT_NEMESIS, GAX_ROT_STRAFE, GAX_ROT_VORTEX, GAX_ROT_FRONTSTRAFE,
 	GAX_ROT_AIRHVH, GAX_ROT_ATOMIC, GAX_ROT_ALPHA, GAX_ROT_SCORE, GAX_ROT_LEGION, GAX_ROT_VALHALLA,
 	GAX_ROT_BERSERK, GAX_ROT_RAGNAROK, GAX_ROT_FENRIR, GAX_ROT_ECLIPSE,
-	GAX_ROT_PREDICT, GAX_ROT_PREDICT_EDGE, GAX_ROT_COUNT
+	GAX_ROT_PREDICT, GAX_ROT_PREDICT_EDGE,
+	GAX_ROT_SNAP, GAX_ROT_CLOSEST, GAX_ROT_FRONTSX, GAX_ROT_ASTRAL, GAX_ROT_HUNTER, GAX_ROT_CLOUD,
+	GAX_ROT_HEADFIRST, GAX_ROT_HEADFIRST_V2, GAX_ROT_HEADFIRST_V3, GAX_ROT_HEADFIRST_V4,
+	GAX_ROT_HVHGOD, GAX_ROT_COUNT
 };
 static const char* const kGaxRotNames[GAX_ROT_COUNT] = {
 	"None", "Smooth", "Nemesis", "Strafe", "Vortex", "FrontStrafe", "AirHvH Pro", "Atomic", "Alpha", "Score",
 	"Legion", "Valhalla", "Berserk", "Ragnarok", "Fenrir", "Eclipse", "Predict", "PredictEdge",
+	"Snap", "Closest", "FrontsX", "Astral", "Hunter", "Cloud",
+	"HeadFirst", "HeadFirstV2", "HeadFirstV3", "HeadFirstV4", "HvHGod",
 };
 
 struct GaxV3 {
@@ -140,9 +168,38 @@ struct GaxRotCtx {
 	// the active mode's pitch untouched; Head and Feet pin the aim to the top
 	// or bottom of the box. Horizontal aim always keeps whatever the mode produced.
 	int aimSpot;
+	// Global rotation-speed multiplier applied to every smoothing step
+	// (1.0 = the engine's own rate).
+	float rotSpeed;
+	// Head-first engine tuning (V2/V3/V4). The engine sources do not carry
+	// these upstream, so these are this port's own documented defaults.
+	float hf2Smooth, hf2Speed, hf2Delay;
+	float hf3Smooth, hf3Speed, hf3Delay;
+	float hf4Smooth, hf4Speed, hf4Delay;
+	// Aim displacement clamp for the V4 engine (never lead past this).
+	float aimLimit;
+	// Delayed body yaw for the head-first engines; every other rotation
+	// keeps it equal to the head's yaw.
+	float* bodyYaw;
 };
 
 static float GaxSize(GaxRotCtx& c, float blocks) { return blocks * c.rotScale; }
+
+static float GaxClampf(float v, float lo, float hi) {
+	return v < lo ? lo : (v > hi ? hi : v);
+}
+
+// Loop-free wraps: a while-loop can spin forever on infinity, and NaN input
+// silently corrupts the rotation. Both are clamped to a finite range here.
+static float GaxWrapDeg(float a, float half) {
+	if (!std::isfinite(a)) return 0.0f;
+	float period = 2.0f * half;
+	a = fmodf(a + half, period);
+	if (a < 0.0f) a += period;
+	return a - half;
+}
+static float GaxWrap180(float a) { return GaxWrapDeg(a, 180.0f); }
+static float GaxWrap90(float p) { return GaxWrapDeg(p, 90.0f); }
 
 static GaxV3 GaxNormalize(const GaxV3& v) {
 	float len = sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
@@ -159,11 +216,9 @@ static int& GaxTickCounter() {
 static float GaxHeadYaw(GaxRotCtx& c, LocalPlayer* lp, const GaxV3& targetPos, float yawActual) {
 	GaxV3 l = GaxPos(lp);
 	float targetYaw = -atan2f(targetPos.x - l.x, targetPos.z - l.z) * kGaxRad2Deg;
-	while (targetYaw > 180.0f) targetYaw -= 360.0f;
-	while (targetYaw < -180.0f) targetYaw += 360.0f;
+	targetYaw = GaxWrap180(targetYaw);
 	float headYaw = yawActual + (targetYaw - yawActual) * c.c120;
-	while (headYaw > 180.0f) headYaw -= 360.0f;
-	while (headYaw < -180.0f) headYaw += 360.0f;
+	headYaw = GaxWrap180(headYaw);
 	if (c.headYaw) *c.headYaw = headYaw;
 	return headYaw;
 }
@@ -208,10 +263,8 @@ static void GaxAlpha(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 		yaw = -atan2f(dx, dz) * kGaxRad2Deg;
 	}
 	// el fold inferior de pitch suma 90 (literal del binario)
-	while (pitch > 90.0f) pitch -= 180.0f;
-	while (pitch < -90.0f) pitch += 90.0f;
-	while (yaw > 180.0f) yaw -= 360.0f;
-	while (yaw < -180.0f) yaw += 360.0f;
+	pitch = GaxWrap90(pitch);
+	yaw = GaxWrap180(yaw);
 	*c.rotOut = {pitch, yaw};
 	GaxHeadYaw(c, lp, {tPos.x, tY, tZ}, yaw);
 }
@@ -237,49 +290,41 @@ static void GaxSmooth(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 		pitch = asinf(dy / dist2) * -kGaxRad2Deg;
 		yaw = -atan2f(dx, dz) * kGaxRad2Deg;
 	}
-	while (pitch > 90.0f) pitch -= 180.0f;
-	while (pitch < -90.0f) pitch += 90.0f;
-	while (yaw > 180.0f) yaw -= 360.0f;
-	while (yaw < -180.0f) yaw += 360.0f;
+	pitch = GaxWrap90(pitch);
+	yaw = GaxWrap180(yaw);
 
 	float dPitch = pitch - c.rotOut->x;
 	float dYaw = yaw - c.rotOut->y;
-	while (dYaw > 180.0f) dYaw -= 360.0f;
-	while (dYaw < -180.0f) dYaw += 360.0f;
+	dYaw = GaxWrap180(dYaw);
 	float f = 8.0f / (dist + 2.0f);
 	float lerp = f <= 0.85f ? (f >= 0.4f ? f : 0.4f) : 0.85f;
 	float newYaw = c.rotOut->y + lerp * dYaw;
 	float newPitch = c.rotOut->x + lerp * dPitch;
-	while (newPitch > 90.0f) newPitch -= 180.0f;
-	while (newPitch < -90.0f) newPitch += 90.0f;
-	while (newYaw > 180.0f) newYaw -= 360.0f;
-	while (newYaw < -180.0f) newYaw += 360.0f;
+	newPitch = GaxWrap90(newPitch);
+	newYaw = GaxWrap180(newYaw);
 	*c.rotOut = {newPitch, newYaw};
 }
 
 // Rotacion base + wrap + lerp hacia rotOut (cola de Nemesis, Vortex y similares)
 static void GaxAimLerp(GaxRotCtx& c, float dx, float dy, float dz, float lerp) {
+	// Smoothness (base scale) and the global rotation speed both scale the step,
+	// capped at a fraction of a turn and at kGaxMaxDegTick degrees per tick.
+	lerp = GaxClampf(lerp * kGaxSmoothScale * c.rotSpeed, 0.0f, 0.97f);
 	float dist = (float)sqrt((double)dy * dy + (double)dx * dx + (double)dz * dz);
 	float pitch = c.rotOut->x, yaw = c.rotOut->y;
 	if (dist > 0.001f) {
-		pitch = asinf(dy / dist) * -kGaxRad2Deg;
+		pitch = asinf(GaxClampf(dy / dist, -1.0f, 1.0f)) * -kGaxRad2Deg;
 		yaw = -atan2f(dx, dz) * kGaxRad2Deg;
 	}
-	while (pitch > 90.0f) pitch -= 180.0f;
-	while (pitch < -90.0f) pitch += 180.0f;
-	while (yaw > 180.0f) yaw -= 360.0f;
-	while (yaw < -180.0f) yaw += 360.0f;
+	pitch = GaxWrap90(pitch);
+	yaw = GaxWrap180(yaw);
 	float curP = c.rotOut->x, curY = c.rotOut->y;
-	float dYaw = yaw - curY;
+	float dYaw = GaxWrap180(yaw - curY);
 	float dPit = pitch - curP;
-	while (dYaw > 180.0f) dYaw -= 360.0f;
-	while (dYaw < -180.0f) dYaw += 360.0f;
-	pitch = curP + dPit * lerp;
-	yaw = curY + dYaw * lerp;
-	while (pitch > 90.0f) pitch -= 180.0f;
-	while (pitch < -90.0f) pitch += 180.0f;
-	while (yaw > 180.0f) yaw -= 360.0f;
-	while (yaw < -180.0f) yaw += 360.0f;
+	pitch = curP + GaxClampf(dPit * lerp, -kGaxMaxDegTick, kGaxMaxDegTick);
+	yaw = curY + GaxClampf(dYaw * lerp, -kGaxMaxDegTick, kGaxMaxDegTick);
+	pitch = GaxWrap90(pitch);
+	yaw = GaxWrap180(yaw);
 	*c.rotOut = {pitch, yaw};
 }
 
@@ -375,8 +420,7 @@ static void GaxFrontStrafe(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 			float cur = GaxYaw(target);
 			float prev = it != g_gaxFsTargetYaw.end() ? it->second : cur;
 			float delta = cur - prev;
-			while (delta > 180.0f) delta -= 360.0f;
-			while (delta < -180.0f) delta += 360.0f;
+			delta = GaxWrap180(delta);
 			float ang = (cur + delta * c.c160) * 0.0174532924f;
 			float dx = tPos.x - sinf(ang) * c.rotScale - lPos.x;
 			float dz = tPos.z + cosf(ang) * c.rotScale - lPos.z;
@@ -421,10 +465,8 @@ static void GaxFrontStrafe(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 			yaw = -atan2f(dx0, dz0) * kGaxRad2Deg;
 		}
 	}
-	while (pitch > 90.0f) pitch -= 180.0f;
-	while (pitch < -90.0f) pitch += 180.0f;
-	while (yaw > 180.0f) yaw -= 360.0f;
-	while (yaw < -180.0f) yaw += 360.0f;
+	pitch = GaxWrap90(pitch);
+	yaw = GaxWrap180(yaw);
 	*c.rotOut = {pitch, yaw};
 	// el original nunca limpia el mapa; aca se acota para no juntar punteros viejos
 	if (g_gaxFsTargetYaw.size() > 64) g_gaxFsTargetYaw.clear();
@@ -598,10 +640,8 @@ static void GaxAirHvHPro(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 		pitch = asinf(dy / dist) * -kGaxRad2Deg;
 		yaw = -atan2f(dx, dz) * kGaxRad2Deg;
 	}
-	while (pitch > 90.0f) pitch -= 180.0f;
-	while (pitch < -90.0f) pitch += 180.0f;
-	while (yaw > 180.0f) yaw -= 360.0f;
-	while (yaw < -180.0f) yaw += 360.0f;
+	pitch = GaxWrap90(pitch);
+	yaw = GaxWrap180(yaw);
 	g_gaxAirLastTarget = tPos;
 	*c.rotOut = {pitch, yaw};
 	*c.headYaw = yaw;
@@ -644,10 +684,8 @@ static void GaxAtomic(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 		pitch = asinf(dy / d3) * -kGaxRad2Deg;
 		yaw = -atan2f(dx, dz) * kGaxRad2Deg;
 	}
-	while (pitch > 90.0f) pitch -= 180.0f;
-	while (pitch < -90.0f) pitch += 180.0f;
-	while (yaw > 180.0f) yaw -= 360.0f;
-	while (yaw < -180.0f) yaw += 360.0f;
+	pitch = GaxWrap90(pitch);
+	yaw = GaxWrap180(yaw);
 	*c.rotOut = {pitch, yaw};
 	*c.headYaw = yaw;
 }
@@ -657,10 +695,8 @@ static void GaxStoreAim(GaxRot& rot, float dx, float dy, float dz, double dist) 
 	float pitch = asinf(dy / (float)dist) * -kGaxRad2Deg;
 	float yaw = -atan2f(dx, dz) * kGaxRad2Deg;
 	if (!std::isfinite(pitch) || !std::isfinite(yaw)) return;
-	while (pitch > 90.0f) pitch += -180.0f;
-	while (pitch < -90.0f) pitch += 180.0f;
-	while (yaw > 180.0f) yaw += -360.0f;
-	while (yaw < -180.0f) yaw += 360.0f;
+	pitch = GaxWrap90(pitch);
+	yaw = GaxWrap180(yaw);
 	rot = {pitch, yaw};
 }
 
@@ -867,21 +903,6 @@ static void GaxBerserk(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 // ---------------------------------------------------------------------------
 // Ragnarok / Fenrir / Eclipse (counter-HvH): tracker con prediccion adaptativa
 // ---------------------------------------------------------------------------
-static float GaxClampf(float v, float lo, float hi) {
-	return v < lo ? lo : (v > hi ? hi : v);
-}
-
-static float GaxWrap180(float a) {
-	while (a > 180.0f) a -= 360.0f;
-	while (a < -180.0f) a += 360.0f;
-	return a;
-}
-
-static float GaxWrap90(float p) {
-	while (p > 90.0f) p -= 180.0f;
-	while (p < -90.0f) p += 180.0f;
-	return p;
-}
 
 static void GaxWriteRot(GaxRotCtx& c, float dx, float dy, float dz) {
 	float dist = (float)sqrt((double)dx * dx + (double)dy * dy + (double)dz * dz);
@@ -1235,6 +1256,1081 @@ static void GaxPredictBlend(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
 	c.rotOut->x = GaxWrap90(c.rotOut->x + (pitch - c.rotOut->x) * b);
 	c.rotOut->y = GaxWrap180(c.rotOut->y + dYaw * b);
 	if (c.headYaw) *c.headYaw = c.rotOut->y;
+}
+
+static long long g_gaxTickSerial = 0;  // one increment per aura tick (engine continuity)
+
+
+// ---------------------------------------------------------------------------
+// Fast direct engines: no swaying. Snap and Closest aim directly; FrontsX and
+// Astral chase the prediction with a smooth step from the current rotation.
+// ---------------------------------------------------------------------------
+
+// Angles (pitch, yaw) toward a vector; false when the vector is near zero.
+static bool GaxAngleTo(float dx, float dy, float dz, float& pitch, float& yaw) {
+	float dist = (float)sqrt((double)dx * dx + (double)dy * dy + (double)dz * dz);
+	if (dist < 0.001f || !std::isfinite(dist)) return false;
+	pitch = GaxWrap90(asinf(GaxClampf(dy / dist, -1.0f, 1.0f)) * -kGaxRad2Deg);
+	yaw = GaxWrap180(-atan2f(dx, dz) * kGaxRad2Deg);
+	return std::isfinite(pitch) && std::isfinite(yaw);
+}
+
+// Advance gain*rotSpeed of the error per tick, or pin when inside the lock cone.
+static void GaxFastChase(GaxRotCtx& c, float wp, float wy, float gain, float cap = 0.97f) {
+	GaxRot& cur = *c.rotOut;
+	float g = GaxClampf(gain * kGaxFastTurbo * c.rotSpeed, 0.0f, cap);
+	float dy = GaxWrap180(wy - cur.y);
+	float dp = wp - cur.x;
+	if (fabsf(dy) < kGaxFastLockDeg && fabsf(dp) < kGaxFastLockDeg) {
+		cur = {GaxWrap90(wp), wy};
+	} else {
+		cur = {GaxClampf(cur.x + g * dp, -90.0f, 90.0f), GaxWrap180(cur.y + g * dy)};
+	}
+	if (c.headYaw) *c.headYaw = cur.y;
+}
+
+// Snap: chest (60% of the height), no prediction. The fastest one.
+static void GaxSnap(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 e = GaxPos(lp), t = GaxPos(target);
+	float h = GaxHeight(target);
+	GaxWriteRot(c, t.x - e.x, t.y + h * 0.6f - e.y, t.z - e.z);
+}
+
+// Closest: the hitbox point closest to your eyes; chest when inside it.
+static void GaxClosest(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 e = GaxPos(lp);
+	const GaxBox& b = GaxAABB(target);
+	float px = GaxClampf(e.x, b.lower.x, b.upper.x);
+	float py = GaxClampf(e.y, b.lower.y, b.upper.y);
+	float pz = GaxClampf(e.z, b.lower.z, b.upper.z);
+	bool inside = px == e.x && py == e.y && pz == e.z;
+	if (inside) {
+		GaxV3 t = GaxPos(target);
+		float h = GaxHeight(target);
+		GaxWriteRot(c, t.x - e.x, t.y + h * 0.6f - e.y, t.z - e.z);
+	} else {
+		GaxWriteRot(c, px - e.x, py - e.y, pz - e.z);
+	}
+}
+
+// FrontsX: prediction with lead (1 + dist*0.1)*1.2 ticks; step 0.8..0.99 by
+// distance, per-tick cap 0.995.
+static void GaxFrontsX(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 e = GaxPos(lp), t = GaxPos(target), v = GaxVel(target), ev = GaxVel(lp);
+	float h = GaxHeight(target);
+	float dist = (float)sqrt((double)(e.x - t.x) * (e.x - t.x) + (double)(e.y - t.y) * (e.y - t.y) + (double)(e.z - t.z) * (e.z - t.z));
+	float tick = (1.0f + dist * 0.1f) * 1.2f;
+	float ax = t.x + (v.x - ev.x) * tick;
+	float ay = t.y + (v.y - ev.y) * tick + h * 0.5f + 0.3f;
+	float az = t.z + (v.z - ev.z) * tick;
+	float wp, wy;
+	if (!GaxAngleTo(ax - e.x, ay - e.y, az - e.z, wp, wy)) return;
+	GaxFastChase(c, wp, wy, GaxClampf(kGaxFrontXNum / (dist + 1.0f), kGaxFrontXMin, kGaxFrontXMax), kGaxFrontXCap);
+}
+
+// Astral: prediction with the same lead; step 0.97, very fast.
+static void GaxAstral(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 e = GaxPos(lp), t = GaxPos(target), v = GaxVel(target), ev = GaxVel(lp);
+	float h = GaxHeight(target);
+	float dist = (float)sqrt((double)(e.x - t.x) * (e.x - t.x) + (double)(e.y - t.y) * (e.y - t.y) + (double)(e.z - t.z) * (e.z - t.z));
+	float tick = (1.0f + dist * 0.1f) * 1.2f;
+	float ax = t.x + (v.x - ev.x) * tick;
+	float ay = t.y + (v.y - ev.y) * tick;
+	float az = t.z + (v.z - ev.z) * tick;
+	float wp, wy;
+	if (!GaxAngleTo(ax - e.x, ay + h * 0.55f + 0.3f - e.y, az - e.z, wp, wy)) return;
+	GaxFastChase(c, wp, wy, 0.97f);
+}
+
+// Hunter: predicts the target and shifts the aim point with your own movement
+// keys (forward aims high, back aims low, jumping even higher, strafing slides
+// the point sideways), then lerps with 0.88.
+static void GaxHunter(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 lpPos = GaxPos(lp);
+	GaxV3 tPos = GaxPos(target);
+	GaxV3 tVel = GaxVel(target);
+	const GaxBox& box = GaxAABB(target);
+	float height = GaxHeight(target);
+	float width = box.upper.x - box.lower.x;
+
+	float predict = c.pred50 / 50.0f;
+	float aimX = tPos.x + tVel.x * predict;
+	float aimY = tPos.y + tVel.y * predict;
+	float aimZ = tPos.z + tVel.z * predict;
+
+	bool W = GaxKey(kGaxKeyW), A = GaxKey(kGaxKeyA), S = GaxKey(kGaxKeyS), D = GaxKey(kGaxKeyD);
+
+	float heightOffset = 0.50f;
+	if (W) heightOffset = 0.82f;
+	if (S) heightOffset = 0.18f;
+	if (W && GaxKey(kGaxKeySpace)) heightOffset = 0.95f;
+	aimY += height * heightOffset;
+
+	float dx = aimX - lpPos.x;
+	float dz = aimZ - lpPos.z;
+	float dist = sqrtf(dx * dx + dz * dz);
+	if (dist > 0.001f) {
+		float sideX = -dz / dist;
+		float sideZ =  dx / dist;
+		float sideOffset = GaxSize(c, width * 0.75f);
+		if (A && !D) {
+			aimX += sideX * sideOffset;
+			aimZ += sideZ * sideOffset;
+		} else if (D && !A) {
+			aimX -= sideX * sideOffset;
+			aimZ -= sideZ * sideOffset;
+		}
+		// Diagonals add a smaller extra offset.
+		if (W && A) {
+			aimX += sideX * GaxSize(c, sideOffset * 0.35f);
+			aimZ += sideZ * GaxSize(c, sideOffset * 0.35f);
+		} else if (W && D) {
+			aimX -= sideX * GaxSize(c, sideOffset * 0.35f);
+			aimZ -= sideZ * GaxSize(c, sideOffset * 0.35f);
+		}
+	}
+
+	GaxAimLerp(c, aimX - lpPos.x, aimY - lpPos.y, aimZ - lpPos.z, 0.88f);
+	if (c.headYaw) *c.headYaw = c.rotOut->y;
+}
+
+// ---------------------------------------------------------------------------
+// Cloud: smoothed prediction with a lead, plus a slow spiral/circle/zigzag
+// pattern drawn over the near face of the hitbox. The star radius is scaled
+// by Orbit size; the turn rate is untouched.
+// ---------------------------------------------------------------------------
+struct GaxClTrack { GaxV3 last; GaxV3 vel; bool has = false; };
+static std::unordered_map<uint64_t, GaxClTrack> g_gaxClTrack;
+static void GaxCloud(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 lpPos = GaxPos(lp);
+	const GaxBox& box = GaxAABB(target);
+	GaxV3 cen = {(box.lower.x + box.upper.x) * 0.5f, (box.lower.y + box.upper.y) * 0.5f, (box.lower.z + box.upper.z) * 0.5f};
+	const uint64_t key = (uint64_t)(uintptr_t)target;
+	if (g_gaxClTrack.size() > 64) g_gaxClTrack.clear();
+	GaxClTrack& tk = g_gaxClTrack[key];
+	GaxV3 vel = {0.0f, 0.0f, 0.0f};
+	if (tk.has) {
+		vel = {GaxClampf(cen.x - tk.last.x, -1.0f, 1.0f), GaxClampf(cen.y - tk.last.y, -1.0f, 1.0f), GaxClampf(cen.z - tk.last.z, -1.0f, 1.0f)};
+	}
+	tk.last = cen; tk.vel = vel; tk.has = true;
+	const float sx = vel.x * kGaxCloudLead, sy = vel.y * kGaxCloudLead, sz = vel.z * kGaxCloudLead;
+	const GaxV3 lo = {box.lower.x + sx, box.lower.y + sy, box.lower.z + sz};
+	const GaxV3 hi = {box.upper.x + sx, box.upper.y + sy, box.upper.z + sz};
+
+	// hitbox point closest to the player
+	GaxV3 near = {
+		GaxClampf(lpPos.x, lo.x, hi.x),
+		GaxClampf(lpPos.y, lo.y, hi.y),
+		GaxClampf(lpPos.z, lo.z, hi.z),
+	};
+
+	// Combined pattern: spiral (radius rises and falls), circle (1.5 turns
+	// per second) and zigzag (sways once per second).
+	const float tw = (float)GaxClock();
+	const float ang = tw * kGaxTau * 1.5f;
+	const float amp = 0.55f + 0.45f * sinf(tw * kGaxTau * 0.5f);
+	const float zig = 4.0f * fabsf(tw - floorf(tw + 0.5f)) - 1.0f;
+	float ox = cosf(ang) * amp + zig * 0.5f;
+	float oz = sinf(ang) * amp;
+	float radius = GaxSize(c, (hi.x - lo.x) * kGaxStarFrac);
+
+	GaxV3 aim = {
+		GaxClampf(near.x + ox * radius, lo.x, hi.x),
+		near.y,
+		GaxClampf(near.z + oz * radius, lo.z, hi.z),
+	};
+
+	const float adx = aim.x - lpPos.x, ady = aim.y - lpPos.y, adz = aim.z - lpPos.z;
+	const float adist = (float)sqrt((double)adx * adx + (double)ady * ady + (double)adz * adz);
+	// Distance lerp: fast from far away, brakes on arrival.
+	const float dlerp = GaxClampf(0.35f + adist * 0.12f, 0.35f, 0.95f);
+	GaxAimLerp(c, adx, ady, adz, dlerp);
+}
+
+// ---------------------------------------------------------------------------
+// HeadFirst: AABB-centre aim with optional prediction and movement compensation,
+// then a head-first rotation: the head locks onto the target first; the body
+// follows once the head is inside the lock threshold. The bedrock packet has no
+// body pitch, so pitch is always the head's. V1 uses fixed smoothing; V2-V4 are
+// successively stronger predictive engines (adaptive smoothing, confidence,
+// pattern detection and a head-first controller with delayed body follow).
+// ---------------------------------------------------------------------------
+static float g_hf1HeadYaw = 0.0f, g_hf1HeadPitch = 0.0f, g_hf1BodyYaw = 0.0f;
+static Actor* g_hf1Target = nullptr;
+static bool g_hf1Seeded = false;
+
+static void GaxHeadFirst(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 lpPos = GaxPos(lp);
+	GaxV3 tPos = GaxPos(target);
+	GaxV3 tVel = GaxVel(target);
+	const GaxBox& box = GaxAABB(target);
+	float height = GaxHeight(target);
+	float width = box.upper.x - box.lower.x;
+
+	// Centre aim: exact AABB centre as the base point; the box and the target
+	// are validated first and fall back to the actor position otherwise.
+	float cx = (box.lower.x + box.upper.x) * 0.5f;
+	float cy = (box.lower.y + box.upper.y) * 0.5f;
+	float cz = (box.lower.z + box.upper.z) * 0.5f;
+	bool haveBox = std::isfinite(cx) && std::isfinite(cy) && std::isfinite(cz)
+		&& std::isfinite(height) && height > 0.05f && std::isfinite(width) && width > 0.05f;
+	float feetY = haveBox ? box.lower.y : tPos.y;
+	float aimX = haveBox ? cx : tPos.x;
+	float aimY = haveBox ? cy : tPos.y + height * 0.5f;
+	float aimZ = haveBox ? cz : tPos.z;
+
+	// Velocity prediction (c.pred50 is 50 ticks; clamped to 3 ticks of lead).
+	float predict = GaxClampf((c.pred50 / 50.0f) * 1.0f, 0.0f, 3.0f);
+	aimX += tVel.x * predict;
+	float aimVelY = tVel.y * predict;
+	aimZ += tVel.z * predict;
+
+	bool W = GaxKey(kGaxKeyW), A = GaxKey(kGaxKeyA), S = GaxKey(kGaxKeyS), D = GaxKey(kGaxKeyD);
+	(void)S;
+
+	// Movement-aware vertical aiming measured from the feet (centre baseline
+	// is never applied twice): forward high, back low, jumping even higher.
+	float heightOffset = 0.50f;
+	if (W) heightOffset = 0.82f;
+	if (S) heightOffset = 0.18f;
+	if (W && GaxKey(kGaxKeySpace)) heightOffset = 0.95f;
+	aimY = feetY + height * heightOffset + aimVelY;
+
+	// Strafing slides the point sideways; diagonals add a smaller extra.
+	float dx = aimX - lpPos.x, dz = aimZ - lpPos.z;
+	float dist = sqrtf(dx * dx + dz * dz);
+	if (dist > 0.001f) {
+		float sideX = -dz / dist;
+		float sideZ =  dx / dist;
+		float sideOffset = width * 0.75f;
+		if (A && !D) {
+			aimX += sideX * sideOffset;
+			aimZ += sideZ * sideOffset;
+		} else if (D && !A) {
+			aimX -= sideX * sideOffset;
+			aimZ -= sideZ * sideOffset;
+		}
+		if (W && A) {
+			aimX += sideX * (sideOffset * 0.35f);
+			aimZ += sideZ * (sideOffset * 0.35f);
+		} else if (W && D) {
+			aimX -= sideX * (sideOffset * 0.35f);
+			aimZ -= sideZ * (sideOffset * 0.35f);
+		}
+	}
+
+	float wantPitch = c.rotOut->x, wantYaw = c.rotOut->y;
+	if (!GaxAngleTo(aimX - lpPos.x, aimY - lpPos.y, aimZ - lpPos.z, wantPitch, wantYaw)) return;
+
+	if (!g_hf1Seeded || g_hf1Target != target || !std::isfinite(g_hf1HeadYaw) || !std::isfinite(g_hf1BodyYaw)) {
+		g_hf1HeadYaw = std::isfinite(c.rotOut->y) ? c.rotOut->y : wantYaw;
+		g_hf1HeadPitch = std::isfinite(c.rotOut->x) ? c.rotOut->x : wantPitch;
+		g_hf1BodyYaw = g_hf1HeadYaw;
+		g_hf1Target = target;
+		g_hf1Seeded = true;
+	}
+	// Fixed smoothing for V1; head turns fast, body chases after the lock.
+	float headLerp = GaxClampf(0.35f * c.rotSpeed, 0.05f, 0.95f);
+	float bodyLerp = GaxClampf(0.15f * c.rotSpeed, 0.05f, 0.95f);
+	float dYaw = GaxWrap180(wantYaw - g_hf1HeadYaw);
+	float dPit = GaxClampf(wantPitch, -90.0f, 90.0f) - g_hf1HeadPitch;
+	g_hf1HeadYaw = GaxWrap180(g_hf1HeadYaw + GaxClampf(dYaw * headLerp, -75.0f, 75.0f));
+	g_hf1HeadPitch = GaxClampf(g_hf1HeadPitch + dPit * headLerp, -90.0f, 90.0f);
+	if (fabsf(GaxWrap180(wantYaw - g_hf1HeadYaw)) <= 6.0f) {
+		float bd = GaxWrap180(g_hf1HeadYaw - g_hf1BodyYaw);
+		g_hf1BodyYaw = GaxWrap180(g_hf1BodyYaw + GaxClampf(bd * bodyLerp, -40.0f, 40.0f));
+	}
+
+	*c.rotOut = {g_hf1HeadPitch, g_hf1HeadYaw};
+	if (c.bodyYaw) *c.bodyYaw = g_hf1BodyYaw;
+	if (c.headYaw) *c.headYaw = g_hf1HeadYaw;
+}
+
+// ---------------------------------------------------------------------------
+// HeadFirstV2: the V1 pipeline hardened with a speed-capped unified smoother
+// and adaptive behaviour; optional per-target acceleration term and a
+// direction-change surge.
+// ---------------------------------------------------------------------------
+struct GaxHf2Track {
+	GaxV3 velPrev{0.0f, 0.0f, 0.0f}, dir{0.0f, 0.0f, 0.0f};
+	bool hasDir = false;
+	float dirBoost = 0.0f;  // 1.0 right after a direction change, decays each tick
+	int lockTicks = 0;
+	long long serial = -1;  // last tick seen (acceleration continuity)
+};
+static std::unordered_map<uintptr_t, GaxHf2Track> g_gaxHf2;
+static float g_hf2HeadYaw = 0.0f, g_hf2HeadPitch = 0.0f, g_hf2BodyYaw = 0.0f;
+static Actor* g_hf2Target = nullptr;
+static bool g_hf2Seeded = false;
+
+static void GaxHeadFirstV2(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 lpPos = GaxPos(lp);
+	GaxV3 tPos = GaxPos(target);
+	GaxV3 tVel = GaxVel(target);
+	const GaxBox& box = GaxAABB(target);
+	float height = GaxHeight(target);
+	float width = box.upper.x - box.lower.x;
+
+	float cx = (box.lower.x + box.upper.x) * 0.5f;
+	float cy = (box.lower.y + box.upper.y) * 0.5f;
+	float cz = (box.lower.z + box.upper.z) * 0.5f;
+	bool haveBox = std::isfinite(cx) && std::isfinite(cy) && std::isfinite(cz)
+		&& std::isfinite(height) && height > 0.05f && std::isfinite(width) && width > 0.05f;
+	float feetY = haveBox ? box.lower.y : tPos.y;
+	float aimX = haveBox ? cx : tPos.x;
+	float aimY = haveBox ? cy : tPos.y + height * 0.5f;
+	float aimZ = haveBox ? cz : tPos.z;
+
+	GaxHf2Track& tr = g_gaxHf2[(uintptr_t)target];
+	if (g_gaxHf2.size() > 48) g_gaxHf2.clear();
+	float tSpeed = sqrtf(tVel.x * tVel.x + tVel.y * tVel.y + tVel.z * tVel.z);
+	bool moving = tSpeed > 0.05f;
+	float predict = 0.0f;
+	if (moving) {
+		predict = GaxClampf((c.pred50 / 50.0f) * 0.5f, 0.0f, 3.0f);
+		aimX += tVel.x * predict;
+		aimZ += tVel.z * predict;
+	}
+	if (predict > 0.0f && tr.serial == g_gaxTickSerial - 1) {
+		GaxV3 accel{tVel.x - tr.velPrev.x, tVel.y - tr.velPrev.y, tVel.z - tr.velPrev.z};
+		aimX += accel.x * 0.5f * predict * predict;
+		aimY += accel.y * 0.5f * predict * predict;
+		aimZ += accel.z * 0.5f * predict * predict;
+	}
+	if (tSpeed > 0.1f) {
+		GaxV3 dir{tVel.x / tSpeed, tVel.y / tSpeed, tVel.z / tSpeed};
+		if (tr.hasDir && (dir.x * tr.dir.x + dir.y * tr.dir.y + dir.z * tr.dir.z) < 0.55f) tr.dirBoost = 1.0f;
+		tr.dir = dir;
+		tr.hasDir = true;
+	}
+	tr.dirBoost *= 0.8f;
+	tr.velPrev = tVel;
+	tr.serial = g_gaxTickSerial;
+	float velY = moving ? tVel.y * predict * 0.5f : 0.0f;
+
+	bool W = GaxKey(kGaxKeyW), A = GaxKey(kGaxKeyA), S = GaxKey(kGaxKeyS), D = GaxKey(kGaxKeyD);
+	(void)S;
+	float heightOffset = 0.50f;
+	if (W) heightOffset = 0.82f;
+	if (S) heightOffset = 0.18f;
+	if (W && GaxKey(kGaxKeySpace)) heightOffset = 0.95f;
+	aimY = feetY + height * heightOffset + velY;
+	if (haveBox) {
+		float dx = aimX - lpPos.x, dz = aimZ - lpPos.z;
+		float dist = sqrtf(dx * dx + dz * dz);
+		if (dist > 0.001f) {
+			float sideX = -dz / dist;
+			float sideZ =  dx / dist;
+			float sideOffset = width * 0.75f;
+			if (A && !D) {
+				aimX += sideX * sideOffset;
+				aimZ += sideZ * sideOffset;
+			} else if (D && !A) {
+				aimX -= sideX * sideOffset;
+				aimZ -= sideZ * sideOffset;
+			}
+			if (W && A) {
+				aimX += sideX * (sideOffset * 0.35f);
+				aimZ += sideZ * (sideOffset * 0.35f);
+			} else if (W && D) {
+				aimX -= sideX * (sideOffset * 0.35f);
+				aimZ -= sideZ * (sideOffset * 0.35f);
+			}
+		}
+	}
+
+	float wantPitch = c.rotOut->x, wantYaw = c.rotOut->y;
+	float aimDist = sqrtf((aimX - lpPos.x) * (aimX - lpPos.x) + (aimY - lpPos.y) * (aimY - lpPos.y) + (aimZ - lpPos.z) * (aimZ - lpPos.z));
+	if (!GaxAngleTo(aimX - lpPos.x, aimY - lpPos.y, aimZ - lpPos.z, wantPitch, wantYaw)) return;
+
+	if (!g_hf2Seeded || g_hf2Target != target || !std::isfinite(g_hf2HeadYaw) || !std::isfinite(g_hf2BodyYaw)) {
+		g_hf2HeadYaw = std::isfinite(c.rotOut->y) ? c.rotOut->y : wantYaw;
+		g_hf2HeadPitch = std::isfinite(c.rotOut->x) ? c.rotOut->x : wantPitch;
+		g_hf2BodyYaw = g_hf2HeadYaw;
+		g_hf2Target = target;
+		g_hf2Seeded = true;
+	}
+	float errYaw = GaxWrap180(wantYaw - g_hf2HeadYaw);
+	float errPit = GaxClampf(wantPitch, -90.0f, 90.0f) - g_hf2HeadPitch;
+	float err = std::max(fabsf(errYaw), fabsf(errPit));
+	float headLerp = GaxClampf(c.hf2Smooth * c.rotSpeed, 0.05f, 0.95f);
+	float cap = std::max(c.hf2Speed, 10.0f);
+	if (aimDist < 3.0f) { headLerp *= 0.8f; cap *= 0.85f; }        // close: fine adjustments
+	else if (aimDist > 10.0f) { headLerp *= 1.15f; cap *= 1.4f; }  // far: cover ground
+	headLerp *= GaxClampf(1.0f + tSpeed * 0.06f, 1.0f, 1.4f);       // moving target: responsive
+	headLerp *= 1.0f + 0.4f * GaxClampf(tr.dirBoost, 0.0f, 1.0f);   // direction change: surge
+	if (err < 2.0f) headLerp *= 0.85f;                             // small error: fine tuning
+	if (err > 70.0f) cap = std::max(cap, c.hf2Speed * 1.6f);       // large error: decisive
+	headLerp = GaxClampf(headLerp, 0.05f, 0.95f);
+	g_hf2HeadYaw = GaxWrap180(g_hf2HeadYaw + GaxClampf(errYaw * headLerp, -cap, cap));
+	g_hf2HeadPitch = GaxClampf(g_hf2HeadPitch + GaxClampf(errPit * headLerp, -cap, cap), -90.0f, 90.0f);
+
+	bool locked = fabsf(GaxWrap180(wantYaw - g_hf2HeadYaw)) <= 6.0f;
+	if (locked) tr.lockTicks++;
+	else tr.lockTicks = 0;
+	if (tr.lockTicks >= std::max((int)c.hf2Delay, 0)) {
+		float bodyLerp = GaxClampf(0.18f * c.rotSpeed, 0.05f, 0.95f);
+		float bcap = std::max(c.hf2Speed, 10.0f) * 0.75f;
+		float bd = GaxWrap180(g_hf2HeadYaw - g_hf2BodyYaw);
+		g_hf2BodyYaw = GaxWrap180(g_hf2BodyYaw + GaxClampf(bd * bodyLerp, -bcap, bcap));
+	}
+
+	*c.rotOut = {g_hf2HeadPitch, g_hf2HeadYaw};
+	if (c.bodyYaw) *c.bodyYaw = g_hf2BodyYaw;
+	if (c.headYaw) *c.headYaw = g_hf2HeadYaw;
+}
+
+// ---------------------------------------------------------------------------
+// HeadFirstV3: dedicated prediction engine (velocity/acceleration/strafe/
+// vertical/confidence) with its own head-first rotation controller. The
+// engine steps once per aura tick per target and remembers history per actor.
+// ---------------------------------------------------------------------------
+struct GaxHf3State {
+	long long serial = -1;     // last tick this target was seen
+	bool hasPos = false;
+	GaxV3 posPrev{0.0f, 0.0f, 0.0f};
+	GaxV3 velEma{0.0f, 0.0f, 0.0f};
+	GaxV3 velPrev{0.0f, 0.0f, 0.0f};
+	GaxV3 accEma{0.0f, 0.0f, 0.0f};
+	GaxV3 strafeDir{0.0f, 0.0f, 0.0f};
+	bool hasStrafe = false;
+	float curveEma = 0.0f;      // 0 straight .. 1 half turn per tick
+	float predErr = 0.5f;       // blocks between last prediction and reality
+	float confidence = 0.5f;    // 0..1
+	int airTicks = 0;
+	bool wasRising = false;
+	bool landed = false;        // one-tick landing flag
+	bool teleported = false;    // one-tick reset flag
+	int stationaryTicks = 0;
+	int lockedTicks = 0;        // consecutive ticks the head has been locked
+};
+static std::unordered_map<uintptr_t, GaxHf3State> g_gaxHf3;
+static float g_hf3HeadYaw = 0.0f, g_hf3HeadPitch = 0.0f, g_hf3BodyYaw = 0.0f;
+static Actor* g_hf3Target = nullptr;
+static bool g_hf3Seeded = false;
+
+static void GaxHf3EngineStep(GaxHf3State& st, const GaxV3& tPos, const GaxV3& tVel) {
+	st.teleported = false;
+	st.landed = false;
+	bool consecutive = st.serial == g_gaxTickSerial - 1 && st.hasPos;
+
+	// Sudden position change (teleport / respawn): nothing is reusable.
+	if (consecutive) {
+		float jx = tPos.x - st.posPrev.x, jy = tPos.y - st.posPrev.y, jz = tPos.z - st.posPrev.z;
+		if (sqrtf(jx * jx + jy * jy + jz * jz) > 6.0f) {
+			GaxHf3State fresh;
+			fresh.velEma = tVel;  // smoothed velocity survives as a hint
+			st = fresh;
+			st.teleported = true;
+			consecutive = false;
+		}
+	}
+
+	GaxV3 accPrev = st.accEma;
+	if (consecutive) {
+		st.velEma.x = st.velEma.x * 0.55f + tVel.x * 0.45f;
+		st.velEma.y = st.velEma.y * 0.55f + tVel.y * 0.45f;
+		st.velEma.z = st.velEma.z * 0.55f + tVel.z * 0.45f;
+	} else {
+		st.velEma = tVel;
+		st.accEma = {0.0f, 0.0f, 0.0f};
+	}
+	if (consecutive) {
+		const float kAccMax = 0.8f;  // blocks/tick^2: above any legit move
+		st.accEma.x = st.accEma.x * 0.4f + GaxClampf(st.velEma.x - st.velPrev.x, -kAccMax, kAccMax) * 0.6f;
+		st.accEma.y = st.accEma.y * 0.4f + GaxClampf(st.velEma.y - st.velPrev.y, -kAccMax, kAccMax) * 0.6f;
+		st.accEma.z = st.accEma.z * 0.4f + GaxClampf(st.velEma.z - st.velPrev.z, -kAccMax, kAccMax) * 0.6f;
+	}
+	// Strafe detection: heading change of the horizontal velocity.
+	float hspeed = sqrtf(st.velEma.x * st.velEma.x + st.velEma.z * st.velEma.z);
+	if (hspeed > 0.05f) {
+		float dx = st.velEma.x / hspeed, dz = st.velEma.z / hspeed;
+		if (st.hasStrafe) {
+			float dot = GaxClampf(dx * st.strafeDir.x + dz * st.strafeDir.z, -1.0f, 1.0f);
+			float turn = acosf(dot) / kGaxPi;  // 0 straight .. 1 half turn per tick
+			st.curveEma = st.curveEma * 0.7f + GaxClampf(turn, 0.0f, 1.0f) * 0.3f;
+		}
+		st.strafeDir = {dx, 0.0f, dz};
+		st.hasStrafe = true;
+	} else {
+		st.curveEma *= 0.7f;
+	}
+	// Vertical phase: rising, falling, landing (no invented physics).
+	if (st.velEma.y > 0.12f) { st.airTicks++; st.wasRising = true; }
+	else if (st.velEma.y < -0.12f) { st.airTicks++; st.wasRising = false; }
+	else if (st.airTicks > 2) { st.landed = true; st.airTicks = 0; st.accEma.y *= 0.2f; }
+	else { st.airTicks = 0; }
+	float speed = sqrtf(st.velEma.x * st.velEma.x + st.velEma.y * st.velEma.y + st.velEma.z * st.velEma.z);
+	if (speed < 0.02f) st.stationaryTicks++; else st.stationaryTicks = 0;
+	// Confidence: how far last tick's prediction was from reality.
+	if (consecutive) {
+		float px = st.posPrev.x + st.velPrev.x + 0.5f * accPrev.x;
+		float py = st.posPrev.y + st.velPrev.y + 0.5f * accPrev.y;
+		float pz = st.posPrev.z + st.velPrev.z + 0.5f * accPrev.z;
+		float ex = px - tPos.x, ey = py - tPos.y, ez = pz - tPos.z;
+		st.predErr = st.predErr * 0.6f + sqrtf(ex * ex + ey * ey + ez * ez) * 0.4f;
+	}
+	float conf = GaxClampf(1.0f - st.predErr * 1.2f, 0.0f, 1.0f);
+	conf *= 1.0f - 0.5f * GaxClampf(st.curveEma * 2.0f, 0.0f, 1.0f);  // curved movement lowers it
+	if (st.stationaryTicks > 2) conf = 0.0f;
+	st.confidence = st.confidence * 0.6f + conf * 0.4f;
+	st.velPrev = st.velEma;
+	st.posPrev = tPos;
+	st.hasPos = true;
+	st.serial = g_gaxTickSerial;
+}
+
+// Analytic future position at t ticks (velocity decays by r each tick).
+static GaxV3 GaxHf3PredictAt(const GaxHf3State& st, const GaxV3& pos, float t) {
+	float r = 0.7f;
+	float vsum = r >= 0.999f ? t : (1.0f - powf(r, t)) / (1.0f - r);
+	return {
+		pos.x + st.velEma.x * vsum + 0.5f * st.accEma.x * t * t,
+		pos.y + st.velEma.y * vsum + 0.5f * st.accEma.y * t * t,
+		pos.z + st.velEma.z * vsum + 0.5f * st.accEma.z * t * t
+	};
+}
+
+static void GaxHeadFirstV3(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 lpPos = GaxPos(lp);
+	GaxV3 tPos = GaxPos(target);
+	GaxV3 tVel = GaxVel(target);
+	const GaxBox& box = GaxAABB(target);
+	float height = GaxHeight(target);
+	float width = box.upper.x - box.lower.x;
+
+	uintptr_t key = (uintptr_t)target;
+	GaxHf3State& st = g_gaxHf3[key];
+	if (g_gaxHf3.size() > 48) g_gaxHf3.clear();
+	GaxHf3EngineStep(st, tPos, tVel);
+
+	// Horizon: base ticks scaled by confidence, hard-bounded.
+	float horizon = 2.0f * (0.35f + 0.65f * st.confidence);
+	horizon = GaxClampf(horizon, 0.0f, 5.0f);
+
+	// Validated centre + engine displacement (applied exactly once).
+	float cx = (box.lower.x + box.upper.x) * 0.5f;
+	float cy = (box.lower.y + box.upper.y) * 0.5f;
+	float cz = (box.lower.z + box.upper.z) * 0.5f;
+	bool haveBox = std::isfinite(cx) && std::isfinite(cy) && std::isfinite(cz)
+		&& std::isfinite(height) && height > 0.05f && std::isfinite(width) && width > 0.05f;
+	float feetY = haveBox ? box.lower.y : tPos.y;
+	float aimX = haveBox ? cx : tPos.x;
+	float aimZ = haveBox ? cz : tPos.z;
+	GaxV3 pred = GaxHf3PredictAt(st, tPos, horizon);
+	if (haveBox) {
+		const float maxD = 2.0f;
+		aimX += GaxClampf((pred.x - tPos.x) * 1.0f, -maxD, maxD);
+		aimZ += GaxClampf((pred.z - tPos.z) * 1.0f, -maxD, maxD);
+	}
+	// Vertical aim from the feet (never the centre twice).
+	bool W = GaxKey(kGaxKeyW), A = GaxKey(kGaxKeyA), S = GaxKey(kGaxKeyS), D = GaxKey(kGaxKeyD);
+	float heightOffset = 0.50f;
+	if (W) heightOffset = 0.82f;   // dynamic: forward high
+	if (S) heightOffset = 0.18f;   // dynamic: back low
+	if (W && GaxKey(kGaxKeySpace)) heightOffset = 0.95f;
+	float aimY = feetY + height * heightOffset;
+	{
+		float dy = (pred.y - tPos.y) * 1.0f;
+		if (st.landed) dy = 0.0f;  // landing: no vertical lead
+		aimY += GaxClampf(dy, -2.0f, 2.0f);
+	}
+	if (haveBox) {
+		float dx = aimX - lpPos.x, dz = aimZ - lpPos.z;
+		float dist = sqrtf(dx * dx + dz * dz);
+		if (dist > 0.001f) {
+			float sideX = -dz / dist;
+			float sideZ =  dx / dist;
+			float sideOffset = width * 0.75f;
+			if (A && !D) {
+				aimX += sideX * sideOffset;
+				aimZ += sideZ * sideOffset;
+			} else if (D && !A) {
+				aimX -= sideX * sideOffset;
+				aimZ -= sideZ * sideOffset;
+			}
+			if (W && A) {
+				aimX += sideX * (sideOffset * 0.35f);
+				aimZ += sideZ * (sideOffset * 0.35f);
+			} else if (W && D) {
+				aimX -= sideX * (sideOffset * 0.35f);
+				aimZ -= sideZ * (sideOffset * 0.35f);
+			}
+		}
+	}
+	// Whole aim displacement stays inside the clamp of the centre.
+	if (haveBox) {
+		float ddx = aimX - cx, ddy = aimY - cy, ddz = aimZ - cz;
+		float dd = sqrtf(ddx * ddx + ddy * ddy + ddz * ddz);
+		if (dd > 2.0f && dd > 0.001f) {
+			float s = 2.0f / dd;
+			aimX = cx + ddx * s;
+			aimY = cy + ddy * s;
+			aimZ = cz + ddz * s;
+		}
+	}
+
+	float wantPitch = c.rotOut->x, wantYaw = c.rotOut->y;
+	if (!GaxAngleTo(aimX - lpPos.x, aimY - lpPos.y, aimZ - lpPos.z, wantPitch, wantYaw)) return;
+
+	if (!g_hf3Seeded || g_hf3Target != target || !std::isfinite(g_hf3HeadYaw) || !std::isfinite(g_hf3BodyYaw)) {
+		g_hf3HeadYaw = std::isfinite(c.rotOut->y) ? c.rotOut->y : wantYaw;
+		g_hf3HeadPitch = std::isfinite(c.rotOut->x) ? c.rotOut->x : wantPitch;
+		g_hf3BodyYaw = g_hf3HeadYaw;
+		g_hf3Target = target;
+		g_hf3Seeded = true;
+	}
+	float errYaw = GaxWrap180(wantYaw - g_hf3HeadYaw);
+	float errPit = GaxClampf(wantPitch, -90.0f, 90.0f) - g_hf3HeadPitch;
+	float err = std::max(fabsf(errYaw), fabsf(errPit));
+	float headLerp = GaxClampf(c.hf3Smooth * c.rotSpeed, 0.05f, 0.95f);
+	float cap = std::max(c.hf3Speed, 10.0f);
+	headLerp *= GaxClampf(0.55f + 0.45f * st.confidence, 0.6f, 1.0f);  // low confidence: gentler
+	if (st.curveEma > 0.25f) headLerp *= 1.15f;                      // curved movement: keep up
+	if (err < 2.0f) headLerp *= 0.85f;                               // small error: fine tuning
+	if (err > 70.0f) cap = std::max(cap, c.hf3Speed * 1.6f);         // large error: decisive
+	headLerp = GaxClampf(headLerp, 0.05f, 0.95f);
+	g_hf3HeadYaw = GaxWrap180(g_hf3HeadYaw + GaxClampf(errYaw * headLerp, -cap, cap));
+	g_hf3HeadPitch = GaxClampf(g_hf3HeadPitch + GaxClampf(errPit * headLerp, -cap, cap), -90.0f, 90.0f);
+
+	bool locked = fabsf(GaxWrap180(wantYaw - g_hf3HeadYaw)) <= 6.0f;
+	if (locked) st.lockedTicks++; else st.lockedTicks = 0;
+	if (st.lockedTicks >= std::max((int)c.hf3Delay, 0)) {
+		float bodyLerp = GaxClampf(0.18f * c.rotSpeed, 0.05f, 0.95f);
+		float bcap = std::max(c.hf3Speed, 10.0f) * 0.75f;
+		float bd = GaxWrap180(g_hf3HeadYaw - g_hf3BodyYaw);
+		g_hf3BodyYaw = GaxWrap180(g_hf3BodyYaw + GaxClampf(bd * bodyLerp, -bcap, bcap));
+	}
+
+	*c.rotOut = {g_hf3HeadPitch, g_hf3HeadYaw};
+	if (c.bodyYaw) *c.bodyYaw = g_hf3BodyYaw;
+	if (c.headYaw) *c.headYaw = g_hf3HeadYaw;
+}
+
+// ---------------------------------------------------------------------------
+// HeadFirstV4: integrated predictive rotation. Same project conventions as
+// V3 plus: pattern detection (stationary/straight/circle/alternating/jumpy/
+// erratic), gravity-blended air prediction, a prediction-confidence gate,
+// aim height fraction with hysteresis and a rotation controller with error
+// growth/decay and oscillation damping. Head first, body follows delayed.
+// (The defensive "incoming attack" half of this engine only feeds a movement
+// module that does not exist here, so it is not ported.)
+// ---------------------------------------------------------------------------
+struct GaxHf4Track {
+	long long serial = -1;     // last tick seen
+	bool hasPos = false;
+	GaxV3 posPrev{0.0f, 0.0f, 0.0f};
+	GaxV3 velEma{0.0f, 0.0f, 0.0f};
+	GaxV3 velPrev{0.0f, 0.0f, 0.0f};
+	GaxV3 accEma{0.0f, 0.0f, 0.0f};
+	float hspeed = 0.0f, vspeed = 0.0f;
+	float curveEma = 0.0f;
+	int strafeFlips = 0;
+	GaxV3 strafeDir{0.0f, 0.0f, 0.0f};
+	bool hasStrafeDir = false;
+	int stationary = 0;
+	int airTicks = 0;
+	bool wasRising = false, jumped = false, landed = false, teleported = false;
+	int sprintTicks = 0;
+	float predErr = 0.3f;      // blocks between last t=1 prediction and reality
+	float conf = 0.5f;         // 0..1
+	GaxV3 pred1{0.0f, 0.0f, 0.0f};
+	bool predValid = false;
+	float aimFrac = 0.5f;      // aim height fraction (aim stability)
+	int pattern = 0;           // 0 still, 1 straight, 3 circle, 4 alternating, 5 jumpy, 6 erratic
+};
+static std::unordered_map<uintptr_t, GaxHf4Track> g_gaxHf4;
+static float g_hf4HeadYaw = 0.0f, g_hf4HeadPitch = 0.0f, g_hf4BodyYaw = 0.0f;
+static Actor* g_hf4Target = nullptr;
+static bool g_hf4Seeded = false;
+// rotation-controller stability state (current target only)
+static float g_hf4CtlErrPrev = 0.0f;
+static int g_hf4CtlFlips = 0;
+static long long g_hf4CtlFlipTick = -1000;
+static int g_hf4CtlLocked = 0;
+
+static void GaxHf4EngineStep(GaxHf4Track& st, Actor* opp, const GaxV3& pos) {
+	st.landed = false;
+	st.teleported = false;
+	bool consecutive = st.serial == g_gaxTickSerial - 1 && st.hasPos;
+
+	// Teleport-like jump: nothing is reusable.
+	if (consecutive) {
+		float jx = pos.x - st.posPrev.x, jy = pos.y - st.posPrev.y, jz = pos.z - st.posPrev.z;
+		if (sqrtf(jx * jx + jy * jy + jz * jz) > 6.0f) {
+			float frac = st.aimFrac;
+			st = GaxHf4Track();
+			st.aimFrac = frac;
+			st.teleported = true;
+			consecutive = false;
+		}
+	}
+
+	GaxV3 vel = GaxVel(opp);
+	if (consecutive) {
+		st.velEma.x = st.velEma.x * 0.6f + vel.x * 0.4f;
+		st.velEma.y = st.velEma.y * 0.6f + vel.y * 0.4f;
+		st.velEma.z = st.velEma.z * 0.6f + vel.z * 0.4f;
+	} else {
+		st.velEma = vel;
+		st.accEma = {0.0f, 0.0f, 0.0f};
+	}
+	st.velPrev = st.velEma;
+	st.hspeed = sqrtf(st.velEma.x * st.velEma.x + st.velEma.z * st.velEma.z);
+	st.vspeed = st.velEma.y;
+	if (consecutive) {
+		st.accEma.x = st.accEma.x * 0.5f + GaxClampf(st.velEma.x - st.velPrev.x, -0.5f, 0.5f) * 0.5f;
+		st.accEma.y = st.accEma.y * 0.5f + GaxClampf(st.velEma.y - st.velPrev.y, -0.5f, 0.5f) * 0.5f;
+		st.accEma.z = st.accEma.z * 0.5f + GaxClampf(st.velEma.z - st.velPrev.z, -0.5f, 0.5f) * 0.5f;
+	}
+	// Gravity blend while airborne (the game's own constant).
+	if (st.airTicks > 2 && fabsf(st.accEma.y) < 0.05f)
+		st.accEma.y = st.accEma.y * 0.5f + kGaxGravity * 0.5f;
+	// Curve + reversals from the horizontal heading.
+	float px = 0.0f, pz = 0.0f;
+	if (st.hasStrafeDir) { px = st.strafeDir.x; pz = st.strafeDir.z; }
+	if (st.hspeed > 0.05f) {
+		float dx = st.velEma.x / st.hspeed, dz = st.velEma.z / st.hspeed;
+		if (st.hasStrafeDir && consecutive) {
+			float dot = GaxClampf(dx * px + dz * pz, -1.0f, 1.0f);
+			float turn = acosf(dot) / kGaxPi;
+			st.curveEma = st.curveEma * 0.7f + GaxClampf(turn, 0.0f, 1.0f) * 0.3f;
+			if (dot < -0.5f) st.strafeFlips = std::min(st.strafeFlips + 2, 10);  // reversal
+			else if (dot > 0.7f && st.strafeFlips > 0) st.strafeFlips--;
+		}
+		st.strafeDir = {dx, 0.0f, dz};
+		st.hasStrafeDir = true;
+	} else {
+		st.curveEma *= 0.7f;
+	}
+	// Sprint: sustained fast horizontal movement.
+	if (st.hspeed > 0.24f) st.sprintTicks = std::min(st.sprintTicks + 1, 30); else st.sprintTicks = 0;
+	// Vertical phase.
+	if (st.vspeed > 0.12f) { st.airTicks++; st.wasRising = true; st.jumped = true; }
+	else if (st.vspeed < -0.12f) { st.airTicks++; st.wasRising = false; st.jumped = false; }
+	else {
+		if (st.airTicks > 2) st.landed = true;
+		st.airTicks = 0;
+		st.jumped = false;
+	}
+	if (st.hspeed < 0.02f) st.stationary++; else st.stationary = 0;
+	// Behavior pattern.
+	int pattern = 1;  // straight
+	if (st.stationary > 6) pattern = 0;
+	else if (st.strafeFlips >= 4 && st.curveEma < 0.30f) pattern = 4;       // alternating strafe
+	else if (st.curveEma > 0.30f) pattern = 3;                              // circle
+	else if (st.jumped || st.airTicks > 0) pattern = 5;                     // jumpy
+	else if (st.strafeFlips >= 2) pattern = 6;                              // erratic
+	st.pattern = pattern;
+	// Prediction error: last tick's t=1 prediction vs the observed position.
+	if (consecutive && st.predValid) {
+		float ex = st.pred1.x - pos.x, ey = st.pred1.y - pos.y, ez = st.pred1.z - pos.z;
+		st.predErr = st.predErr * 0.6f + GaxClampf(sqrtf(ex * ex + ey * ey + ez * ez), 0.0f, 2.0f) * 0.4f;
+	}
+	// Confidence: error, velocity consistency, turning, reversals, continuity.
+	float consistency = 1.0f;
+	if (st.hspeed > 0.05f) {
+		float rx = vel.x - st.velEma.x, rz = vel.z - st.velEma.z;
+		consistency = GaxClampf(1.0f - sqrtf(rx * rx + rz * rz) * 4.0f, 0.0f, 1.0f);
+	}
+	float conf = 0.35f * GaxClampf(1.0f - st.predErr * 1.2f, 0.0f, 1.0f)
+	           + 0.25f * consistency
+	           + 0.20f * GaxClampf(1.0f - st.curveEma * 2.0f, 0.0f, 1.0f)
+	           + 0.10f * GaxClampf(1.0f - st.strafeFlips * 0.1f, 0.0f, 1.0f)
+	           + 0.10f * (consecutive ? 1.0f : 0.0f);
+	if (st.stationary > 2) conf = 0.0f;
+	if (st.teleported) conf = 0.0f;
+	conf = GaxClampf(conf, 0.0f, 1.0f);
+	st.conf = st.conf * 0.6f + conf * 0.4f;
+	st.posPrev = pos;
+	st.hasPos = true;
+	st.serial = g_gaxTickSerial;
+}
+
+// Adaptive horizon for this opponent (bounded ticks).
+static float GaxHf4Horizon(const GaxHf4Track& st) {
+	float h = 3.0f;
+	switch (st.pattern) {
+		case 0: h *= 0.4f; break;   // stationary: minimal prediction
+		case 1: break;              // straight: velocity
+		case 3: h *= 0.7f; break;   // circle
+		case 4: h *= 0.6f; break;   // alternating
+		case 5: h *= 0.8f; break;   // jumpy
+		case 6: h *= 0.5f; break;   // erratic
+		default: break;
+	}
+	h *= 0.4f + 0.6f * st.conf;                            // confidence scales the horizon
+	if (st.sprintTicks > 3) h *= 1.15f;                    // sprint keeps direction
+	if ((st.accEma.x * st.velEma.x + st.accEma.z * st.velEma.z) < -0.01f) h *= 0.75f;  // braking
+	h = std::max(h, 1.0f);
+	return GaxClampf(h, 1.0f, 8.0f);
+}
+
+// Analytic future position (velocity kept per tick + acceleration + gravity blend).
+static GaxV3 GaxHf4PredictAt(const GaxHf4Track& st, const GaxV3& pos, float t) {
+	float vsum = (1.0f - powf(kGaxKeepVel, t)) / (1.0f - kGaxKeepVel);
+	return {
+		pos.x + st.velEma.x * vsum + 0.5f * st.accEma.x * t * t,
+		pos.y + st.velEma.y * vsum + 0.5f * st.accEma.y * t * t,
+		pos.z + st.velEma.z * vsum + 0.5f * st.accEma.z * t * t
+	};
+}
+
+// Predicted AABB: real dimensions moved to the predicted position, validated.
+static GaxBox GaxHf4PredBox(const GaxBox& cur, const GaxV3& feet, const GaxV3& predFeet) {
+	GaxBox b;
+	b.lower = {predFeet.x + (cur.lower.x - feet.x), predFeet.y + (cur.lower.y - feet.y), predFeet.z + (cur.lower.z - feet.z)};
+	b.upper = {predFeet.x + (cur.upper.x - feet.x), predFeet.y + (cur.upper.y - feet.y), predFeet.z + (cur.upper.z - feet.z)};
+	bool ok = std::isfinite(b.lower.x) && std::isfinite(b.lower.y) && std::isfinite(b.lower.z) &&
+	          std::isfinite(b.upper.x) && std::isfinite(b.upper.y) && std::isfinite(b.upper.z) &&
+	          b.upper.x > b.lower.x && b.upper.y > b.lower.y && b.upper.z > b.lower.z;
+	if (!ok) b = cur;  // never produce invalid geometry: fall back to the real box
+	return b;
+}
+
+// Aim height fraction: dynamic by the player's own keys, torso pull on fast
+// targets, jump/fall aware, hysteresis so the point does not hop.
+static float GaxHf4AimFraction(GaxHf4Track& st, bool kW, bool kS, bool kSp) {
+	float frac = 0.5f;
+	if (kW) frac = 0.82f;  // dynamic (forward high)
+	if (kS) frac = 0.18f;  // dynamic (back low)
+	if (kW && kSp) frac = 0.95f;
+	if (st.hspeed > 0.10f) frac = frac * 0.75f + 0.5f * 0.25f;  // fast targets pull toward torso
+	if (st.jumped) frac = std::min(frac + 0.20f, 0.95f);
+	if (st.vspeed < -0.12f) frac = std::max(frac - 0.15f, 0.15f);
+	if (st.landed) frac = 0.5f;
+	st.aimFrac = st.aimFrac * 0.6f + frac * 0.4f;  // hysteresis
+	return st.aimFrac;
+}
+
+static void GaxHeadFirstV4(GaxRotCtx& c, Actor* target, LocalPlayer* lp) {
+	GaxV3 lpPos = GaxPos(lp);
+	GaxV3 tPos = GaxPos(target);
+	const GaxBox& box = GaxAABB(target);
+	float height = GaxHeight(target);
+
+	uintptr_t key = (uintptr_t)target;
+	if (g_gaxHf4.size() > 48) g_gaxHf4.clear();
+	GaxHf4Track& st = g_gaxHf4[key];
+	GaxHf4EngineStep(st, target, tPos);
+	// remember this tick's t=1 prediction for next tick's error check
+	st.pred1 = GaxHf4PredictAt(st, tPos, 1.0f);
+	st.predValid = true;
+
+	// AdaptivePredictionManager: predicted position with a confidence gate.
+	float horizon = GaxHf4Horizon(st);
+	int tAim = (int)GaxClampf(horizon, 1.0f, 4.0f);
+	GaxV3 predFeet = tPos;
+	float confGate = GaxClampf(st.conf / 0.25f, 0.0f, 1.0f);
+	if (st.predValid && confGate > 0.0f) {
+		GaxV3 p = GaxHf4PredictAt(st, tPos, (float)tAim);
+		float lead = 1.0f * confGate;
+		if (st.pattern == 4) lead *= 0.6f;  // alternating strafe: shorter lead
+		if (st.pattern == 3) lead *= 0.75f;  // circle: shorter lead
+		if (st.strafeFlips >= 2) lead *= 0.6f;  // direction change: shorter lead
+		predFeet = {tPos.x + (p.x - tPos.x) * lead, tPos.y + (p.y - tPos.y) * lead, tPos.z + (p.z - tPos.z) * lead};
+	}
+
+	// PredictedAABB + AimPointEngine.
+	GaxBox predBox = GaxHf4PredBox(box, tPos, predFeet);
+	bool kW = GaxKey(kGaxKeyW), kS = GaxKey(kGaxKeyS), kSp = GaxKey(kGaxKeySpace);
+	float frac = GaxHf4AimFraction(st, kW, kS, kSp);
+	float aimX = (predBox.lower.x + predBox.upper.x) * 0.5f;
+	float aimZ = (predBox.lower.z + predBox.upper.z) * 0.5f;
+	float aimY = predBox.lower.y + height * frac;
+	aimY = GaxClampf(aimY, predBox.lower.y + 0.1f, predBox.upper.y - 0.1f);
+
+	// Attack validation: never lead the aim past our own range.
+	{
+		float dx = aimX - lpPos.x, dz = aimZ - lpPos.z;
+		float dist = sqrtf(dx * dx + dz * dz);
+		float maxDist = GaxClampf(c.aimLimit, 1.0f, 150.0f) * 0.95f;
+		if (dist > maxDist && dist > 0.001f) {
+			float k = maxDist / dist;
+			aimX = lpPos.x + dx * k;
+			aimZ = lpPos.z + dz * k;
+		}
+	}
+
+	float wantPitch = c.rotOut->x, wantYaw = c.rotOut->y;
+	if (!GaxAngleTo(aimX - lpPos.x, aimY - lpPos.y, aimZ - lpPos.z, wantPitch, wantYaw)) return;
+
+	// RotationController (own state, independent of V1-V3). Switching targets
+	// reseeds it; no snap when it engages.
+	if (!g_hf4Seeded || g_hf4Target != target || !std::isfinite(g_hf4HeadYaw) || !std::isfinite(g_hf4BodyYaw)) {
+		g_hf4HeadYaw = std::isfinite(c.rotOut->y) ? c.rotOut->y : wantYaw;
+		g_hf4HeadPitch = std::isfinite(c.rotOut->x) ? c.rotOut->x : wantPitch;
+		g_hf4BodyYaw = g_hf4HeadYaw;
+		g_hf4Target = target;
+		g_hf4Seeded = true;
+		g_hf4CtlErrPrev = 0.0f;
+		g_hf4CtlFlips = 0;
+		g_hf4CtlFlipTick = -1000;
+		g_hf4CtlLocked = 0;
+	}
+	float errYaw = GaxWrap180(wantYaw - g_hf4HeadYaw);
+	float errPit = GaxClampf(wantPitch, -90.0f, 90.0f) - g_hf4HeadPitch;
+	float err = std::max(fabsf(errYaw), fabsf(errPit));
+	float lerp = GaxClampf(c.hf4Smooth * c.rotSpeed, 0.05f, 0.95f);
+	lerp *= GaxClampf(0.55f + 0.45f * st.conf, 0.6f, 1.0f);      // low confidence: gentler
+	if (st.hspeed > 0.15f) lerp *= 1.10f;                        // fast target: keep up
+	if (st.curveEma > 0.25f) lerp *= 1.12f;                      // turning: keep up
+	if (err < 2.0f) lerp *= 0.85f;                               // fine tuning near the target
+	lerp = GaxClampf(lerp, 0.05f, 0.95f);
+	// Step cap grows with the error and shrinks when approaching, so
+	// overshoot decays.
+	float stepCap = GaxClampf(32.0f, 5.0f, 90.0f);
+	stepCap *= GaxClampf(err / 30.0f, 0.35f, 1.0f);
+	if (err < 10.0f) stepCap *= 0.3f + 0.07f * err;
+	// Oscillation damping: halving when the error sign keeps flipping.
+	if ((errYaw > 0.0f) != (g_hf4CtlErrPrev > 0.0f) && fabsf(g_hf4CtlErrPrev) > 0.5f) {
+		if (g_gaxTickSerial - g_hf4CtlFlipTick <= 6) g_hf4CtlFlips++;
+		else g_hf4CtlFlips = 1;
+		g_hf4CtlFlipTick = g_gaxTickSerial;
+	}
+	if (g_hf4CtlFlips >= 2) { lerp *= 0.5f; g_hf4CtlFlips = 0; }
+	g_hf4CtlErrPrev = errYaw;
+	g_hf4HeadYaw = GaxWrap180(g_hf4HeadYaw + GaxClampf(errYaw * lerp, -stepCap, stepCap));
+	g_hf4HeadPitch = GaxClampf(g_hf4HeadPitch + GaxClampf(errPit * lerp, -stepCap, stepCap), -90.0f, 90.0f);
+	bool locked = fabsf(GaxWrap180(wantYaw - g_hf4HeadYaw)) <= 5.0f;
+	if (locked) g_hf4CtlLocked++; else g_hf4CtlLocked = 0;
+	if (g_hf4CtlLocked >= std::max((int)c.hf4Delay, 0)) {
+		float bodyLerp = GaxClampf(0.18f * c.rotSpeed, 0.05f, 0.95f);
+		float bcap = std::max(c.hf4Speed, 10.0f) * 0.75f;
+		float bd = GaxWrap180(g_hf4HeadYaw - g_hf4BodyYaw);
+		g_hf4BodyYaw = GaxWrap180(g_hf4BodyYaw + GaxClampf(bd * bodyLerp, -bcap, bcap));
+	}
+
+	*c.rotOut = {g_hf4HeadPitch, g_hf4HeadYaw};
+	if (c.bodyYaw) *c.bodyYaw = g_hf4BodyYaw;
+	if (c.headYaw) *c.headYaw = g_hf4HeadYaw;
+}
+
+// ---------------------------------------------------------------------------
+// HvHGod: classifies the enemy's style every tick (10-sample window, three
+// sightings + 8-tick hold = stable style) and picks the matching rotation.
+// ---------------------------------------------------------------------------
+enum GaxStyle { GAX_STYLE_SPINNER, GAX_STYLE_JITTER, GAX_STYLE_SNAP, GAX_STYLE_AIR,
+	GAX_STYLE_STRAFER, GAX_STYLE_LOCKED, GAX_STYLE_IDLE, GAX_STYLE_UNKNOWN };
+struct GaxHvhSample { float yaw, x, y, z; };
+struct GaxHvhTrack {
+	std::vector<GaxHvhSample> samples;
+	long long lastTick = -1;
+	GaxStyle style = GAX_STYLE_UNKNOWN, pending = GAX_STYLE_UNKNOWN;
+	int pendingCount = 0;
+	long long heldSince = LLONG_MIN;
+};
+static std::map<uintptr_t, GaxHvhTrack> g_gaxHvh;
+
+static GaxStyle GaxHvhClassify(const GaxHvhTrack& t, float meX, float meZ) {
+	const std::vector<GaxHvhSample>& s = t.samples;
+	if (s.size() < 4) return GAX_STYLE_UNKNOWN;
+	float sumAbs = 0, maxAbs = 0, net = 0;
+	int signChanges = 0, prevSign = 0;
+	for (size_t i = 1; i < s.size(); i++) {
+		float d = GaxWrap180(s[i].yaw - s[i - 1].yaw), a = fabsf(d);
+		sumAbs += a; net += d;
+		if (a > maxAbs) maxAbs = a;
+		if (a > 2.0f) {
+			int sg = d > 0 ? 1 : -1;
+			if (prevSign != 0 && sg != prevSign) signChanges++;
+			prevSign = sg;
+		}
+	}
+	int n = (int)s.size() - 1;
+	float meanAbs = sumAbs / n;
+
+	float aimErrSum = 0;
+	for (const GaxHvhSample& smp : s) {
+		float bearing = (float)(-atan2((double)(meX - smp.x), (double)(meZ - smp.z)) * 57.29577951308232);
+		aimErrSum += fabsf(GaxWrap180(smp.yaw - bearing));
+	}
+	float meanAimErr = aimErrSum / s.size();
+
+	const GaxHvhSample& first = s.front(); const GaxHvhSample& last = s.back();
+	float vx = (last.x - first.x) / n, vz = (last.z - first.z) / n, vy = (last.y - first.y) / n;
+	float toMeX = meX - last.x, toMeZ = meZ - last.z;
+	float dist = fmaxf(sqrtf(toMeX * toMeX + toMeZ * toMeZ), 0.001f);
+	float lateral = fabsf(vx * (-toMeZ / dist) + vz * (toMeX / dist));
+
+	if (meanAbs >= 25.0f && signChanges <= 1 && fabsf(net) >= meanAbs * n * 0.7f) return GAX_STYLE_SPINNER;
+	if (meanAbs >= 8.0f && signChanges >= 4) return GAX_STYLE_JITTER;
+	if (maxAbs >= 40.0f && meanAbs < 12.0f) return GAX_STYLE_SNAP;
+	if (vy > 0.15f || vy < -0.35f) return GAX_STYLE_AIR;
+	if (lateral >= 0.12f && meanAimErr < 45.0f) return GAX_STYLE_STRAFER;
+	if (meanAimErr < 20.0f && meanAbs < 8.0f) return GAX_STYLE_LOCKED;
+	return GAX_STYLE_IDLE;
+}
+
+// One sample per full aura tick; style is sticky with 3-sightings + 8-tick hold.
+static GaxStyle GaxHvhUpdate(Actor* target, LocalPlayer* lp) {
+	uintptr_t id = (uintptr_t)target;
+	GaxV3 p = GaxPos(target), e = GaxPos(lp);
+	if (g_gaxHvh.size() > 32 && g_gaxHvh.find(id) == g_gaxHvh.end()) g_gaxHvh.clear();
+	GaxHvhTrack& t = g_gaxHvh[id];
+	long long tick = g_gaxTickSerial;
+	if (tick != t.lastTick) {
+		t.lastTick = tick;
+		t.samples.push_back({GaxYaw(target), p.x, p.y, p.z});
+		if (t.samples.size() > 10) t.samples.erase(t.samples.begin());
+	}
+	GaxStyle detected = GaxHvhClassify(t, e.x, e.z);
+	if (detected == t.style) {
+		t.pending = detected; t.pendingCount = 0;
+	} else {
+		if (detected == t.pending) t.pendingCount++; else { t.pending = detected; t.pendingCount = 1; }
+		bool heldLongEnough = t.heldSince == LLONG_MIN || tick - t.heldSince >= 8;
+		if (t.pendingCount >= 3 && heldLongEnough) {
+			t.style = detected; t.heldSince = tick; t.pendingCount = 0;
+		}
+	}
+	return t.style;
+}
+
+// Profile: enemy style -> the rotation to use.
+static int GaxHvhStep(Actor* target, LocalPlayer* lp) {
+	switch (GaxHvhUpdate(target, lp)) {
+		case GAX_STYLE_SPINNER: return GAX_ROT_ATOMIC;
+		case GAX_STYLE_JITTER: return GAX_ROT_SMOOTH;
+		case GAX_STYLE_SNAP: return GAX_ROT_NEMESIS;
+		case GAX_STYLE_AIR: return GAX_ROT_AIRHVH;
+		case GAX_STYLE_STRAFER: return GAX_ROT_FRONTSTRAFE;
+		case GAX_STYLE_LOCKED: return GAX_ROT_ASTRAL;
+		case GAX_STYLE_IDLE: return GAX_ROT_SMOOTH;
+		default: return GAX_ROT_FRONTSX;
+	}
+}
+
+
+// Angular distance (degrees) between the look direction (yaw, pitch in degrees)
+// and the point of the target's hitbox closest to the attacker's eye. Used by
+// the swing gate: a swing thrown outside kGaxHitAngleDeg is thrown at
+// something other than the target.
+static float GaxViewAngleTo(LocalPlayer* lp, Actor* a, float viewYaw, float viewPitch) {
+	const GaxBox& b = GaxAABB(a);
+	GaxV3 e = GaxPos(lp);
+	float cx = GaxClampf(e.x, b.lower.x, b.upper.x);
+	float cy = GaxClampf(e.y, b.lower.y, b.upper.y);
+	float cz = GaxClampf(e.z, b.lower.z, b.upper.z);
+	float dx = cx - e.x, dy = cy - e.y, dz = cz - e.z;
+	float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+	if (dist < 0.001f) return 0.0f;
+	float tyaw = -atan2f(dx, dz) * kGaxRad2Deg;
+	float tpitch = asinf(GaxClampf(dy / dist, -1.0f, 1.0f)) * -kGaxRad2Deg;
+	float dyaw = GaxWrap180(tyaw - viewYaw);
+	float dpitch = tpitch - viewPitch;
+	return sqrtf(dyaw * dyaw + dpitch * dpitch);
+}
+
+// Squared distance from a point to the closest face of a box (0 when inside),
+// for target acquisition and reach checks measured to the hitbox instead of
+// to the feet.
+static float GaxClosestDistSq(const GaxV3& p, const GaxBox& b) {
+	float dx = 0.0f, dy = 0.0f, dz = 0.0f;
+	if (p.x < b.lower.x) dx = b.lower.x - p.x; else if (p.x > b.upper.x) dx = p.x - b.upper.x;
+	if (p.y < b.lower.y) dy = b.lower.y - p.y; else if (p.y > b.upper.y) dy = p.y - b.upper.y;
+	if (p.z < b.lower.z) dz = b.lower.z - p.z; else if (p.z > b.upper.z) dz = p.z - b.upper.z;
+	return dx * dx + dy * dy + dz * dz;
 }
 
 // Aim-spot layer names, shared with the UI combo in gatyo_aura.h.

@@ -10,8 +10,10 @@
 #include <vector>
 struct vec3_t{float x=0,y=0,z=0;};struct vec2_t{float x=0,y=0;};
 struct Aabb {vec3_t lower,upper;vec2_t dims;};
+// The AABB lives in world coordinates, like the game stores it: deriving it
+// from state[0] here keeps it consistent with every teleport the test does.
 struct Actor {vec3_t state[3]{};vec2_t rot{};Aabb box{{-.3f,0,-.3f},{.3f,1.8f,.3f},{.6f,1.8f}};int type=319;
-    vec3_t* getPosition(){return state;}vec2_t* getRotation(){return &rot;}vec2_t* getAABBDim(){return &box.dims;}int getEntityTypeId(){return type;}
+    vec3_t* getPosition(){return state;}vec2_t* getRotation(){return &rot;}vec2_t* getAABBDim(){box.lower={state[0].x-.3f,state[0].y,state[0].z-.3f};box.upper={state[0].x+.3f,state[0].y+1.8f,state[0].z+.3f};return &box.dims;}int getEntityTypeId(){return type;}
     void setRotationX(float x){rot.x=x;}void setRotationY(float y){rot.y=y;}void setYHeadRot(float){}void setYBodyRotation(float){} };
 struct Mob:Actor {int getHealth(){return 20;}int getHurtTime(){return 0;}};
 struct Player:Mob {std::string name="enemy";const std::string& getName(){return name;}const std::string& getNameTag(){return name;}bool isAttackableGamemode(){return true;}};
@@ -44,7 +46,7 @@ int main(){
         if(i==GAX_ROT_NONE || i==GAX_ROT_STRAFE)assert(!p.active);else {assert(p.active);assert(std::isfinite(p.pitch)&&std::isfinite(p.yaw));}}
     assert(gm.hits==GAX_ROT_COUNT*5);char packet[256]{};applyPacket(packet);float yaw;std::memcpy(&yaw,packet+0x30,4);assert(std::isfinite(yaw));applyLocal(&player);
 #ifdef ECLIENT_COMBAT_LAB
-    reset();level.manager.p=nullptr;Mob mob;mob.type=4875;mob.state[0]={2,0,1};mob.box.lower.y=-1.25f;
+    reset();level.manager.p=nullptr;Mob mob;mob.type=4875;mob.state[0]={2,-1.25f,1};
     Mob crystal;crystal.type=71;crystal.state[0]={.5f,0,0};actors={&mob,&crystal};
     eclient_gatyo::active=true;eclient_gatyo::needsHit=true;eclient_gatyo::cpvpMobs=false;mobs=false;interval=3;rotationMode=GAX_ROT_NONE;
     int before=gm.hits;tick(&player,&level,&gm,actors);assert(gm.hits==before && eclient_gatyo::tracked==0);

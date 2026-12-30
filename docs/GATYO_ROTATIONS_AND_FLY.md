@@ -45,14 +45,18 @@ rotation modules are active. Disable other flight modules when testing.
 
 ## Gatyo KillAura (GatoAuraX) adaptation
 
-`apollon-adapter/gatyo-aura/gatyo_rotation.h` carries Gatyo's 16 rotation
-choices and their source algorithms. `gatyo_aura.h` adapts its nearest/multiple
+`apollon-adapter/gatyo-aura/gatyo_rotation.h` carries 29 rotation
+choices (the original set, the Predict pair and eleven modes added in the
+port below) and their algorithms. `gatyo_aura.h` adapts its nearest/multiple
 player selection, attack interval, multiplier, hurt check, optional mobs and
 local/packet application to Apollon's game wrappers. A separate module keeps
 Apollon's original KillAura intact; do not enable both at once. Friends and
-bot-list entries are excluded. Gatyo's weapon switching, auto trident, rain
-mode, random hit chance and target visualization are not implemented here.
-Eclipse uses Gatyo's fixed 1.0 lead, not the unavailable external ping source.
+bot-list entries are excluded. Eclipse uses Gatyo's fixed 1.0 lead, not the
+unavailable external ping source. The module now includes melee weapon
+switching (Full and Silent), random hit chance, a global rotation-speed
+multiplier and ten additional rotation engines; see the port section below.
+Auto trident, rain mode, target visualization and non-melee weapon classes
+remain unimplemented (see below for why).
 
 None is no rotation. Strafe exists in Gatyo's dropdown but its source does not
 apply its computed sway to the packet or local actor. Other modes calculate
@@ -181,6 +185,88 @@ Note this is still an aim rule, not a guarantee: hit registration happens
 server-side, and prediction/aim only make the swing land where the player
 wants it to. As with Reach, the client cannot force the server to accept a hit.
 
-### Quick Commands
+### Additional rotation engines (port)
+
+Seven fast engines and four head-first engines were ported into the KillAura and
+registered as rotation modes, plus an HvH classifier that can pick the mode for
+you. All of them are client-side rotations on the same packet/local application
+paths as the original modes; nothing here proves the server accepted a hit.
+
+**Fast engines**
+
+* **Snap** — locks on hard within a small angular window and holds it.
+* **Closest** — closest-to-look selection among the active box corners.
+* **FrontsX** — sweeps the front face of the target with a small arc.
+* **Astral** — prediction-aware snap with a weighted blend.
+* **Hunter** — pursues with an acceleration model and overshoot correction.
+* **Cloud** — leads the target by a fixed horizon with an orbit overlay
+  (spiral/circle/zigzag), scaled by Orbit size; the orbit map is cleared past
+  64 entries.
+
+**Head-first engines** — aim head-led with a delayed body follow, like a real
+player whose torso lags the head while turning. All four take a `Body delay`
+(ticks locked before the body starts following) plus smoothing and per-tick
+speed caps (sliders *HeadFirst V2/V3/V4 ...*):
+
+* **HeadFirst** — fixed tuning (0.35/0.15 lerp scaled by rotation speed),
+  6-degree lock gate, body lerp clamped to ±40 degrees.
+* **HeadFirst V2** — adaptive lerp with close/far distance scaling, a
+  direction-surge boost when the target changes heading, and a locked-ticks
+  delay before the body follows.
+* **HeadFirst V3** — teleport detection (a 6-block jump resets the tracker
+  but keeps velocity history), velocity/acceleration EMA, strafe-heading
+  curvature estimation and a confidence estimate from prediction error that
+  scales the prediction horizon.
+* **HeadFirst V4** — pattern classification (still / straight / circle /
+  alternating / jumpy / erratic) driving a pattern-scaled prediction horizon,
+  an invalid-box fallback to the real AABB, highest-reach aim fraction
+  (“where on the body to aim”) with hysteresis, oscillation damping, and the
+  delayed body follow.
+
+Defaults for the head-first tuning are this module's documented choices (the
+port sources do not carry them): V2 smoothing 0.40, speed 22 deg/tick, delay 3
+ticks; V3 0.40 / 20 / 2; V4 0.35 / 18 / 2. Rot speed scales every smoothing
+step globally (Slider **Rotation speed##gax**), and the per-tick angular step
+of every rotation is additionally capped (30 degrees per tick at most), so no
+mode can snap the camera without bound.
+
+**HvHGod** — a per-enemy style classifier (windowed samples, three sightings
+plus an eight-tick hold) that maps the detected style onto an existing mode:
+a spinner gets Atomic, a jitterer gets Smooth, a snapper gets Nemesis, an
+air-strafer gets AirHVH Pro, a face-strafer gets FrontStrafe, a locked-down
+target gets Astral and an idle one gets Smooth; anything unclassified gets
+FrontsX. Selecting HvHGod as the rotation mode makes the classifier choose the
+mode per target; it is not a separate engine.
+
+**Swing discipline**
+
+* A swing is thrown only when the look is within **35 degrees** of the
+  closest face of the target (for the modes that drive rotations); looking
+  away mid-swing is how clips leak to the opponent.
+* **Randomize hit** + **Hit chance** (1–100%) roll per swing whether to throw
+  it at all.
+* Target acquisition and the Reach check now measure to the closest face of
+  the hitbox instead of the feet position, and single-target mode picks the
+  candidate closest to your look rather than to your feet.
+* A swingable predicate is shared by the weapon switch and the swing loop, so
+  the swap and the hit always agree.
+
+**Melee weapon switching** (*Switch weapon*: Off / Full (keep best) / Silent
+(swap on hit)) — keeps the best melee weapon in the hotbar. Mace outranks axe
+outranks sword; tier order is netherite > diamond > iron > stone > golden >
+unknown. Full leaves the best weapon selected; Silent swaps for the hit and
+swaps back immediately after. The item path is the same one used by Auto Use
+and Crystal Aura, so it is the tested one; the weapon class/tier choice is a
+documented heuristic, not vanilla damage math. **Trident and the rain mode
+are not ported**: the weather/sky dependency to pick them does not exist in
+this client, so they were not faked. **Rain and auto-trident in general remain
+unimplemented.**
+
+**Rotation speed and the Smooth change** — **Rotation speed##gax**
+(0.25–4.0, default 1.0) multiplies every smoothing step in every rotation.
+Note that Smooth itself is now gentler than before: its base step is
+`clamp(dPitch, ...)*lerp` with `lerp*0.6*rotationSpeed` and a 30 degrees/tick
+cap (previously a fixed lerp with no cap), so at the default setting cameras
+turn slower and never snap. Raise Rotation speed to push every mode faster.
 
 Other → Quick Commands lets you add, edit, remove and send saved slash commands (for example `/home new`). Editing uses an Android text dialog; commands are stored in the client configuration directory. Sending is queued to the game tick and uses Gatyo's pinned `MinecraftScreenModel::executeCommand` adapter. It is experimental: commands are subject to server permissions and the call is not proof that the server accepted one. This first version does not yet add quick commands to the floating shortcut buttons.

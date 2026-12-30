@@ -1,6 +1,6 @@
 #pragma once
-// GatoAuraX portado de GatoClient (reconstruccion del KillAuraX de Noctyrex
-// v4.3 + modos propios). Los 16 modos de rotacion conservan la misma
+// GatoAuraX portado de GatoClient (reconstruccion de un KA externo v4.3
+// + modos propios). Los 16 modos de rotacion conservan la misma
 // matematica y las mismas constantes que GatoAuraXRots1..8.cpp; lo que cambia
 // es de donde salen los datos:
 //   stateVector->pos / velocity  -> Actor+GetPosition (StateVectorComponent: pos, posAnterior, velocidad)
