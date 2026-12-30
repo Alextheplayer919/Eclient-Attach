@@ -76,6 +76,7 @@ This is a file-level inventory, not a line-by-line semantic audit. The [build an
 - `native/runtime/src/modules/flyx/flyx_core.c` — 102 lines
 - `native/runtime/src/modules/flyx/flyx_core.h` — 26 lines
 - `native/runtime/src/profile/Offsets_1_21_111.h` — 311 lines
+- `native/runtime/src/profile/Offsets_1_21_111_libHope.h` — 321 lines
 - `native/runtime/src/profile/PatchManager.cpp` — 124 lines
 - `native/runtime/src/profile/PatchManager.h` — 40 lines
 - `native/vendor/arm64hook/And64InlineHook.cpp` — 596 lines

@@ -175,3 +175,14 @@ Their remaining modules are hooks, not patches — `SpeedHack`, `JumpHack`,
 `LevelRendererCamera::FogState`, `ClientInstance::onTick`, `BaseActorRenderer::renderText`
 — all of which our profile already carries as `inline constexpr` addresses for the
 day we want them.
+
+## The libHope.so 1.21.111 table — authoritative copy
+
+`native/runtime/src/profile/Offsets_1_21_111_libHope.h` is a durable copy of the
+1.21.111 table supplied by the Discord user **libHope.so** (a person, not a
+Minecraft file or library). It is the Apollon `offsets.h` with exactly one value
+changed: `UnlockMarket` is `0x76CF618`, not `0x76CF620`. That address is
+`Entitlement`'s vtable slot 4 in the target library (the image whose
+`librarySha256` is `65b9a431…`, the same one the build pins); `0x76CF620` is not a
+slot address. Every other shared symbol agrees bit-for-bit. The profile and the
+Apollon build (`tools/prepare-apollon-adapter.py`) now use the corrected value.

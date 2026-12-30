@@ -279,7 +279,11 @@ inline constexpr std::uint64_t InMainMenu = 0x06086AB4;  // [fn   ] 23CubemapBac
 inline constexpr std::uint64_t InLanGame1 = 0x0E26A008;  // [fn   ] NetherNet::SimpleNetworkInterfaceImpl::SendPacket
 inline constexpr std::uint64_t InLanGame2 = 0x0E26A234;  // [fn   ] NetherNet::SimpleNetworkInterfaceImpl::ReadPacket
 inline constexpr std::uint64_t FastDrop = 0x06358EDC;  // [fn   ] GuiData::_tickItemDrop intertnal float field
-inline constexpr std::uint64_t UnlockMarket = 0x076CF620;  // [fn   ] Entitlement::isOwned
+// Corrected by the 1.21.111 table from libHope.so (Discord; durable copy
+// Offsets_1_21_111_libHope.h): 0x76CF618 is Entitlement's vtable slot 4 in the
+// target library, while 0x76CF620 is not a slot address. The Apollon-recovered
+// table had it wrong.
+inline constexpr std::uint64_t UnlockMarket = 0x076CF618;  // [fn   ] Entitlement::isOwned
 inline constexpr std::uint64_t GetMaxPlayers = 0x0E14C3C4;  // [fn   ] AppPlatform::getMaxPlayers
 inline constexpr std::uint64_t FogState = 0x07C08F08;  // [fn   ] LevelRendererCamera::_getFogDensitySettingType
 inline constexpr std::uint64_t SetupFog = 0x07C00420;  // [fn   ] LevelRendererPlayer::setupFog

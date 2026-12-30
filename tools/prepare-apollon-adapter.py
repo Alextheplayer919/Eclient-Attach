@@ -14,6 +14,15 @@ def replace(old, new):
         raise ValueError(f'expected one source occurrence, got {s.count(old)}: {old[:100]!r}')
     s = s.replace(old, new, 1)
 replace('#include <jni.h>', '#include <jni.h>\n#include <atomic>\n#include <android/log.h>')
+# The upstream table's UnlockMarket (0x76CF620) is not an Entitlement vtable
+# slot in the target library; the 1.21.111 table from libHope.so (Discord)
+# corrects it to 0x76CF618 (slot 4). Keep the shipped hook on that address.
+offsets_path = jni / 'offsets.h'
+offsets_text = offsets_path.read_text()
+old_unlock = 'UnlockMarket = 0x76CF620'
+if offsets_text.count(old_unlock) != 1:
+    raise ValueError('expected one upstream UnlockMarket entry')
+offsets_path.write_text(offsets_text.replace(old_unlock, 'UnlockMarket = 0x76CF618', 1))
 # Keep an unscaled style for each new ImGui context. The upstream static
 # isLoaded flag outlives destroyed contexts and causes tiny controls after a
 # remount; scale afresh on every valid resize without compounding the scale.

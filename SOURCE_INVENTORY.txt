@@ -25,6 +25,7 @@
 ./native/runtime/src/modules/ModuleManager.cpp
 ./native/runtime/src/modules/ModuleManager.h
 ./native/runtime/src/profile/Offsets_1_21_111.h
+./native/runtime/src/profile/Offsets_1_21_111_libHope.h
 ./native/runtime/src/profile/PatchManager.cpp
 ./native/runtime/src/profile/PatchManager.h
 ./native/vendor/arm64hook/And64InlineHook.cpp
