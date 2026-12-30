@@ -214,8 +214,18 @@ if combat_lab:
     replace('if (killAura) {', 'if (killAura && !eclient_gatyo::cpvpActive() && !eclient_autouse::busy()) {')
     replace('    const auto result = eclient::compat::forwardPlacement(old_GameMode_FastBridge, args);', '    const auto result = eclient_combat_lab::placementExperiment(old_GameMode_FastBridge, args);\n    if (eclient_autouse::traceUse.load()) eclient_console::log.add("Use trace: useItemOn called (result %llu)", (unsigned long long)result);')
     replace('\tRenderHook();', '\teclient_combat_lab::install();\n\teclient_pop::InstallHooks();\n\tRenderHook();')
+# Feed NormalTick's entity list into the world-render scan (holes, all-ESP, pearls, log out spots).
+tick_anchor = '\t\tif (!mobList.empty()) {'
+if s.count(tick_anchor) != 1:
+    raise ValueError('normal tick anchor not found')
+s = s.replace(tick_anchor, '\t eclient_world_render::onNormalTick(thiz, myBlockSource, actors, *playerPos);\n' + tick_anchor, 1)
+# Drop the world-render scan state when leaving the world.
+in_menu_anchor = '\trenderOresESP.clear();\n    return old_InMainMenu('
+if s.count(in_menu_anchor) != 1:
+    raise ValueError('InMainMenu anchor not found')
+s = s.replace(in_menu_anchor, '\trenderOresESP.clear();\n    eclient_world_render::worldRenderReset();\n    return old_InMainMenu(', 1)
 p.write_text(s)
-menu = jni / 'menu.h'
+menu = jni / 'menu.h' 
 m = menu.read_text()
 def menu_replace(old, new, expected=1):
     global m
@@ -238,7 +248,7 @@ m = m.replace('    eclient_hud_extras::drawHud();\n', '    eclient_hud_extras::d
 # ESP health bar and gradient tracers live in menu_utils.h; world-space
 # target marker and waypoints are queued with the ESP draw calls here.
 m = m.replace('                        if (esp) RenderESP',
-              '                        eclient_hud_extras::drawWorldMarks(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        eclient_target_viz::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        if (esp) RenderESP', 1)
+              '                        eclient_hud_extras::drawWorldMarks(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        eclient_target_viz::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        eclient_world_render::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        if (esp) RenderESP', 1)
 m = m.replace('\t          snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.2f, %.2f, %.2f"), playerPosX, playerPosY, playerPosZ);',
               '\t          if (eclientCoordsDecimals) snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.2f, %.2f, %.2f"), playerPosX, playerPosY, playerPosZ); else snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.0f, %.0f, %.0f"), playerPosX, playerPosY, playerPosZ);', 1)
 menu.write_text(m)
@@ -250,7 +260,30 @@ def mu_replace(old, new):
     if u.count(old) != 1:
         raise ValueError(f'unexpected menu_utils.h occurrence count: {u.count(old)} for {old[:80]!r}')
     u = u.replace(old, new, 1)
-u = '#include "hud_extras.h"\n' + u
+u = '#include "hud_extras.h"\n#include "world_render.h"\n' + u
+# ESP: health/palette color overrides the outline color.
+mu_replace('            else if (player.isProtected) {\n                currentColor = IM_COL32(255, 0, 0, 255);\n            }',
+           '            else if (player.isProtected) {\n                currentColor = IM_COL32(255, 0, 0, 255);\n            }\n            else if (eclientEspHealthColor) {\n                currentColor = ImGui::ColorConvertFloat4ToU32(eclient_world_render::espHealthColor(player.health / 20.0f));\n            }\n            else if (eclientEspPaletteColor) {\n                currentColor = ImGui::ColorConvertFloat4ToU32(eclient_world_render::espPaletteColor());\n            }')
+# ESP: skip players whose position pointer is unavailable before any dereference.
+mu_replace('    for (PlayerStruct& player : nearPlayerList) {\n        if (!player.isBot) {',
+           '    for (PlayerStruct& player : nearPlayerList) {\n        if (!player.position) continue;\n        if (!player.isBot) {')
+# ESP: distance-scaled outline thickness (and box line thickness below).
+mu_replace('            float correctedPosY = player.position->y - 1.62f;',
+           '            float distanceFactor = eclient_world_render::espDistanceFactor(cameraPos, player.position);\n            float correctedPosY = player.position->y - 1.62f;')
+esp_start = u.index('            if (allVisible && espBox) {')
+esp_end = u.index('\n            float verticalSpacing', esp_start)
+esp_block = u[esp_start:esp_end].replace('outlineThickness', 'boxOutlineThickness')
+esp_block = esp_block.replace('float boxThickness = 2.0f * scaleGlobal;', 'float boxThickness = 2.0f * scaleGlobal * distanceFactor;')
+u = u[:esp_start] + '            float boxOutlineThickness = outlineThickness * distanceFactor;\n' + esp_block + u[esp_end:]
+# ESP: totem pops next to the nametag.
+mu_replace('                    std::vector<ColoredText> coloredText = convertMinecraftColorsToImGui(player.nameTag);\n\n                    float totalTextWidth = 0.0f;',
+           '                    std::vector<ColoredText> coloredText = convertMinecraftColorsToImGui(player.nameTag);\n                    std::string popsText;\n                    if (eclientEspPops) {\n                        int pops = eclient_pop::popsOf(player.nickname);\n                        if (pops > 0) popsText = " " + std::to_string(pops) + " pops";\n                    }\n\n                    float totalTextWidth = 0.0f;')
+mu_replace('                        totalTextWidth += width;\n                     }\n',
+           '                        totalTextWidth += width;\n                     }\n                    if (!popsText.empty()) totalTextWidth += ImGui::CalcTextSize(popsText.c_str()).x;\n')
+pops_anchor = '                         nameCurrentX += textSize.x;\n                     }\n                }'
+pops_new = pops_anchor.replace('                     }', '                     }\n                     if (!popsText.empty()) {\n                         ImVec2 popsPos(nameCurrentX, nametagY);\n                         draw_list->AddText(nullptr, currentFontSize, ImVec2(popsPos.x - 1, popsPos.y - 1), outlineColor, popsText.c_str());\n                         draw_list->AddText(nullptr, currentFontSize, ImVec2(popsPos.x + 1, popsPos.y + 1), outlineColor, popsText.c_str());\n                         draw_list->AddText(nullptr, currentFontSize, ImVec2(popsPos.x - 1, popsPos.y + 1), outlineColor, popsText.c_str());\n                         draw_list->AddText(nullptr, currentFontSize, ImVec2(popsPos.x + 1, popsPos.y - 1), outlineColor, popsText.c_str());\n                         draw_list->AddText(nullptr, currentFontSize, popsPos, IM_COL32(255, 215, 0, 255), popsText.c_str());\n                     }', 1)
+mu_replace(pops_anchor, pops_new)
+
 mu_replace('                if (espPlatform) {',
            '                if (eclientEspHealthBar) {\n                    eclient_hud_extras::drawEspHealthBar(draw_list, screenTop, healthY, player.health);\n                }\n                if (espPlatform) {')
 mu_replace('                    draw_list->AddLine(ImVec2(screenBottom.x, screenBottom.y), tracerEnd, currentColor, 2.0f * scaleGlobal);',
@@ -262,6 +295,7 @@ shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'me
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'arraylist.h', jni / 'arraylist.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'hud_extras.h', jni / 'hud_extras.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'item_counter.h', jni / 'item_counter.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'world_render.h', jni / 'world_render.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'item_counter_icons.h', jni / 'item_counter_icons.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'target_viz.h', jni / 'target_viz.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'menu' / 'clickgui.h', jni / 'clickgui.h')
@@ -272,7 +306,7 @@ if combat_lab:
     menu_source = path.read_text()
     for old, new in (
         ('INFO, COMBAT_CONSOLE, ', 'INFO, COMBAT_CONSOLE, CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST, '),
-        ('static Module other[] = {{"Chat",nullptr,CHAT_MODULE},', 'static Module other[] = {{"Combat Console",nullptr,COMBAT_CONSOLE},{"Chat",nullptr,CHAT_MODULE},'),
+        ('static Module other[] = {{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},', 'static Module other[] = {{"Combat Console",nullptr,COMBAT_CONSOLE},{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},'),
         ('static Module combat[] = {{"Gatyo KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA_TEST},{"Auto Use",nullptr,AUTO_USE_TEST},{"Auto Totem",nullptr,AUTO_TOTEM_TEST},{"Fake Player",nullptr,FAKE_PLAYER_TEST},{"Gatyo KillAura",'),
         ('    else if (m.settings == SCHEMATIC_PREVIEW)', '    else if (m.settings == CRYSTAL_AURA_TEST) eclient_gatyo::crystalUI();\n    else if (m.settings == AUTO_USE_TEST) eclient_autouse::ui();\n    else if (m.settings == AUTO_TOTEM_TEST) eclient_gatyo::totemUI();\n    else if (m.settings == FAKE_PLAYER_TEST) eclient_fake::ui();\n    else if (m.settings == SCHEMATIC_PREVIEW)'),
     ):
@@ -289,6 +323,182 @@ for file in ('fly2.h', 'fly2.cpp', 'fly2_adapter.h', 'fly2_limits.h', 'fly2_calc
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'fly' / file, jni / file)
 m = mk.read_text().replace('LOCAL_SRC_FILES := main.cpp \\', 'LOCAL_SRC_FILES := main.cpp \\\n    cube_mesh.cpp \\\n    texture_catalog.cpp \\\n    fly2.cpp \\').replace('LOCAL_MODULE    := eclient_host', 'LOCAL_MODULE    := eclient_host').replace('include $(BUILD_SHARED_LIBRARY)', 'LOCAL_LDFLAGS += -Wl,-z,max-page-size=16384\ninclude $(BUILD_SHARED_LIBRARY)')
 mk.write_text(m)
+
+# variables.h: declare the Gatyo world-render globals (before saveConfig, so the
+# config writer and the load path below can persist them) and persist them in
+# the E-Client JSON config. New modules keep their state across restarts like
+# every other E-Client toggle.
+vg = jni / 'variables.h'
+v = vg.read_text()
+if 'eclient_adapter_gatyo_visuals' not in v:
+    globals_block = '''
+// ---- eclient_adapter_gatyo_visuals: Gatyo visual modules ----
+bool eclientScreenTint = false;
+float eclientScreenTintColor[4] = {140 / 255.0f, 60 / 255.0f, 230 / 255.0f, 0.12f};
+bool eclientChunkBorders = false;
+bool eclientCustomText = false;
+std::string eclientCustomTextValue = "E-Client";
+float eclientCustomTextSize = 1.0f;
+bool eclientHudImage = false;
+float eclientHudImageScale = 1.0f, eclientHudImageOpacity = 1.0f;
+bool eclientPearlTracker = false, eclientPearlPredict = true, eclientPearlOwner = true;
+float eclientPearlColor[3] = {120 / 255.0f, 220 / 255.0f, 200 / 255.0f};
+bool eclientLogSpot = false, eclientLogSpotNotify = true;
+int eclientLogSpotMinutes = 5;
+float eclientLogSpotColor[3] = {255 / 255.0f, 70 / 255.0f, 90 / 255.0f};
+bool eclientDmgIndicators = false;
+float eclientDmgSize = 1.0f, eclientDmgDuration = 1.2f;
+int eclientDmgColorMode = 0;  // 0 classic, 1 palette, 2 custom
+float eclientDmgColor[3] = {249 / 255.0f, 168 / 255.0f, 212 / 255.0f};
+bool eclientEspPops = true, eclientEspHealthColor = false, eclientEspPaletteColor = false, eclientEspDistanceScale = false;
+bool eclientHoleEsp = false, eclientHoleEspFill = true, eclientHoleEspOutline = true;
+int eclientHoleEspRadiusH = 7, eclientHoleEspRadiusV = 6, eclientHoleEspDistance = 30;
+float eclientHoleEspHeight = 0.75f, eclientHoleEspOpacity = 0.35f;
+float eclientHoleBedrockColor[3] = {0.0f, 1.0f, 0.0f};
+float eclientHoleObsidianColor[3] = {1.0f, 0.0f, 0.0f};
+float eclientHoleMixedColor[3] = {1.0f, 1.0f, 0.0f};
+bool eclientAllEsp = false, eclientAllEspPlayers = false, eclientAllEspMobs = false, eclientAllEspItems = false, eclientAllEspXp = false;
+bool eclientAllEspCrystals = false, eclientAllEspTnt = false, eclientAllEspBoats = false, eclientAllEspMinecarts = false;
+int eclientAllEspMode = 0;  // 0 box + tracer, 1 tracer only, 2 box only
+int eclientAllEspRadius = 48, eclientAllEspYRange = 32, eclientAllEspBudget = 8192, eclientAllEspMaxBoxes = 400;
+float eclientAllEspOpacity = 0.2f;
+std::string eclientAllEspCustom;
+std::vector<std::string> eclientAllEspSelected = {"chest", "trapped_chest", "ender_chest", "shulker_box", "barrel"};
+bool eclientUiTooltips = true;
+bool eclientUiBgImage = false;
+float eclientUiBgImageOpacity = 0.5f;
+// ---- end eclient_adapter_gatyo_visuals ----
+'''
+    save_block = '\tcfg["eclientScreenTint"] = eclientScreenTint;\n'
+    save_block += '\tcfg["eclientScreenTintColor"] = json::array({eclientScreenTintColor[0], eclientScreenTintColor[1], eclientScreenTintColor[2], eclientScreenTintColor[3]});\n'
+    save_block += '\tcfg["eclientChunkBorders"] = eclientChunkBorders;\n'
+    save_block += '\tcfg["eclientCustomText"] = eclientCustomText;\n'
+    save_block += '\tcfg["eclientCustomTextValue"] = eclientCustomTextValue;\n'
+    save_block += '\tcfg["eclientCustomTextSize"] = eclientCustomTextSize;\n'
+    save_block += '\tcfg["eclientHudImage"] = eclientHudImage;\n'
+    save_block += '\tcfg["eclientHudImageScale"] = eclientHudImageScale;\n'
+    save_block += '\tcfg["eclientHudImageOpacity"] = eclientHudImageOpacity;\n'
+    save_block += '\tcfg["eclientPearlTracker"] = eclientPearlTracker;\n'
+    save_block += '\tcfg["eclientPearlPredict"] = eclientPearlPredict;\n'
+    save_block += '\tcfg["eclientPearlOwner"] = eclientPearlOwner;\n'
+    save_block += '\tcfg["eclientPearlColor"] = json::array({eclientPearlColor[0], eclientPearlColor[1], eclientPearlColor[2]});\n'
+    save_block += '\tcfg["eclientLogSpot"] = eclientLogSpot;\n'
+    save_block += '\tcfg["eclientLogSpotNotify"] = eclientLogSpotNotify;\n'
+    save_block += '\tcfg["eclientLogSpotMinutes"] = eclientLogSpotMinutes;\n'
+    save_block += '\tcfg["eclientLogSpotColor"] = json::array({eclientLogSpotColor[0], eclientLogSpotColor[1], eclientLogSpotColor[2]});\n'
+    save_block += '\tcfg["eclientDmgIndicators"] = eclientDmgIndicators;\n'
+    save_block += '\tcfg["eclientDmgSize"] = eclientDmgSize;\n'
+    save_block += '\tcfg["eclientDmgDuration"] = eclientDmgDuration;\n'
+    save_block += '\tcfg["eclientDmgColorMode"] = eclientDmgColorMode;\n'
+    save_block += '\tcfg["eclientDmgColor"] = json::array({eclientDmgColor[0], eclientDmgColor[1], eclientDmgColor[2]});\n'
+    save_block += '\tcfg["eclientEspPops"] = eclientEspPops;\n'
+    save_block += '\tcfg["eclientEspHealthColor"] = eclientEspHealthColor;\n'
+    save_block += '\tcfg["eclientEspPaletteColor"] = eclientEspPaletteColor;\n'
+    save_block += '\tcfg["eclientEspDistanceScale"] = eclientEspDistanceScale;\n'
+    save_block += '\tcfg["eclientHoleEsp"] = eclientHoleEsp;\n'
+    save_block += '\tcfg["eclientHoleEspFill"] = eclientHoleEspFill;\n'
+    save_block += '\tcfg["eclientHoleEspOutline"] = eclientHoleEspOutline;\n'
+    save_block += '\tcfg["eclientHoleEspRadiusH"] = eclientHoleEspRadiusH;\n'
+    save_block += '\tcfg["eclientHoleEspRadiusV"] = eclientHoleEspRadiusV;\n'
+    save_block += '\tcfg["eclientHoleEspDistance"] = eclientHoleEspDistance;\n'
+    save_block += '\tcfg["eclientHoleEspHeight"] = eclientHoleEspHeight;\n'
+    save_block += '\tcfg["eclientHoleEspOpacity"] = eclientHoleEspOpacity;\n'
+    save_block += '\tcfg["eclientHoleBedrockColor"] = json::array({eclientHoleBedrockColor[0], eclientHoleBedrockColor[1], eclientHoleBedrockColor[2]});\n'
+    save_block += '\tcfg["eclientHoleObsidianColor"] = json::array({eclientHoleObsidianColor[0], eclientHoleObsidianColor[1], eclientHoleObsidianColor[2]});\n'
+    save_block += '\tcfg["eclientHoleMixedColor"] = json::array({eclientHoleMixedColor[0], eclientHoleMixedColor[1], eclientHoleMixedColor[2]});\n'
+    save_block += '\tcfg["eclientAllEsp"] = eclientAllEsp;\n'
+    save_block += '\tcfg["eclientAllEspMode"] = eclientAllEspMode;\n'
+    save_block += '\tcfg["eclientAllEspRadius"] = eclientAllEspRadius;\n'
+    save_block += '\tcfg["eclientAllEspYRange"] = eclientAllEspYRange;\n'
+    save_block += '\tcfg["eclientAllEspBudget"] = eclientAllEspBudget;\n'
+    save_block += '\tcfg["eclientAllEspMaxBoxes"] = eclientAllEspMaxBoxes;\n'
+    save_block += '\tcfg["eclientAllEspOpacity"] = eclientAllEspOpacity;\n'
+    save_block += '\tcfg["eclientAllEspCustom"] = eclientAllEspCustom;\n'
+    save_block += '\tcfg["eclientAllEspSelected"] = eclientAllEspSelected;\n'
+    save_block += '\tcfg["eclientAllEspPlayers"] = eclientAllEspPlayers;\n'
+    save_block += '\tcfg["eclientAllEspMobs"] = eclientAllEspMobs;\n'
+    save_block += '\tcfg["eclientAllEspItems"] = eclientAllEspItems;\n'
+    save_block += '\tcfg["eclientAllEspXp"] = eclientAllEspXp;\n'
+    save_block += '\tcfg["eclientAllEspCrystals"] = eclientAllEspCrystals;\n'
+    save_block += '\tcfg["eclientAllEspTnt"] = eclientAllEspTnt;\n'
+    save_block += '\tcfg["eclientAllEspBoats"] = eclientAllEspBoats;\n'
+    save_block += '\tcfg["eclientAllEspMinecarts"] = eclientAllEspMinecarts;\n'
+    save_block += '\tcfg["eclientUiTooltips"] = eclientUiTooltips;\n'
+    save_block += '\tcfg["eclientUiBgImage"] = eclientUiBgImage;\n'
+    save_block += '\tcfg["eclientUiBgImageOpacity"] = eclientUiBgImageOpacity;\n'
+    save_anchor = '\tcfg["esp"] = esp;\n'
+    if v.count(save_anchor) != 1:
+        raise ValueError('variables save anchor not found')
+    v = v.replace(save_anchor, save_anchor + save_block, 1)
+    load_block = '\teclientScreenTint = cfg.value("eclientScreenTint", eclientScreenTint);\n'
+    load_block += '\tif (cfg.contains("eclientScreenTintColor") && cfg["eclientScreenTintColor"].is_array()) { for (int i = 0; i < 4 && i < (int)cfg["eclientScreenTintColor"].size(); i++) eclientScreenTintColor[i] = cfg["eclientScreenTintColor"][i].get<float>(); }\n'
+    load_block += '\teclientChunkBorders = cfg.value("eclientChunkBorders", eclientChunkBorders);\n'
+    load_block += '\teclientCustomText = cfg.value("eclientCustomText", eclientCustomText);\n'
+    load_block += '\teclientCustomTextValue = cfg.value("eclientCustomTextValue", eclientCustomTextValue);\n'
+    load_block += '\teclientCustomTextSize = cfg.value("eclientCustomTextSize", eclientCustomTextSize);\n'
+    load_block += '\teclientHudImage = cfg.value("eclientHudImage", eclientHudImage);\n'
+    load_block += '\teclientHudImageScale = cfg.value("eclientHudImageScale", eclientHudImageScale);\n'
+    load_block += '\teclientHudImageOpacity = cfg.value("eclientHudImageOpacity", eclientHudImageOpacity);\n'
+    load_block += '\teclientPearlTracker = cfg.value("eclientPearlTracker", eclientPearlTracker);\n'
+    load_block += '\teclientPearlPredict = cfg.value("eclientPearlPredict", eclientPearlPredict);\n'
+    load_block += '\teclientPearlOwner = cfg.value("eclientPearlOwner", eclientPearlOwner);\n'
+    load_block += '\tif (cfg.contains("eclientPearlColor") && cfg["eclientPearlColor"].is_array()) { for (int i = 0; i < 3 && i < (int)cfg["eclientPearlColor"].size(); i++) eclientPearlColor[i] = cfg["eclientPearlColor"][i].get<float>(); }\n'
+    load_block += '\teclientLogSpot = cfg.value("eclientLogSpot", eclientLogSpot);\n'
+    load_block += '\teclientLogSpotNotify = cfg.value("eclientLogSpotNotify", eclientLogSpotNotify);\n'
+    load_block += '\teclientLogSpotMinutes = cfg.value("eclientLogSpotMinutes", eclientLogSpotMinutes);\n'
+    load_block += '\tif (cfg.contains("eclientLogSpotColor") && cfg["eclientLogSpotColor"].is_array()) { for (int i = 0; i < 3 && i < (int)cfg["eclientLogSpotColor"].size(); i++) eclientLogSpotColor[i] = cfg["eclientLogSpotColor"][i].get<float>(); }\n'
+    load_block += '\teclientDmgIndicators = cfg.value("eclientDmgIndicators", eclientDmgIndicators);\n'
+    load_block += '\teclientDmgSize = cfg.value("eclientDmgSize", eclientDmgSize);\n'
+    load_block += '\teclientDmgDuration = cfg.value("eclientDmgDuration", eclientDmgDuration);\n'
+    load_block += '\teclientDmgColorMode = cfg.value("eclientDmgColorMode", eclientDmgColorMode);\n'
+    load_block += '\tif (cfg.contains("eclientDmgColor") && cfg["eclientDmgColor"].is_array()) { for (int i = 0; i < 3 && i < (int)cfg["eclientDmgColor"].size(); i++) eclientDmgColor[i] = cfg["eclientDmgColor"][i].get<float>(); }\n'
+    load_block += '\teclientEspPops = cfg.value("eclientEspPops", eclientEspPops);\n'
+    load_block += '\teclientEspHealthColor = cfg.value("eclientEspHealthColor", eclientEspHealthColor);\n'
+    load_block += '\teclientEspPaletteColor = cfg.value("eclientEspPaletteColor", eclientEspPaletteColor);\n'
+    load_block += '\teclientEspDistanceScale = cfg.value("eclientEspDistanceScale", eclientEspDistanceScale);\n'
+    load_block += '\teclientHoleEsp = cfg.value("eclientHoleEsp", eclientHoleEsp);\n'
+    load_block += '\teclientHoleEspFill = cfg.value("eclientHoleEspFill", eclientHoleEspFill);\n'
+    load_block += '\teclientHoleEspOutline = cfg.value("eclientHoleEspOutline", eclientHoleEspOutline);\n'
+    load_block += '\teclientHoleEspRadiusH = cfg.value("eclientHoleEspRadiusH", eclientHoleEspRadiusH);\n'
+    load_block += '\teclientHoleEspRadiusV = cfg.value("eclientHoleEspRadiusV", eclientHoleEspRadiusV);\n'
+    load_block += '\teclientHoleEspDistance = cfg.value("eclientHoleEspDistance", eclientHoleEspDistance);\n'
+    load_block += '\teclientHoleEspHeight = cfg.value("eclientHoleEspHeight", eclientHoleEspHeight);\n'
+    load_block += '\teclientHoleEspOpacity = cfg.value("eclientHoleEspOpacity", eclientHoleEspOpacity);\n'
+    load_block += '\tif (cfg.contains("eclientHoleBedrockColor") && cfg["eclientHoleBedrockColor"].is_array()) { for (int i = 0; i < 3 && i < (int)cfg["eclientHoleBedrockColor"].size(); i++) eclientHoleBedrockColor[i] = cfg["eclientHoleBedrockColor"][i].get<float>(); }\n'
+    load_block += '\tif (cfg.contains("eclientHoleObsidianColor") && cfg["eclientHoleObsidianColor"].is_array()) { for (int i = 0; i < 3 && i < (int)cfg["eclientHoleObsidianColor"].size(); i++) eclientHoleObsidianColor[i] = cfg["eclientHoleObsidianColor"][i].get<float>(); }\n'
+    load_block += '\tif (cfg.contains("eclientHoleMixedColor") && cfg["eclientHoleMixedColor"].is_array()) { for (int i = 0; i < 3 && i < (int)cfg["eclientHoleMixedColor"].size(); i++) eclientHoleMixedColor[i] = cfg["eclientHoleMixedColor"][i].get<float>(); }\n'
+    load_block += '\teclientAllEsp = cfg.value("eclientAllEsp", eclientAllEsp);\n'
+    load_block += '\teclientAllEspMode = cfg.value("eclientAllEspMode", eclientAllEspMode);\n'
+    load_block += '\teclientAllEspRadius = cfg.value("eclientAllEspRadius", eclientAllEspRadius);\n'
+    load_block += '\teclientAllEspYRange = cfg.value("eclientAllEspYRange", eclientAllEspYRange);\n'
+    load_block += '\teclientAllEspBudget = cfg.value("eclientAllEspBudget", eclientAllEspBudget);\n'
+    load_block += '\teclientAllEspMaxBoxes = cfg.value("eclientAllEspMaxBoxes", eclientAllEspMaxBoxes);\n'
+    load_block += '\teclientAllEspOpacity = cfg.value("eclientAllEspOpacity", eclientAllEspOpacity);\n'
+    load_block += '\teclientAllEspCustom = cfg.value("eclientAllEspCustom", eclientAllEspCustom);\n'
+    load_block += '\tif (cfg.contains("eclientAllEspSelected") && cfg["eclientAllEspSelected"].is_array()) {\n'
+    load_block += '\t\teclientAllEspSelected.clear();\n'
+    load_block += '\t\tfor (const auto& entry : cfg["eclientAllEspSelected"]) { if (entry.is_string()) eclientAllEspSelected.push_back(entry.get<std::string>()); }\n'
+    load_block += '\t}\n'
+    load_block += '\teclientAllEspPlayers = cfg.value("eclientAllEspPlayers", eclientAllEspPlayers);\n'
+    load_block += '\teclientAllEspMobs = cfg.value("eclientAllEspMobs", eclientAllEspMobs);\n'
+    load_block += '\teclientAllEspItems = cfg.value("eclientAllEspItems", eclientAllEspItems);\n'
+    load_block += '\teclientAllEspXp = cfg.value("eclientAllEspXp", eclientAllEspXp);\n'
+    load_block += '\teclientAllEspCrystals = cfg.value("eclientAllEspCrystals", eclientAllEspCrystals);\n'
+    load_block += '\teclientAllEspTnt = cfg.value("eclientAllEspTnt", eclientAllEspTnt);\n'
+    load_block += '\teclientAllEspBoats = cfg.value("eclientAllEspBoats", eclientAllEspBoats);\n'
+    load_block += '\teclientAllEspMinecarts = cfg.value("eclientAllEspMinecarts", eclientAllEspMinecarts);\n'
+    load_block += '\teclientUiTooltips = cfg.value("eclientUiTooltips", eclientUiTooltips);\n'
+    load_block += '\teclientUiBgImage = cfg.value("eclientUiBgImage", eclientUiBgImage);\n'
+    load_block += '\teclientUiBgImageOpacity = cfg.value("eclientUiBgImageOpacity", eclientUiBgImageOpacity);\n'
+    load_anchor = '\tesp = cfg.value("esp", esp);\n'
+    if v.count(load_anchor) != 1:
+        raise ValueError('variables load anchor not found')
+    v = v.replace(load_anchor, load_anchor + load_block, 1)
+    save_anchor2 = 'void saveConfig(std::string path) {'
+    if v.count(save_anchor2) != 1:
+        raise ValueError('saveConfig anchor not found')
+    v = v.replace(save_anchor2, globals_block + '\n' + save_anchor2, 1)
+    vg.write_text(v)
 
 for file in ('gatyo_aura.h', 'gatyo_rotation.h', 'flora_gatyo.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'gatyo-aura' / file, jni / file)

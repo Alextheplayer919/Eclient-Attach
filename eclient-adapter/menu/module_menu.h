@@ -1,4 +1,9 @@
 #pragma once
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <string>
+#include <vector>
 // Included after E-Client's variables and Fly2 adapter. All toggles reference the
 // existing module variables; category selection never toggles a module.
 //
@@ -10,34 +15,47 @@ static void eclient_ui_notify(const std::string& text, float duration, ImVec4 li
 }
 #define AddNotification eclient_ui_notify
 namespace eclient_module_menu {
-struct Module { const char* name; bool* toggle; int settings; };
-enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER, ITEM_COUNTER };
+struct Module { const char* name; bool* toggle; int settings; const char* desc = nullptr; };
+enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER, ITEM_COUNTER, ESP_HEALTH_COLOR, ESP_PALETTE_COLOR, ESP_DISTANCE_SCALE, ESP_POPS, DAMAGE_INDICATORS, PEARL_TRACKER, LOG_SPOT, CHUNK_BORDERS, SCREEN_TINT, HOLE_ESP, ALL_ESP, CUSTOM_TEXT, HUD_IMAGE, UI_TOOLTIPS, UI_BG_IMAGE };
 static bool arrayList = true;
 static bool shortcutLock = false;
 static Module movement[] = {
-    {"Fly2",nullptr,FLY2},{"Bypass Fly",nullptr,BYPASS_FLY},{"Gatyo Fly",nullptr,GATYO_FLY},{"Fly Dynamic",&eclient_bypass_fly::flyDynamic,SIMPLE},{"Fly Anti-Kick",&eclient_bypass_fly::flyAntiKick,SIMPLE},{"Speed",nullptr,SPEED},{"Water Speed",nullptr,WATER},{"Lava Speed",nullptr,LAVA},{"Jump",nullptr,JUMP},{"Gravity",nullptr,GRAVITY},{"Creative Fly",&creativeFly,SIMPLE},{"Force Creative Fly",&forceCreativeFly,SIMPLE},
-    {"Ladder Fly",&ladderFly,SIMPLE},{"Damage Fly",&damageFly,SIMPLE},{"Always Sprint",&alwaysSprinting,SIMPLE},
-    {"No SlowDown",&noSlowDown,SIMPLE},{"No Web",&offSlowdownTrigger,SIMPLE},{"No Jump Delay",&noJumpDelay,SIMPLE},
-    {"Fast Fall",&fastFall,SIMPLE},{"Step",&step,SIMPLE},{"Noclip",&noclip,SIMPLE},{"No Water",&offWaterTrigger,SIMPLE},
-    {"Strafe",&strafe,SIMPLE},{"No Drowning",&offDrown,SIMPLE}
+    {"Fly2",nullptr,FLY2,"Vanilla-style fly that the server does not flag."},{"Bypass Fly",nullptr,BYPASS_FLY,"Legacy fly bypass for outdated servers."},{"Gatyo Fly",nullptr,GATYO_FLY,"Fly physics ported from Gatyo."},{"Fly Dynamic",&eclient_bypass_fly::flyDynamic,SIMPLE,"Change the fly speed on the fly."},{"Fly Anti-Kick",&eclient_bypass_fly::flyAntiKick,SIMPLE,"Stops the server from kicking you mid-air."},{"Speed",nullptr,SPEED,"Multiplies sprint speed."},{"Water Speed",nullptr,WATER,"Multiplies movement speed in water."},{"Lava Speed",nullptr,LAVA,"Multiplies movement speed in lava."},{"Jump",nullptr,JUMP,"Multiplies jump height."},{"Gravity",nullptr,GRAVITY,"Changes gravity strength."},{"Creative Fly",&creativeFly,SIMPLE,"Fly as if in creative mode."},{"Force Creative Fly",&forceCreativeFly,SIMPLE,"Fly in creative style even on survival worlds."},
+    {"Ladder Fly",&ladderFly,SIMPLE,"Climb ladders as if flying."},{"Damage Fly",&damageFly,SIMPLE,"Launch yourself with velocity after damage."},{"Always Sprint",&alwaysSprinting,SIMPLE,"Never stop sprinting."},
+    {"No SlowDown",&noSlowDown,SIMPLE,"Cancels slowdowns from items and blocks."},{"No Web",&offSlowdownTrigger,SIMPLE,"Walk through cobwebs unslowed."},{"No Jump Delay",&noJumpDelay,SIMPLE,"Removes the delay between jumps."},
+    {"Fast Fall",&fastFall,SIMPLE,"Fall faster than normal."},{"Step",&step,SIMPLE,"Walk up blocks without jumping."},{"Noclip",&noclip,SIMPLE,"Pass through blocks."},{"No Water",&offWaterTrigger,SIMPLE,"Removes water slowdown."},
+    {"Strafe",&strafe,SIMPLE,"Move sideways while keeping your facing direction."},{"No Drowning",&offDrown,SIMPLE,"Never take drowning damage."}
 };
-static Module combat[] = {{"Gatyo KillAura",nullptr,GATYO_AURA},{"KillAura",&killAura,AURA},{"MobAura",&mobAura,MOBAURA},{"HitBox",&hitBox,HITBOX},
-    {"Kill Near Items",&killItems,SIMPLE},{"Anti Fireball",&antiFireball,SIMPLE},
-    {"Auto Clicker",&autoClicker,AUTOCLICK},{"Anti Knockback",&antiKnockback,SIMPLE},{"Anti Bot",&antiBot,SIMPLE}};
-static Module building[] = {{"Schematic Preview",nullptr,SCHEMATIC_PREVIEW},{"Auto Mine",&clickAutoMine,SIMPLE},{"Auto Build",&fastBridge,SIMPLE},{"Block Reach",&blockReach,SIMPLE}};
-static Module visuals[] = {{"Array List",&arrayList,SIMPLE},{"Fog",nullptr,FOG},{"Font size",nullptr,FONT},{"Chams",nullptr,CHAMS},{"Xray",&xrayDefault,XRAY},
-    {"No Render",nullptr,NO_RENDER},{"ESP",&esp,ESP},{"ESP Health Bar",&eclientEspHealthBar,SIMPLE},{"ESP Health Gradient",&eclientEspHealthGradient,SIMPLE},{"Tracer Gradient",&eclientTracerGradient,SIMPLE},
-    {"Waypoints",&eclientWaypoints,WAYPOINTS},{"Unlimited FOV",&eclientCustomFov,SIMPLE},
-    {"FOV",&enableFov,FOV},{"FullBright",&fullBright,SIMPLE},{"FPS Boost",&osmtBoost,SIMPLE},
-    {"Freelook",&look360,SIMPLE},{"No Hurt Cam",&noHurtCam,SIMPLE},{"No Cam Distortion",&noCamDist,SIMPLE},
-    {"No Boat Rotation Limit",&noBoatRotation,SIMPLE},{"No Sleep Vignette",&noCamSleep,SIMPLE},
-    {"Place Camera",&placeCam,SIMPLE},{"Anti Invisible",&antiInvis,SIMPLE},{"Derp",&derp,SIMPLE},
-    {"No Blur",&noBlur,SIMPLE},{"Anti Blindness",&antiBlind,SIMPLE},{"Paperdoll",&showPaperdoll,SIMPLE},
-    {"No Cave Vignette",&noCaveVignette,SIMPLE},{"Death Position",&deathPosition,SIMPLE},
-    {"Show Position",&showPosition,POSITION},{"Near Players",&playerNear,PLAYERS}};
-static Module hud[] = {{"Watermark",&eclientWatermark,WATERMARK},{"FPS Graph",&eclientFpsGraph,SIMPLE},{"Target HUD",&eclientTargetHud,TARGET_HUD},{"Item Counter",nullptr,ITEM_COUNTER},{"Info Panel",&eclientInfoPanel,INFO_PANEL},{"Session HUD",&eclientSessionHud,SIMPLE},{"Decimal coords",&eclientCoordsDecimals,SIMPLE}};
-static Module other[] = {{"Chat",nullptr,CHAT_MODULE},{"Pop Counter",nullptr,POP_COUNTER},{"Quick Commands",nullptr,QUICK_COMMANDS},{"Hotkeys",nullptr,HOTKEYS},{"Player List",nullptr,PLAYER_LIST},{"Info",nullptr,INFO},{"Shortcuts",nullptr,SHORTCUTS},{"LAN",nullptr,LAN},{"Config",nullptr,CONFIG},{"Notifications",&eclientNotifs,SIMPLE},{"UI Animations",&eclientUiAnimations,SIMPLE},{"Lock Buttons",&shortcutLock,SIMPLE},{"Marketplace",&unlockMarket,SIMPLE},{"Fast Drop",&fastDrop,SIMPLE},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE}};
-static Module actions[] = {{"Fly up (hold)",nullptr,SHORTCUT_UP},{"Fly down (hold)",nullptr,SHORTCUT_DOWN}};
+
+static Module combat[] = {{"Gatyo KillAura",nullptr,GATYO_AURA,"Crystal-accurate aura ported from Gatyo."},{"KillAura",&killAura,AURA,"Classic E-Client aura with rotations."},{"MobAura",&mobAura,MOBAURA,"Targets mobs instead of players."},{"HitBox",&hitBox,HITBOX,"Enlarges your hitbox for easier hits."},
+    {"Kill Near Items",&killItems,SIMPLE,"Attacks dropped item entities."},{"Anti Fireball",&antiFireball,SIMPLE,"Destroys incoming fireballs."},
+    {"Auto Clicker",&autoClicker,AUTOCLICK,"Clicks automatically at a fixed delay."},{"Anti Knockback",&antiKnockback,SIMPLE,"Cancels knockback applied to you."},{"Anti Bot",&antiBot,SIMPLE,"Ignores fake players while fighting."}};
+
+static Module building[] = {{"Schematic Preview",nullptr,SCHEMATIC_PREVIEW,"Ghost preview of a loaded schematic placement."},{"Auto Mine",&clickAutoMine,SIMPLE,"Mines the block you are looking at automatically."},{"Auto Build",&fastBridge,SIMPLE,"Places bridging blocks automatically while sneaking."},{"Block Reach",&blockReach,SIMPLE,"Extends your block placement and breaking reach."}};
+
+static Module visuals[] = {{"Array List",&arrayList,SIMPLE,"Shows the enabled modules on the right edge of the screen."},{"Fog",nullptr,FOG,"Configures the render distance fog."},{"Font size",nullptr,FONT,"Changes the size of the menu text."},{"Chams",nullptr,CHAMS,"See players through walls."},{"Xray",&xrayDefault,XRAY,"Renders ores through stone."},
+    {"No Render",nullptr,NO_RENDER,"Hides selected particles and entities."},{"ESP",&esp,ESP,"Boxes, tracers and nametags for nearby players."},{"ESP Health Bar",&eclientEspHealthBar,SIMPLE,"Draws a health bar under the player's box."},{"ESP Health Gradient",&eclientEspHealthGradient,SIMPLE,"Colors the ESP health bar by health."},{"Tracer Gradient",&eclientTracerGradient,SIMPLE,"Fades the tracer line toward the target."},
+    {"ESP Health Color",&eclientEspHealthColor,ESP_HEALTH_COLOR,"Colors the ESP outline by the health of the target."},{"ESP Palette Color",&eclientEspPaletteColor,ESP_PALETTE_COLOR,"Colors the ESP outline with the E-Client accent color."},{"ESP Distance Scale",&eclientEspDistanceScale,ESP_DISTANCE_SCALE,"Scales the ESP outline thickness with distance."},{"ESP Pops",&eclientEspPops,ESP_POPS,"Shows totem pops next to the player's nametag."},
+    {"Damage Indicators",&eclientDmgIndicators,DAMAGE_INDICATORS,"Floating damage and heal numbers on players."},{"Waypoints",&eclientWaypoints,WAYPOINTS,"World markers with distance, stored between sessions."},{"Unlimited FOV",&eclientCustomFov,SIMPLE,"Removes the server's FOV changes."},
+    {"FOV",&enableFov,FOV,"Sets the camera field of view."},{"FullBright",&fullBright,SIMPLE,"Maximum brightness everywhere."},{"FPS Boost",&osmtBoost,SIMPLE,"Lowers render load for more frames."},
+    {"Freelook",&look360,SIMPLE,"Look around without moving your character."},{"No Hurt Cam",&noHurtCam,SIMPLE,"Disables the camera shake when hurt."},{"No Cam Distortion",&noCamDist,SIMPLE,"Disables the camera distortion effect."},
+    {"No Boat Rotation Limit",&noBoatRotation,SIMPLE,"Removes the boat turn limit."},{"No Sleep Vignette",&noCamSleep,SIMPLE,"Removes the dark edges while sleeping."},
+    {"Place Camera",&placeCam,SIMPLE,"Positions the camera when placing blocks."},{"Anti Invisible",&antiInvis,SIMPLE,"Renders invisible players."},{"Derp",&derp,SIMPLE,"Spins your head constantly."},
+    {"No Blur",&noBlur,SIMPLE,"Disables the menu blur behind the ClickGUI."},{"Anti Blindness",&antiBlind,SIMPLE,"Cancels blindness effects."},{"Paperdoll",&showPaperdoll,SIMPLE,"Shows the third-person model of your character."},
+    {"No Cave Vignette",&noCaveVignette,SIMPLE,"Removes the dark edges in caves."},{"Death Position",&deathPosition,SIMPLE,"Marks where you died and your dropped items."},
+    {"Show Position",&showPosition,POSITION,"Draws your coordinates on the screen."},{"Near Players",&playerNear,PLAYERS,"Lists nearby players and their distance."},
+    {"Pearl Tracker",&eclientPearlTracker,PEARL_TRACKER,"Draws ender pearl flight paths and landing spots."},{"Log Spot",&eclientLogSpot,LOG_SPOT,"Marks where a player logged out for a while."},
+    {"Chunk Borders",&eclientChunkBorders,CHUNK_BORDERS,"Draws the outline of the chunk you are standing in."},{"Screen Tint",&eclientScreenTint,SCREEN_TINT,"Washes the screen in a custom color and alpha."},
+    {"Hole ESP",&eclientHoleEsp,HOLE_ESP,"Marks safe holes at your height."},{"All ESP",&eclientAllEsp,ALL_ESP,"Marks chosen blocks and entities with boxes and tracers."}};
+
+static Module hud[] = {{"Watermark",&eclientWatermark,WATERMARK,"Shows the E-Client watermark."},{"FPS Graph",&eclientFpsGraph,SIMPLE,"Draws a frame rate graph."},{"Target HUD",&eclientTargetHud,TARGET_HUD,"Information about the player you are fighting."},{"Item Counter",nullptr,ITEM_COUNTER,"Counts totems, gapples and crystals you carry."},{"Info Panel",&eclientInfoPanel,INFO_PANEL,"Speed and movement direction panel."},{"Session HUD",&eclientSessionHud,SIMPLE,"Time played and session stats."},{"Decimal coords",&eclientCoordsDecimals,SIMPLE,"Show coordinates with decimals instead of integers."},
+    {"Custom Text",&eclientCustomText,CUSTOM_TEXT,"Your own text drawn on the screen."},{"HUD Image",&eclientHudImage,HUD_IMAGE,"Your own image drawn on the screen."}};
+
+static Module other[] = {{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},{"Pop Counter",nullptr,POP_COUNTER,"Counts totems popped by players and announces them."},{"Quick Commands",nullptr,QUICK_COMMANDS,"One-tap buttons for custom chat commands."},{"Hotkeys",nullptr,HOTKEYS,"Keyboard shortcuts for the modules you choose."},{"Player List",nullptr,PLAYER_LIST,"Shows the player list the server sent you."},{"Info",nullptr,INFO,"Client and connection information."},{"Shortcuts",nullptr,SHORTCUTS,"Touch buttons for modules, movable on screen."},{"LAN",nullptr,LAN,"Host a LAN world from a server."},{"Config",nullptr,CONFIG,"Save and load your E-Client configuration."},{"Notifications",&eclientNotifs,SIMPLE,"Toast notifications for module changes and events."},{"UI Animations",&eclientUiAnimations,SIMPLE,"Ambient animations in the ClickGUI."},{"Lock Buttons",&shortcutLock,SIMPLE,"Locks the touch shortcut buttons in place."},{"Marketplace",&unlockMarket,SIMPLE,"Unlocks the Marketplace."},{"Fast Drop",&fastDrop,SIMPLE,"Drops items from your inventory faster."},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE,"Spam emotes without a cooldown."},
+    {"Tooltips",&eclientUiTooltips,UI_TOOLTIPS,"Show what a module does while holding over it."},{"Background Image",&eclientUiBgImage,UI_BG_IMAGE,"Your own image behind the ClickGUI windows."}};
+
+static Module actions[] = {{"Fly up (hold)",nullptr,SHORTCUT_UP,"Hold to fly upward."},{"Fly down (hold)",nullptr,SHORTCUT_DOWN,"Hold to fly downward."}};
+
 static int selected[8] = {0,0,0,0,0,0,0,0};
 static Module* list(int category, int& count) {
 #define LIST(n, a) case n: count = IM_ARRAYSIZE(a); return a
@@ -413,6 +431,111 @@ static void settingsPanel(const Module& m) {
         }
         ImGui::SameLine(); ImGui::TextUnformatted(active ? "Enabled" : "Disabled");
         switch (m.settings) {
+        case SCREEN_TINT: ImGui::ColorEdit4("Tint color", eclientScreenTintColor, ImGuiColorEditFlags_AlphaBar); break;
+        case DAMAGE_INDICATORS:
+            ImGui::SliderFloat("Number size", &eclientDmgSize, 0.5f, 2.5f, "%.2fx");
+            ImGui::SliderFloat("Duration", &eclientDmgDuration, 0.3f, 4.0f, "%.1fs");
+            ImGui::Combo("Color", &eclientDmgColorMode, "Classic\0Palette\0Custom\0");
+            if (eclientDmgColorMode == 2) ImGui::ColorEdit3("Custom color", eclientDmgColor);
+            ImGui::TextWrapped("Damage shows red numbers, healing shows green +n."); break;
+        case PEARL_TRACKER:
+            ImGui::Checkbox("Predict landing spot", &eclientPearlPredict);
+            ImGui::SameLine();
+            ImGui::Checkbox("Show thrower", &eclientPearlOwner);
+            ImGui::ColorEdit3("Pearl color", eclientPearlColor); break;
+        case LOG_SPOT:
+            ImGui::Checkbox("Announce in chat", &eclientLogSpotNotify);
+            ImGui::ColorEdit3("Marker color", eclientLogSpotColor);
+            ImGui::SliderInt("Keep for (minutes)", &eclientLogSpotMinutes, 1, 60); break;
+        case HOLE_ESP:
+            ImGui::Checkbox("Fill", &eclientHoleEspFill);
+            ImGui::SameLine();
+            ImGui::Checkbox("Outline", &eclientHoleEspOutline);
+            ImGui::SliderInt("Horizontal radius", &eclientHoleEspRadiusH, 3, 12);
+            ImGui::SliderInt("Vertical radius", &eclientHoleEspRadiusV, 2, 10);
+            ImGui::SliderInt("Render distance", &eclientHoleEspDistance, 8, 64);
+            ImGui::SliderFloat("Box height", &eclientHoleEspHeight, 0.25f, 1.0f, "%.2f");
+            ImGui::SliderFloat("Opacity", &eclientHoleEspOpacity, 0.05f, 1.0f, "%.2f");
+            ImGui::ColorEdit3("Bedrock holes", eclientHoleBedrockColor);
+            ImGui::ColorEdit3("Obsidian holes", eclientHoleObsidianColor);
+            ImGui::ColorEdit3("Mixed holes", eclientHoleMixedColor);
+            ImGui::TextWrapped("Marks safe holes at your height. Fully bedrock holes are green, fully obsidian are red, mixed are yellow."); break;
+        case ALL_ESP: {
+            ImGui::Combo("Mode", &eclientAllEspMode, "Box + tracer\0Tracer only\0Box only\0");
+            ImGui::SliderInt("Radius", &eclientAllEspRadius, 16, 96);
+            ImGui::SliderInt("Vertical range", &eclientAllEspYRange, 8, 64);
+            ImGui::SliderInt("Scan budget", &eclientAllEspBudget, 1024, 16384);
+            ImGui::SliderInt("Max boxes", &eclientAllEspMaxBoxes, 50, 1000);
+            ImGui::SliderFloat("Fill opacity", &eclientAllEspOpacity, 0.05f, 1.0f, "%.2f");
+            ImGui::TextUnformatted("Entities:");
+            ImGui::Checkbox("Players", &eclientAllEspPlayers);
+            ImGui::SameLine();
+            ImGui::Checkbox("Mobs", &eclientAllEspMobs);
+            ImGui::SameLine();
+            ImGui::Checkbox("Items", &eclientAllEspItems);
+            ImGui::Checkbox("XP orbs", &eclientAllEspXp);
+            ImGui::SameLine();
+            ImGui::Checkbox("Crystals", &eclientAllEspCrystals);
+            ImGui::SameLine();
+            ImGui::Checkbox("TNT", &eclientAllEspTnt);
+            ImGui::Checkbox("Boats", &eclientAllEspBoats);
+            ImGui::SameLine();
+            ImGui::Checkbox("Minecarts", &eclientAllEspMinecarts);
+            ImGui::Separator();
+            ImGui::TextUnformatted("Blocks to mark:");
+            static char filterBuf[64] = {};
+            ImGui::InputText("Search", filterBuf, sizeof(filterBuf));
+            std::string filter(filterBuf);
+            for (char& c : filter) c = (char)tolower((unsigned char)c);
+            for (int cat = 0; cat < eclient_world_render::AE_CATEGORIES; cat++) {
+                ImGui::PushID(cat);
+                if (ImGui::TreeNode(eclient_world_render::kAllEspCategoryNames[cat])) {
+                    for (int i = 0; i < eclient_world_render::kAllEspRuleCount; i++) {
+                        const eclient_world_render::AllEspRule& rule = eclient_world_render::kAllEspRules[i];
+                        if (rule.category != cat) continue;
+                        if (!filter.empty()) {
+                            std::string label(rule.label), id(rule.id);
+                            for (char& c : label) c = (char)tolower((unsigned char)c);
+                            for (char& c : id) c = (char)tolower((unsigned char)c);
+                            if (label.find(filter) == std::string::npos && id.find(filter) == std::string::npos) continue;
+                        }
+                        bool checked = std::find(eclientAllEspSelected.begin(), eclientAllEspSelected.end(), rule.id) != eclientAllEspSelected.end();
+                        if (ImGui::Checkbox(rule.label, &checked)) {
+                            if (checked) {
+                                eclientAllEspSelected.push_back(rule.id);
+                            } else {
+                                eclientAllEspSelected.erase(std::remove(eclientAllEspSelected.begin(), eclientAllEspSelected.end(), rule.id), eclientAllEspSelected.end());
+                            }
+                        }
+                    }
+                    ImGui::TreePop();
+                }
+                ImGui::PopID();
+            }
+            ImGui::Text("%d block types marked, %d blocks in range", (int)eclientAllEspSelected.size(), eclient_world_render::allEspFoundCount());
+            static char customBuf[128] = {};
+            static bool customInit = false;
+            if (!customInit) { snprintf(customBuf, sizeof(customBuf), "%s", eclientAllEspCustom.c_str()); customInit = true; }
+            if (ImGui::InputText("Custom blocks", customBuf, sizeof(customBuf))) eclientAllEspCustom = customBuf;
+            ImGui::TextWrapped("Comma-separated ids matched inside block names, e.g. 'dark oak, sign'.");
+            break; }
+        case CUSTOM_TEXT: {
+            static char textBuf[128] = {};
+            static bool textInit = false;
+            if (!textInit) { snprintf(textBuf, sizeof(textBuf), "%s", eclientCustomTextValue.c_str()); textInit = true; }
+            if (ImGui::InputText("Text", textBuf, sizeof(textBuf))) eclientCustomTextValue = textBuf;
+            ImGui::SliderFloat("Size", &eclientCustomTextSize, 0.5f, 3.0f, "%.2fx");
+            break; }
+        case HUD_IMAGE:
+            ImGui::SliderFloat("Scale", &eclientHudImageScale, 0.1f, 4.0f, "%.2fx");
+            ImGui::SliderFloat("Opacity", &eclientHudImageOpacity, 0.05f, 1.0f, "%.2f");
+            if (ImGui::Button("Reload image")) eclient_world_render::loadHudImage();
+            ImGui::SameLine();
+            ImGui::TextUnformatted(eclient_world_render::hudImageLoaded() ? "Loaded" : "No image found");
+            ImGui::TextWrapped("Drop hud.png or hud.jpg into the E-Client xal folder. Anchored top-right."); break;
+        case UI_BG_IMAGE:
+            ImGui::SliderFloat("Opacity", &eclientUiBgImageOpacity, 0.05f, 1.0f, "%.2f");
+            ImGui::TextWrapped("Drop menu_bg.png or menu_bg.jpg into the E-Client xal folder. Drawn behind the ClickGUI."); break;
         case AURA: auraSettings(false); break;
         case MOBAURA: auraSettings(true); break;
         case HITBOX: ImGui::SliderFloat("Size", &hitBoxValue, 0.6f, 10.0f, "%.1f"); break;

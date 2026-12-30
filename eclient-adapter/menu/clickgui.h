@@ -13,12 +13,14 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <fstream>
 namespace eclient_clickgui {
 struct Category { int page; const char* name; };
 static const std::array<Category, 6> kCategories = {{
     {0, "Movement"}, {1, "Combat"}, {2, "Building"}, {4, "Visuals"}, {6, "Other"}, {7, "HUD"},
 }};
 static bool g_open = true;
+static bool g_wasOpen = true;
 static bool g_dragged = false;
 static bool g_layoutInit = false;
 static bool g_bubbleInit = false;
@@ -84,6 +86,19 @@ static void bounds(int& x, int& y, int& w, int& h) {
     if (g_open) { x = 0; y = 0; w = screenWidth; h = screenHeight; return; }
     float size = std::clamp(screenHeight * 0.13f, 84.0f, 150.0f);
     x = (int)g_bubblePos.x; y = (int)g_bubblePos.y; w = (int)size; h = (int)size;
+}
+static GLuint g_bgImageTexture = 0;
+static bool g_bgImageTried = false;
+static void loadUiBgImage() {
+    g_bgImageTried = true;
+    if (g_bgImageTexture) { glDeleteTextures(1, &g_bgImageTexture); g_bgImageTexture = 0; }
+    std::string data;
+    for (const char* ext : {".png", ".jpg"}) {
+        std::ifstream file(std::string("/data/data/") + GameName + "/xal/menu_bg" + ext, std::ios::binary);
+        if (file) data.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+        if (!data.empty()) break;
+    }
+    if (!data.empty()) g_bgImageTexture = CreateTextureFromMemoryPNG((const unsigned char*)data.data(), (int)data.size());
 }
 static void drawBubble() {
     float size = std::clamp(screenHeight * 0.13f, 84.0f, 150.0f);
@@ -182,6 +197,7 @@ static void drawWindow(size_t slot, const std::string& query) {
             ImGui::InvisibleButton("##cg_row", ImVec2(width - 44.0f * scaleGlobal, rowH));
             rowHovered = ImGui::IsItemHovered();
             if (rowHovered) rowDl->AddRectFilled(rowStart, rowEnd, colU32(palAccentSoft()));
+            if (rowHovered && eclientUiTooltips && module.desc) ImGui::SetTooltip("%s", module.desc);
             // Enabled indicator dot.
             ImVec2 dotCenter(rowStart.x + 18.0f * scaleGlobal, rowStart.y + rowH * 0.5f);
             if (enabled) rowDl->AddCircleFilled(dotCenter, 6.0f * scaleGlobal, colU32(palAccent()));
@@ -263,6 +279,7 @@ static void draw() {
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) g_dragged = false;
     initLayout();
     if (panic || !g_open) {
+        g_wasOpen = false;
         if (!panic && !g_open) drawBubble();
         return;
     }
@@ -273,8 +290,18 @@ static void draw() {
     ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
     ImGuiWindowFlags backdropFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNav;
+    if (!g_wasOpen) g_bgImageTried = false;  // pick up a new menu_bg image on the next open
+    g_wasOpen = true;
     if (ImGui::Begin("##cg_backdrop", nullptr, backdropFlags)) {
-        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(0, 0), io.DisplaySize, IM_COL32(4, 3, 8, 150));
+        ImDrawList* backdrop = ImGui::GetWindowDrawList();
+        backdrop->AddRectFilled(ImVec2(0, 0), io.DisplaySize, IM_COL32(4, 3, 8, 150));
+        if (eclientUiBgImage) {
+            if (!g_bgImageTried) loadUiBgImage();
+            if (g_bgImageTexture) {
+                float alpha = std::clamp(eclientUiBgImageOpacity, 0.0f, 1.0f);
+                backdrop->AddImage((ImTextureID)(intptr_t)g_bgImageTexture, ImVec2(0, 0), io.DisplaySize, ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, (ImU32)(alpha * 255.0f)));
+            }
+        }
     }
     ImGui::End();
     drawTopBar(query);
