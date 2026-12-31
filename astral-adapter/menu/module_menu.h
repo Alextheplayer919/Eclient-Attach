@@ -18,7 +18,7 @@ static void astral_ui_notify(const std::string& text, float duration, ImVec4 lin
 #define AddNotification astral_ui_notify
 namespace astral_module_menu {
 struct Module { const char* name; bool* toggle; int settings; const char* desc = nullptr; };
-enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER, ITEM_COUNTER, ESP_HEALTH_COLOR, ESP_PALETTE_COLOR, ESP_DISTANCE_SCALE, ESP_POPS, DAMAGE_INDICATORS, PEARL_TRACKER, LOG_SPOT, CHUNK_BORDERS, SCREEN_TINT, HOLE_ESP, ALL_ESP, CUSTOM_TEXT, HUD_IMAGE, UI_TOOLTIPS, UI_BG_IMAGE };
+enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER, ITEM_COUNTER, ESP_HEALTH_COLOR, ESP_PALETTE_COLOR, ESP_DISTANCE_SCALE, ESP_POPS, DAMAGE_INDICATORS, PEARL_TRACKER, LOG_SPOT, CHUNK_BORDERS, SCREEN_TINT, HOLE_ESP, ALL_ESP, CUSTOM_TEXT, HUD_IMAGE, UI_TOOLTIPS, UI_BG_IMAGE, POP_SOUND };
 static bool arrayList = true;
 static bool shortcutLock = false;
 static Module movement[] = {
@@ -53,7 +53,7 @@ static Module visuals[] = {{"Array List",&arrayList,SIMPLE,"Shows the enabled mo
 static Module hud[] = {{"Watermark",&astralWatermark,WATERMARK,"Shows the Astral watermark."},{"FPS Graph",&astralFpsGraph,SIMPLE,"Draws a frame rate graph."},{"Target HUD",&astralTargetHud,TARGET_HUD,"Information about the player you are fighting."},{"Item Counter",nullptr,ITEM_COUNTER,"Counts totems, gapples and crystals you carry."},{"Info Panel",&astralInfoPanel,INFO_PANEL,"Speed and movement direction panel."},{"Session HUD",&astralSessionHud,SIMPLE,"Time played and session stats."},{"Decimal coords",&astralCoordsDecimals,SIMPLE,"Show coordinates with decimals instead of integers."},
     {"Custom Text",&astralCustomText,CUSTOM_TEXT,"Your own text drawn on the screen."},{"HUD Image",&astralHudImage,HUD_IMAGE,"Your own image drawn on the screen."}};
 
-static Module other[] = {{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},{"Pop Counter",nullptr,POP_COUNTER,"Counts totems popped by players and announces them."},{"Quick Commands",nullptr,QUICK_COMMANDS,"One-tap buttons for custom chat commands."},{"Hotkeys",nullptr,HOTKEYS,"Keyboard shortcuts for the modules you choose."},{"Player List",nullptr,PLAYER_LIST,"Shows the player list the server sent you."},{"Info",nullptr,INFO,"Client and connection information."},{"Shortcuts",nullptr,SHORTCUTS,"Touch buttons for modules, movable on screen."},{"LAN",nullptr,LAN,"Host a LAN world from a server."},{"Config",nullptr,CONFIG,"Save and load your Astral configuration."},{"Notifications",&astralNotifs,SIMPLE,"Toast notifications for module changes and events."},{"UI Animations",&astralUiAnimations,SIMPLE,"Ambient animations in the menu."},{"Lock Buttons",&shortcutLock,SIMPLE,"Locks the touch shortcut buttons in place."},{"Marketplace",&unlockMarket,SIMPLE,"Unlocks the Marketplace."},{"Fast Drop",&fastDrop,SIMPLE,"Drops items from your inventory faster."},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE,"Spam emotes without a cooldown."},
+static Module other[] = {{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},{"Pop Counter",nullptr,POP_COUNTER,"Counts totems popped by players and announces them."},{"Pop Sound",nullptr,POP_SOUND,"Plays the sound you pick whenever a totem pops nearby."},{"Quick Commands",nullptr,QUICK_COMMANDS,"One-tap buttons for custom chat commands."},{"Hotkeys",nullptr,HOTKEYS,"Keyboard shortcuts for the modules you choose."},{"Player List",nullptr,PLAYER_LIST,"Shows the player list the server sent you."},{"Info",nullptr,INFO,"Client and connection information."},{"Shortcuts",nullptr,SHORTCUTS,"Touch buttons for modules, movable on screen."},{"LAN",nullptr,LAN,"Host a LAN world from a server."},{"Config",nullptr,CONFIG,"Save and load your Astral configuration."},{"Notifications",&astralNotifs,SIMPLE,"Toast notifications for module changes and events."},{"UI Animations",&astralUiAnimations,SIMPLE,"Ambient animations in the menu."},{"Lock Buttons",&shortcutLock,SIMPLE,"Locks the touch shortcut buttons in place."},{"Marketplace",&unlockMarket,SIMPLE,"Unlocks the Marketplace."},{"Fast Drop",&fastDrop,SIMPLE,"Drops items from your inventory faster."},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE,"Spam emotes without a cooldown."},
     {"Tooltips",&astralUiTooltips,UI_TOOLTIPS,"Show what a module does while holding over it."},{"Background Image",&astralUiBgImage,UI_BG_IMAGE,"Your own image behind the ClickGUI windows."}};
 
 static Module actions[] = {{"Fly up (hold)",nullptr,SHORTCUT_UP,"Hold to fly upward."},{"Fly down (hold)",nullptr,SHORTCUT_DOWN,"Hold to fly downward."}};
@@ -78,7 +78,7 @@ static std::mutex shortcutRectsMutex;static std::string shortcutRects;
 static std::string shortcutsPath(){return std::string("/data/data/")+GameName+"/xal/shortcuts.json";}
 static bool shortcutSupported(const Module& m) {
     if(m.toggle)return true;
-    if(m.settings==FLY2 || m.settings==BYPASS_FLY || m.settings==GATYO_FLY || m.settings==CHAT_MODULE || m.settings==POP_COUNTER || m.settings==NO_RENDER || m.settings==GATYO_AURA || m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN || m.settings==ITEM_COUNTER)return true;
+    if(m.settings==FLY2 || m.settings==BYPASS_FLY || m.settings==GATYO_FLY || m.settings==CHAT_MODULE || m.settings==POP_COUNTER || m.settings==POP_SOUND || m.settings==NO_RENDER || m.settings==GATYO_AURA || m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN || m.settings==ITEM_COUNTER)return true;
 #ifdef ASTRAL_COMBAT_LAB
     if(m.settings==CRYSTAL_AURA || m.settings==CRYSTAL_AURA_X || m.settings==AUTO_TOTEM || m.settings==FAKE_PLAYER)return true;
 #endif
@@ -91,6 +91,7 @@ static bool shortcutState(const Module& m) {
     if(m.settings==GATYO_FLY)return astral_bypass_fly::gatoFly;
     if(m.settings==CHAT_MODULE)return chatModule;
     if(m.settings==POP_COUNTER)return popCounter;
+    if(m.settings==POP_SOUND)return popSound;
     if(m.settings==NO_RENDER)return noRender;
     if(m.settings==ITEM_COUNTER)return itemCounter;
     if(m.settings==GATYO_AURA)return astral_gatyo_aura::enabled.load();
@@ -110,6 +111,7 @@ static void shortcutToggle(const Module& m) {
     else if(m.settings==GATYO_FLY)astral_bypass_fly::gatoFly=value;
     else if(m.settings==CHAT_MODULE)chatModule=value;
     else if(m.settings==POP_COUNTER)popCounter=value;
+    else if(m.settings==POP_SOUND)popSound=value;
     else if(m.settings==NO_RENDER)noRender=value;
     else if(m.settings==ITEM_COUNTER)itemCounter=value;
     else if(m.settings==GATYO_AURA)astral_gatyo_aura::enabled.store(value);
@@ -380,6 +382,12 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
     else if (m.settings == ITEM_COUNTER) astral_item_counter::ui();
     else if (m.settings == CHAT_MODULE) astral_chat::ui();
     else if (m.settings == POP_COUNTER) astral_pop::ui();
+    else if (m.settings == POP_SOUND) {
+        const char* kVariants[] = {"poof", "lolz"};
+        ImGui::TextWrapped("Plays a custom totem-pop sound locally when a totem activates nearby (your own pops and other players').");
+        ImGui::Combo("Sound", &popSoundVariant, kVariants, IM_ARRAYSIZE(kVariants));
+        if (ImGui::Button("Preview")) astral_popsound::PlayPop();
+    }
     else if (m.settings == GATYO_AURA) astral_gatyo_aura::ui();
     else if (m.settings == SHORTCUTS) shortcutSettings();
     else if (m.settings == HOTKEYS) hotkeySettings();

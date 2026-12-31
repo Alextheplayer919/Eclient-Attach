@@ -106,6 +106,18 @@ def main() -> int:
     else:
         print('no sound_definitions.json found anywhere under the decoded APK')
 
+    # --- runtime pop-sound pool assets (played by AstralSound via SoundPool) ---
+    pool_map = ('poof.ogg', 'lolz.wav')
+    pool_present = [sounds_dir / name for name in pool_map if (sounds_dir / name).is_file()]
+    pool_dir = decoded / 'assets' / 'astral_sounds'
+    if pool_present:
+        pool_dir.mkdir(parents=True, exist_ok=True)
+        for src in pool_present:
+            shutil.copyfile(src, pool_dir / src.name)
+        print('copied pop-sound pool assets ->', pool_dir, [src.name for src in pool_present])
+    else:
+        print('no poof.ogg / lolz.wav pool assets; skipping')
+
     hit = sounds_dir / 'hit.ogg'
     pop = sounds_dir / 'pop.ogg'
     entries = []

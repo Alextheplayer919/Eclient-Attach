@@ -100,7 +100,9 @@ replace('        BeginDraw();', '''        BeginDraw();
 # Queue touch transitions on the GL thread for ImGui's event processing: directly
 # changing MouseDown can collapse a fast DOWN+UP into a single invisible tap.
 replace("\tio.MousePos = ImVec2(PosX, PosY);\n\tio.MouseDown[0] = down;", "\tio.AddMousePosEvent(PosX, PosY);\n\tio.AddMouseButtonEvent(0, down);")
-replace('#include "menu_utils.h"', '#include "menu_utils.h"\n#include "fly2_adapter.h"\n#include "gatyo_bypass_fly.h"\n#include "placement_forward.h"\n#include "gatyo_aura.h"\n#include "gatyo_chat.h"\n#include "gatyo_pop.h"\n#include "gatyo_norender.h"\n#include "module_menu.h"')
+replace('JNI_OnLoad(JavaVM *vm, void *reserved) {\n    JNIEnv *env;\n    vm->GetEnv((void **) &env, JNI_VERSION_1_6);', 'JNI_OnLoad(JavaVM *vm, void *reserved) {\n    JNIEnv *env;\n    vm->GetEnv((void **) &env, JNI_VERSION_1_6);\n    astral_popsound::OnJNIOnLoad(vm, env);')
+# astral_popsound: cache Java handles for pop sound playback
+replace('#include "menu_utils.h"', '#include "menu_utils.h"\n#include "fly2_adapter.h"\n#include "gatyo_bypass_fly.h"\n#include "placement_forward.h"\n#include "gatyo_aura.h"\n#include "gatyo_chat.h"\n#include "pop_sound.h"\n#include "gatyo_pop.h"\n#include "gatyo_norender.h"\n#include "module_menu.h"')
 replace('#include "gatyo_norender.h"\n#include "module_menu.h"', '#include "gatyo_norender.h"\n#include "item_counter.h"\n#include "module_menu.h"')
 replace('#include "gatyo_aura.h"', '#include "gatyo_aura.h"\n#include "target_viz.h"')
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_setFly2LogPath(JNIEnv* env, jclass, jstring path) { if (!path) return; const char* chars = env->GetStringUTFChars(path, nullptr); if (chars) { astral_fly2_adapter::setLogPath(chars); env->ReleaseStringUTFChars(path, chars); } }')
@@ -602,6 +604,25 @@ for name, typ, default, lo, hi in crystal_keys:
         crystal_load += f'\t{name} = cfg.value("{name}", {name});\n'
 vg = jni / 'variables.h'
 v = vg.read_text()
+# astral_adapter_popsound: Pop Sound module globals + config persistence.
+if 'astral_adapter_popsound' not in v:
+    popsound_globals = '\n// ---- astral_adapter_popsound ----\nbool popSound = false;\nint popSoundVariant = 0;\n// ---- end astral_adapter_popsound ----\n'
+    popsound_anchor = 'void saveConfig(std::string path) {'
+    if v.count(popsound_anchor) != 1:
+        raise ValueError('popsound saveConfig anchor not found')
+    v = v.replace(popsound_anchor, popsound_globals + '\n' + popsound_anchor, 1)
+    popsound_save = '\tcfg["popSound"] = popSound;\n\tcfg["popSoundVariant"] = popSoundVariant;\n'
+    psound_save_anchor = '\tcfg["esp"] = esp;\n'
+    if v.count(psound_save_anchor) != 1:
+        raise ValueError('popsound save anchor not found')
+    v = v.replace(psound_save_anchor, psound_save_anchor + popsound_save, 1)
+    popsound_load = '\tpopSound = cfg.value("popSound", popSound);\n\tpopSoundVariant = ImClamp(cfg.value("popSoundVariant", popSoundVariant), 0, 1);\n'
+    psound_load_anchor = '\tesp = cfg.value("esp", esp);\n'
+    if v.count(psound_load_anchor) != 1:
+        raise ValueError('popsound load anchor not found')
+    v = v.replace(psound_load_anchor, psound_load_anchor + popsound_load, 1)
+    vg.write_text(v)
+
 if 'astral_adapter_crystal' not in v:
     save_anchor = '\tcfg["esp"] = esp;\n'
     if v.count(save_anchor) != 1:
@@ -621,4 +642,5 @@ for file in ('gatyo_aura.h', 'gatyo_rotation.h', 'flora_gatyo.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'gatyo-aura' / file, jni / file)
 for file in ('gatyo_chat.h', 'gatyo_pop.h', 'gatyo_norender.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'gatyo-modules' / file, jni / file)
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'audio' / 'pop_sound.h', jni / 'pop_sound.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'blockactor-guard' / 'blockactor_crash_guard.h', jni / 'blockactor_crash_guard.h')

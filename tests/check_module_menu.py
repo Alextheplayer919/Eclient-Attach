@@ -64,6 +64,25 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'static bool isLoaded' not in resize
     assert 'ImGui::PopItemWidth();' in generated_menu
     assert generated_menu.count('Based on E-Client source code by ZEFF.') == 1
+    assert 'Pop Sound' in generated_menu
+    assert 'astral_popsound::PlayPop()' in generated_menu
+    assert '"poof","lolz"' in generated_menu or '"poof"' in generated_menu
+    variables = (jni / 'variables.h').read_text()
+    assert 'bool popSound = false;' in variables
+    assert 'int popSoundVariant = 0;' in variables
+    assert 'cfg["popSound"] = popSound;' in variables
+    assert 'popSoundVariant = ImClamp(cfg.value("popSoundVariant", popSoundVariant), 0, 1);' in variables
+    assert 'astral_popsound::OnJNIOnLoad(vm, env);' in main
+    assert '#include "pop_sound.h"' in main
+    assert (jni / 'pop_sound.h').exists()
+    overlay = (root / 'astral-adapter/java/com/astral/host/AstralOverlay.java').read_text()
+    assert 'AstralSound.init(app)' in overlay
+    astral_sound = (root / 'astral-adapter/java/com/astral/host/AstralSound.java').read_text()
+    assert 'astral_sounds/poof.ogg' in astral_sound and 'astral_sounds/lolz.wav' in astral_sound
+    injector = (root / 'tools/inject-astral-sounds.py').read_text()
+    assert 'astral_sounds' in injector and 'poof.ogg' in injector and 'lolz.wav' in injector
+    assert (root / 'astral-adapter/sounds/poof.ogg').exists()
+    assert (root / 'astral-adapter/sounds/lolz.wav').exists()
     overlay = (root / 'astral-adapter/java/com/astral/host/AstralOverlay.java').read_text()
     assert 'E-Client source code by ZEFF' not in overlay
     assert 'switch (pageId)' not in transformed

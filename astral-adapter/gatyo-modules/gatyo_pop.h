@@ -97,9 +97,9 @@ static void PopSendPublic(const std::vector<std::string>& list, size_t& next, co
 // `allowPublic` false (a fake player) never writes to the server chat.
 inline void PopCounterOnPop(const std::string& name, bool self, bool allowPublic = true) {
 	if (name.empty()) return;
+	if (!PopTracking()) return;  // popping without tracking: only the sound fires
 	int pops = ++g_popCounts[name];
 	g_totalPops++;
-	if (!PopTracking()) return;
 	if (self) {
 		if (popCountSelf) PopShow("§6[!] §9You§f popped §b" + std::to_string(pops) + "§f " + PopTotemWord(pops) + ".");
 		return;
@@ -161,6 +161,7 @@ static void PopCounterOnNetPop(const std::string& name, bool self, bool allowPub
 	auto last = g_popLastSignal.find(name);
 	if (last != g_popLastSignal.end() && now - last->second < kPopSignalMerge) return;
 	g_popLastSignal[name] = now;
+	astral_popsound::PlayPop();
 	PopCounterOnPop(name, self, allowPublic);
 }
 
@@ -224,13 +225,13 @@ static void PopCounterOnLevelEvent(char* handler, char* packet) {
 void (*old_HandleActorEvent)(void* handler, void* source, void* packet);
 void HandleActorEvent(void* handler, void* source, void* packet) {
 	// Before the original: the actor still exists and its death is unprocessed.
-	if (!panic && PopTracking()) PopCounterOnActorEvent((char*)handler, (char*)packet);
+	if (!panic && (PopTracking() || astral_popsound::Enabled())) PopCounterOnActorEvent((char*)handler, (char*)packet);
 	old_HandleActorEvent(handler, source, packet);
 }
 
 void (*old_HandleLevelEvent)(void* handler, void* source, void* packet);
 void HandleLevelEvent(void* handler, void* source, void* packet) {
-	if (!panic && PopTracking()) PopCounterOnLevelEvent((char*)handler, (char*)packet);
+	if (!panic && (PopTracking() || astral_popsound::Enabled())) PopCounterOnLevelEvent((char*)handler, (char*)packet);
 	old_HandleLevelEvent(handler, source, packet);
 }
 

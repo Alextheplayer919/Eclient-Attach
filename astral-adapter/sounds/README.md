@@ -1,37 +1,37 @@
-# Astral custom sounds (patched vanilla resource pack)
+# Astral custom sounds
 
-Drop your own sounds in this folder. The APK patcher copies them into the
-vanilla resource pack inside the patched APK and rewrites the matching
-entries in `sound_definitions.json`, so they play through the game's normal
-audio path (volume, mute, distance) with zero code changes.
+This folder ships the sounds for the client. Two independent things happen here:
 
-## What to provide
+## Pop Sound module (Option the user picked in the panel)
 
-| File | Replaces | Vanilla key it rebinds |
+`poof.ogg` and `lolz.wav` ship inside the APK assets at patch time (copied to
+`assets/astral_sounds/` by `tools/inject-astral-sounds.py`) and are played
+locally with `android.media.SoundPool` whenever the server broadcasts a totem
+activation nearby. The **Pop Sound** module lives in Other: the toggle gates
+playback; the dropdown switches between **poof** and **lolz** by name.
+
+- `poof.ogg` — the file you gave us as `use_totem.ogg` (a real OGG; the
+  vanilla totem-pop sample).
+- `lolz.wav` — the file you gave us as `totem_pop.ogg`, but it is actually a
+  RIFF/WAV (16-bit PCM, 44.1 kHz stereo) with an `.ogg` name, so it is stored
+  with the `.wav` extension; Java plays it natively and no conversion is
+  needed.
+
+The vanilla pop sound still plays alongside (the server broadcasts it); the
+module layers the picked one on top. Knowing the game path: if we ever want
+"custom pop replaces vanilla pop" instead of layering, that is a small change
+to the existing Route A rebind in this same script.
+
+## Route A (static rebind, hit sounds)
+
+Drop `hit.ogg` (and/or `pop.ogg`) here as well and the patcher will rebind the
+matching entries in the decoded `sound_definitions.json` of the vanilla pack,
+so the new sound plays through the game's own mixer. Without those files the
+step is a no-op.
+
+| File | Rebinds | Default key |
 |---|---|---|
-| `hit.ogg` | Your melee hit sound | `game.player.attack.strong` |
-| `pop.ogg` | Totem pop | `random.totem` (use `--pop-target` to change) |
+| `hit.ogg` | melee hit | `game.player.attack.strong` (`--hit-target weak/hurt/bow` to change) |
+| `pop.ogg` | totem/orb/crystal | `random.totem` (`--pop-target crystal/orb` to change) |
 
-Format: **OGG Vorbis**, mono, short (well under 1 s), small (< 150 KB is
-plenty). The engine resolves sound names without extensions, so the pack
-ships `sounds/astral/hit.ogg` and the definitions point at `sounds/astral/hit`.
-
-## Choosing what the pop file rebinds
-
-`tools/inject-astral-sounds.py` picks the pop target with `--pop-target`:
-
-- `totem`  -> `random.totem`  (default; enemy/ally popping a totem)
-- `crystal`-> `random.explode` (end crystal explosion; **also rebinds creeper/TNT**)
-- `orb`    -> `random.pop`    (XP orb pickup pop)
-
-And `--hit-target` for the hit file: `strong` (default, successful strong
-attack), `weak` (whiff), `hurt` (you taking damage) or `bow` (bow hit).
-
-## How it is wired
-
-`tools/patch-minecraft-apk.sh` calls `tools/inject-astral-sounds.py` after the
-game APK is decoded and before it is rebuilt. If this folder has no `.ogg`
-files the step is a no-op and the build is unchanged.
-
-If you do not want the sound files committed to git, just drop them in here
-locally before running `tools/build-and-patch.sh` / `tools/build-astral-apk.sh`.
+Format guidance for those: OGG Vorbis, mono, short.
