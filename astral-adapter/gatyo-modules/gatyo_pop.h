@@ -21,6 +21,7 @@
 namespace astral_pop {
 
 static std::unordered_map<std::string, int> g_popCounts;  // name -> totems since their last death
+static std::chrono::steady_clock::time_point g_popLastSoundAt{};  // shared with the level-event suppression path
 static std::unordered_map<std::string, std::chrono::steady_clock::time_point> g_popLastSignal;
 static const auto kPopSignalMerge = std::chrono::milliseconds(200);
 static bool g_popOthersByActorEvent = false;
@@ -155,13 +156,30 @@ namespace GatyoPop {
 	static const float kPlayerEyeHeight = 1.62f;       // getPosition() de un jugador esta a la altura de los ojos
 }
 
+// Shared timer so the attribution path and the level-event suppression path
+// each play the custom clip exactly once per totem activation. The SoundPool
+// clip plays at full volume, so it cannot be distance-faded like the vanilla one.
+static bool PopSoundFresh() {
+	auto now = std::chrono::steady_clock::now();
+	if (now - g_popLastSoundAt < kPopSignalMerge) return false;
+	g_popLastSoundAt = now;
+	return true;
+}
+static void PopSoundPlay() {
+	if (astral_popsound::Enabled() && PopSoundFresh()) astral_popsound::PlayPop();
+}
+
 // A pop that arrived from the server (sound or ActorEvent).
 static void PopCounterOnNetPop(const std::string& name, bool self, bool allowPublic) {
 	auto now = std::chrono::steady_clock::now();
 	auto last = g_popLastSignal.find(name);
-	if (last != g_popLastSignal.end() && now - last->second < kPopSignalMerge) return;
+	if (last != g_popLastSignal.end() && now - last->second < kPopSignalMerge) {
+		// Same pop already attributed: still take the sound slot if the custom sound is on.
+		PopSoundPlay();
+		return;
+	}
 	g_popLastSignal[name] = now;
-	astral_popsound::PlayPop();
+	PopSoundPlay();
 	PopCounterOnPop(name, self, allowPublic);
 }
 
@@ -231,7 +249,15 @@ void HandleActorEvent(void* handler, void* source, void* packet) {
 
 void (*old_HandleLevelEvent)(void* handler, void* source, void* packet);
 void HandleLevelEvent(void* handler, void* source, void* packet) {
+	bool totemSound = !panic && *(int*)((char*)packet + GatyoPop::kLevelPacketEvent) == GatyoPop::kLevelEventTotemSound;
 	if (!panic && (PopTracking() || astral_popsound::Enabled())) PopCounterOnLevelEvent((char*)handler, (char*)packet);
+	if (totemSound && astral_popsound::Enabled()) {
+		// The Pop Sound module replaces the vanilla totem pop; swallow the level event so
+		// the original sound is never heard while the module is enabled. Every other
+		// level event is passed on to the game untouched.
+		PopSoundPlay();
+		return;
+	}
 	old_HandleLevelEvent(handler, source, packet);
 }
 

@@ -606,7 +606,7 @@ vg = jni / 'variables.h'
 v = vg.read_text()
 # astral_adapter_popsound: Pop Sound module globals + config persistence.
 if 'astral_adapter_popsound' not in v:
-    popsound_globals = '\n// ---- astral_adapter_popsound ----\nbool popSound = false;\nint popSoundVariant = 0;\n// ---- end astral_adapter_popsound ----\n'
+    popsound_globals = '\n// ---- astral_adapter_popsound ----\nbool popSound = true;\nint popSoundVariant = 0;\n// ---- end astral_adapter_popsound ----\n'
     popsound_anchor = 'void saveConfig(std::string path) {'
     if v.count(popsound_anchor) != 1:
         raise ValueError('popsound saveConfig anchor not found')

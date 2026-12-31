@@ -7,8 +7,14 @@ This folder ships the sounds for the client. Two independent things happen here:
 `poof.ogg` and `lolz.wav` ship inside the APK assets at patch time (copied to
 `assets/astral_sounds/` by `tools/inject-astral-sounds.py`) and are played
 locally with `android.media.SoundPool` whenever the server broadcasts a totem
-activation nearby. The **Pop Sound** module lives in Other: the toggle gates
-playback; the dropdown switches between **poof** and **lolz** by name.
+activation. The **Pop Sound** module lives in Other: while the toggle is on,
+the vanilla totem pop is *suppressed at the level-event hook* and the selected
+custom clip plays instead. While the toggle is off, the vanilla sound plays
+as usual. The dropdown switches between **poof** and **lolz** by name.
+
+No other vanilla sound is touched, and there is no static rebind of
+`random.totem`: suppression is runtime-only and scoped to the
+`SoundTotemUsed` (1052) level event.
 
 - `poof.ogg` — the file you gave us as `use_totem.ogg` (a real OGG; the
   vanilla totem-pop sample).

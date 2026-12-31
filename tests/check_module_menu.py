@@ -68,13 +68,19 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'astral_popsound::PlayPop()' in generated_menu
     assert '"poof","lolz"' in generated_menu or '"poof"' in generated_menu
     variables = (jni / 'variables.h').read_text()
-    assert 'bool popSound = false;' in variables
+    assert 'bool popSound = true;' in variables
     assert 'int popSoundVariant = 0;' in variables
     assert 'cfg["popSound"] = popSound;' in variables
     assert 'popSoundVariant = ImClamp(cfg.value("popSoundVariant", popSoundVariant), 0, 1);' in variables
     assert 'astral_popsound::OnJNIOnLoad(vm, env);' in main
     assert '#include "pop_sound.h"' in main
     assert (jni / 'pop_sound.h').exists()
+    pop_hook = (root / 'astral-adapter/gatyo-modules/gatyo_pop.h').read_text()
+    swallow = 'if (totemSound && astral_popsound::Enabled())'
+    assert pop_hook.count(swallow) == 1
+    # The vanilla handler must only run as the fallback, after the swallow branch.
+    assert pop_hook.index(swallow) < pop_hook.rindex('old_HandleLevelEvent(handler, source, packet);')
+    assert 'false' not in pop_hook.split(swallow, 1)[1].split('old_HandleLevelEvent', 1)[0]  # no bypass inside the swallow branch
     overlay = (root / 'astral-adapter/java/com/astral/host/AstralOverlay.java').read_text()
     assert 'AstralSound.init(app)' in overlay
     astral_sound = (root / 'astral-adapter/java/com/astral/host/AstralSound.java').read_text()
