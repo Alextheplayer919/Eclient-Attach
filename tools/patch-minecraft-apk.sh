@@ -446,6 +446,24 @@ PY
 echo
 
 # ============================================================
+# 6.5. Inject custom sounds (no-op when astral-adapter/sounds has no .ogg)
+# ============================================================
+
+echo "Injecting custom sounds (if any)..."
+
+ASTRAL_SOUNDS_DIR="${ASTRAL_SOUNDS_DIR:-$ROOT/astral-adapter/sounds}"
+
+if ! python3 \
+    "$ROOT/tools/inject-astral-sounds.py" \
+    "$DECODED" \
+    "$ASTRAL_SOUNDS_DIR"; then
+    echo "ERROR: custom sound injection failed."
+    exit 1
+fi
+
+echo
+
+# ============================================================
 # 7. Rebuild APK
 # ============================================================
 
