@@ -311,6 +311,7 @@ shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'hud
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'astral_config.h', jni / 'astral_config.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'astral_theme_gatyo.h', jni / 'astral_theme_gatyo.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'panel_gatyo.h', jni / 'panel_gatyo.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'astral_icons.h', jni / 'astral_icons.h')
 if combat_lab:
     for file in ('combat_lab.h', 'live_console.h', 'gatyo_combat.h', 'gatyo_fake.h', 'fake_simulation.h', 'steve_skin.h', 'combat_modes.h', 'crystal_support.h', 'crystal_common.h', 'autocrystal.h', 'autocrystalx.h'):
         shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'combat-lab' / file, jni / file)

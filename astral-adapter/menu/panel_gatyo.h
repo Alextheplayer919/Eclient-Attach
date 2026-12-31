@@ -1,10 +1,10 @@
 #pragma once
 // Astral Panel, the Nibiru panel design ported onto this client's module
-// registry: one big window with a vertical icon sidebar (search field on top,
-// enabled-module chips, an animated accent indicator and the Astral brand
-// footer), a flow-gradient page header, quick-page pills, the favorites strip
-// and inline module rows with settings. The reopen bubble appears once the
-// panel is closed; the backdrop dims the game and swallows touches while open.
+// registry: one big window with a vertical icon sidebar (page icons, chips,
+// animated accent indicator and the Astral brand footer), a full-width search
+// bar, a flow-gradient page header, the favorites strip and inline module
+// rows with settings. The reopen bubble appears once the panel is closed;
+// the backdrop dims the game and swallows touches while open.
 #include <array>
 #include <string>
 #include <mutex>
@@ -15,6 +15,14 @@
 #include <cctype>
 #include <cstdio>
 #include <fstream>
+// stb_image is implemented in main.cpp (STB_IMAGE_IMPLEMENTATION there), so a
+// second #include here would redefine everything; instead declare the two
+// symbols this panel uses. STBIDEF is extern by default.
+extern "C" {
+unsigned char* stbi_load_from_memory(const unsigned char* buffer, int len, int* x, int* y, int* channels_in_file, int desired_channels);
+void stbi_image_free(void* retval_from_stbi_load);
+}
+#include "astral_icons.h"
 
 namespace astral_panel {
 // Dense page ids. 6 is the Appearance page: no modules, only the Astral
@@ -40,7 +48,7 @@ static std::unordered_map<std::string, bool> g_expanded;
 static std::string g_search;
 static std::mutex g_searchMutex;
 static std::atomic<int> g_searchEditRequest{-1};
-static const char* const kHintSearch = "/  Search modules...";
+static const char* const kHintSearch = "/  Search for modules...";
 static int g_page = PAGE_MOVEMENT;
 static int g_lastPage = -1;
 static double g_pageSwitchTime = -10.0;
@@ -72,68 +80,48 @@ static bool matches(const std::string& query, const char* name) {
 }
 
 // ---------------------------------------------------------------------------
-// Vector icons per page (draw-list), from the panel design.
+// Sidebar page icons: cropped PNGs embedded via astral_icons.h, whitened at
+// load so the draw-list tint can recolor them (accent when the page is
+// selected, muted otherwise). Uploaded to GL once on first draw.
 // ---------------------------------------------------------------------------
-static void DrawPageIcon(ImDrawList* dl, ImVec2 c, float s, int page, ImU32 col) {
-	float t = ImMax(1.4f, s * 0.24f);
-	switch (page) {
-	case PAGE_COMBAT: {  // crossed swords
-		dl->AddLine(ImVec2(c.x - s, c.y - s), ImVec2(c.x + s, c.y + s), col, t);
-		dl->AddLine(ImVec2(c.x + s, c.y - s), ImVec2(c.x - s, c.y + s), col, t);
-		dl->AddLine(ImVec2(c.x - s * 0.85f, c.y + s * 0.15f), ImVec2(c.x - s * 0.15f, c.y + s * 0.85f), col, t);
-		dl->AddLine(ImVec2(c.x + s * 0.85f, c.y + s * 0.15f), ImVec2(c.x + s * 0.15f, c.y + s * 0.85f), col, t);
-		break;
-	}
-	case PAGE_MOVEMENT: {  // double chevron
-		for (int i = 0; i < 2; i++) {
-			float x = c.x - s * 0.85f + i * s * 0.95f;
-			ImVec2 pts[3] = {ImVec2(x, c.y - s * 0.7f), ImVec2(x + s * 0.7f, c.y), ImVec2(x, c.y + s * 0.7f)};
-			dl->AddPolyline(pts, 3, col, 0, t);
+static GLuint g_pageIconTex[PAGE_COUNT] = {};
+static ImVec2 g_pageIconSize[PAGE_COUNT];
+static bool g_pageIconsReady = false;
+
+static void AstralIconsEnsure() {
+	if (g_pageIconsReady) return;
+	g_pageIconsReady = true;
+	static const unsigned char* const kBytes[PAGE_COUNT] = {
+		astral_icons::movement_png, astral_icons::combat_png, astral_icons::building_png,
+		astral_icons::visuals_png, astral_icons::other_png, astral_icons::hud_png,
+		astral_icons::appearance_png,
+	};
+	static const unsigned int kSizes[PAGE_COUNT] = {
+		astral_icons::movement_png_size, astral_icons::combat_png_size, astral_icons::building_png_size,
+		astral_icons::visuals_png_size, astral_icons::other_png_size, astral_icons::hud_png_size,
+		astral_icons::appearance_png_size,
+	};
+	for (int page = 0; page < PAGE_COUNT; page++) {
+		int w = 0, h = 0, channels = 0;
+		unsigned char* pixels = stbi_load_from_memory(kBytes[page], (int)kSizes[page], &w, &h, &channels, 4);
+		if (!pixels) continue;
+		for (size_t i = 0; i < (size_t)w * (size_t)h * 4; i += 4) {
+			pixels[i] = 255;
+			pixels[i + 1] = 255;
+			pixels[i + 2] = 255;
 		}
-		break;
-	}
-	case PAGE_BUILDING: {  // cube
-		ImVec2 fa(c.x - s * 0.75f, c.y - s * 0.10f), fb(c.x + s * 0.15f, c.y - s * 0.10f);
-		ImVec2 fc(c.x - s * 0.75f, c.y + s * 0.70f), fd(c.x + s * 0.15f, c.y + s * 0.70f);
-		ImVec2 ta(c.x - s * 0.15f, c.y - s * 0.75f), tb(c.x + s * 0.75f, c.y - s * 0.75f), tc(c.x + s * 0.75f, c.y - s * 0.10f);
-		dl->AddRect(fa, fd, col, 0.0f, 0, t);
-		dl->AddLine(fa, ta, col, t);
-		dl->AddLine(ta, tb, col, t);
-		dl->AddLine(tb, tc, col, t);
-		dl->AddLine(tc, fb, col, t);
-		dl->AddLine(fb, tc, col, t);
-		break;
-	}
-	case PAGE_VISUALS: {  // eye
-		dl->AddCircle(c, s * 0.85f, col, 0, t);
-		dl->AddCircleFilled(c, s * 0.30f, col);
-		break;
-	}
-	case PAGE_HUD: {  // frame with bars
-		dl->AddRect(ImVec2(c.x - s, c.y - s * 0.80f), ImVec2(c.x + s, c.y + s * 0.80f), col, s * 0.25f, 0, t);
-		dl->AddRectFilled(ImVec2(c.x - s * 0.60f, c.y - s * 0.35f), ImVec2(c.x + s * 0.10f, c.y - s * 0.05f), col, t * 0.5f);
-		dl->AddRectFilled(ImVec2(c.x - s * 0.60f, c.y + s * 0.15f), ImVec2(c.x + s * 0.45f, c.y + s * 0.45f), col, t * 0.5f);
-		break;
-	}
-	case PAGE_APPEARANCE: {  // palette
-		dl->AddCircle(c, s * 0.85f, col, 0, t);
-		dl->AddCircleFilled(ImVec2(c.x - s * 0.35f, c.y - s * 0.20f), s * 0.14f, col);
-		dl->AddCircleFilled(ImVec2(c.x + s * 0.30f, c.y - s * 0.30f), s * 0.14f, col);
-		dl->AddCircleFilled(ImVec2(c.x + s * 0.25f, c.y + s * 0.30f), s * 0.14f, col);
-		break;
-	}
-	case PAGE_OTHER: {  // sliders
-		for (int i = 0; i < 3; i++) {
-			float y = c.y - s * 0.55f + i * s * 0.55f;
-			float kx = c.x - s * 0.35f + i * s * 0.55f;
-			dl->AddLine(ImVec2(c.x - s, y), ImVec2(c.x + s, y), col, t * 0.9f);
-			dl->AddCircleFilled(ImVec2(kx, y), s * 0.16f, col);
-		}
-		break;
-	}
-	default:
-		dl->AddRect(ImVec2(c.x - s, c.y - s), ImVec2(c.x + s, c.y + s), col, s * 0.2f, 0, t);
-		break;
+		GLuint tex = 0;
+		glGenTextures(1, &tex);
+		glBindTexture(GL_TEXTURE_2D, tex);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		glBindTexture(GL_TEXTURE_2D, 0);
+		stbi_image_free(pixels);
+		g_pageIconTex[page] = tex;
+		g_pageIconSize[page] = ImVec2((float)w, (float)h);
 	}
 }
 
@@ -248,7 +236,8 @@ static void DrawFavoritesStrip() {
 }
 
 // ---------------------------------------------------------------------------
-// Search (the field lives in the sidebar; results replace the page content).
+// Search (the full-width field sits above the page content; results replace
+// the page body).
 // ---------------------------------------------------------------------------
 static void DrawSearchField(float width) {
 	GatyoPalette p = GatyoGetPalette();
@@ -347,8 +336,8 @@ static void DrawSearchResults() {
 }
 
 // ---------------------------------------------------------------------------
-// Sidebar: search field, page rows with icons and enabled-count chips,
-// flow selection bar, brand footer with the close button.
+// Sidebar: page rows with PNG icons and enabled-count chips,
+// animated accent bar, brand footer with the close button.
 // ---------------------------------------------------------------------------
 static void DrawSidebar(float width) {
 	GatyoPalette p = GatyoGetPalette();
@@ -356,8 +345,9 @@ static void DrawSidebar(float width) {
 	ImGuiWindow* window = ImGui::GetCurrentWindow();
 	ImDrawList* dl = ImGui::GetWindowDrawList();
 
-	DrawSearchField(width - ImGui::GetStyle().WindowPadding.x * 2.0f);
-	ImGui::Dummy(ImVec2(0, 4.0f * scaleGlobal));
+	AstralIconsEnsure();
+	const float kTopPad = 10.0f * scaleGlobal;
+	ImGui::Dummy(ImVec2(0, kTopPad));
 
 	const float itemHeight = 40.0f * scaleGlobal;
 	const float spacing = 6.0f * scaleGlobal;
@@ -384,10 +374,18 @@ static void DrawSidebar(float width) {
 			dl->AddRectFilled(pos, ImVec2(pos.x + rowWidth, pos.y + itemHeight), GatyoU32(GatyoAlpha(p.hover, 0.30f)), itemHeight * 0.34f);
 		}
 
-		const float iconX = pos.x + 12.0f * scaleGlobal + itemHeight * 0.30f;
-		DrawPageIcon(dl, ImVec2(iconX, pos.y + itemHeight * 0.5f), itemHeight * 0.28f, page,
+		const float iconX = pos.x + 12.0f * scaleGlobal + itemHeight * 0.44f;
+		float target = itemHeight * 0.56f;
+		ImVec2 texSize = g_pageIconSize[page];
+		float k = target / ImMax(texSize.x, texSize.y);
+		ImVec2 iconSize(texSize.x * k, texSize.y * k);
+		ImVec2 center(iconX, pos.y + itemHeight * 0.5f);
+		dl->AddImage((ImTextureID)(uintptr_t)g_pageIconTex[page],
+		             ImVec2(center.x - iconSize.x * 0.5f, center.y - iconSize.y * 0.5f),
+		             ImVec2(center.x + iconSize.x * 0.5f, center.y + iconSize.y * 0.5f),
+		             ImVec2(0, 0), ImVec2(1, 1),
 		             GatyoU32(selected ? p.accent : GatyoAlpha(p.text, 0.75f)));
-		const float textX = pos.x + 12.0f * scaleGlobal + itemHeight * 0.66f;
+		const float textX = pos.x + 12.0f * scaleGlobal + itemHeight * 0.74f;
 		dl->AddText(ImVec2(textX, pos.y + (itemHeight - ImGui::GetFontSize()) * 0.5f), GatyoU32(selected ? p.text : p.muted), kPageNames[page]);
 
 		int onCount = pageEnabledCount(page);
@@ -408,7 +406,7 @@ static void DrawSidebar(float width) {
 	}
 
 	// animated accent bar next to the selected row (lerps, snaps when animations are off)
-	float targetRow = selectedRow.y > 0.0f ? (selectedRow.y - ImGui::GetWindowPos().y - ImGui::GetStyle().WindowPadding.y - ImGui::GetFrameHeight() - 4.0f * scaleGlobal) / (itemHeight + spacing) : (float)g_page;
+	float targetRow = selectedRow.y > 0.0f ? (selectedRow.y - ImGui::GetWindowPos().y - ImGui::GetStyle().WindowPadding.y - kTopPad) / (itemHeight + spacing) : (float)g_page;
 	if (!g_indicatorInit) {
 		g_indicatorRow = targetRow;
 		g_indicatorInit = true;
@@ -418,7 +416,7 @@ static void DrawSidebar(float width) {
 		g_indicatorRow += (targetRow - g_indicatorRow) * ImMin(1.0f, ImGui::GetIO().DeltaTime * 16.0f * uiAnimSpeed);
 	}
 	if (selectedRow.y > 0.0f) {
-		const float top = ImGui::GetWindowPos().y + ImGui::GetStyle().WindowPadding.y + ImGui::GetFrameHeight() + 4.0f * scaleGlobal;
+		const float top = ImGui::GetWindowPos().y + ImGui::GetStyle().WindowPadding.y + kTopPad;
 		float y = top + g_indicatorRow * (itemHeight + spacing);
 		dl->AddRectFilled(ImVec2(ImGui::GetWindowPos().x, y), ImVec2(ImGui::GetWindowPos().x + 4.0f * scaleGlobal, y + itemHeight), GatyoU32(p.accent));
 	}
@@ -477,35 +475,6 @@ static void DrawPageHeader(int page) {
 	ImGui::PopStyleColor();
 	ImGui::SetCursorScreenPos(ImVec2(pos.x, pos.y + titleSize + 8.0f * scaleGlobal));
 	ImGui::Dummy(ImVec2(0, 0));
-}
-
-// Horizontal quick-page pills under the header: one-tap category hops.
-static void DrawPagePills() {
-	GatyoPalette p = GatyoGetPalette();
-	ImGuiStyle& style = ImGui::GetStyle();
-	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight() * 0.5f);
-	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x, style.FramePadding.y * 0.55f));
-	float right = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
-	for (int page = 0; page < PAGE_COUNT; page++) {
-		bool selected = page == g_page && !searchActive();
-		char label[96];
-		snprintf(label, sizeof(label), "%s###pagepill_%d", kPageNames[page], page);
-		ImVec2 ts = ImGui::CalcTextSize(label, nullptr, true);
-		float w = ts.x + style.FramePadding.x * 2.0f;
-		if (page > 0) {
-			ImGui::SameLine();
-			if (ImGui::GetCursorScreenPos().x + w > right) ImGui::NewLine();
-		}
-		ImGui::PushStyleColor(ImGuiCol_Button, selected ? GatyoAlpha(p.accent, 0.75f) : GatyoAlpha(p.panel, 0.6f));
-		ImGui::PushStyleColor(ImGuiCol_Text, selected ? p.text : p.muted);
-		if (ImGui::Button(label, ImVec2(w, 0))) {
-			g_page = page;
-			submitSearchEdit(std::string());
-		}
-		ImGui::PopStyleColor(2);
-	}
-	ImGui::PopStyleVar(2);
-	ImGui::Dummy(ImVec2(0, 2.0f * scaleGlobal));
 }
 
 // ---------------------------------------------------------------------------
@@ -934,11 +903,12 @@ static void draw() {
         ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * pageFade);
         ImGui::BeginChild("##astral_content", ImVec2(0, 0), false);
 
+        DrawSearchField(ImGui::GetContentRegionAvail().x);
+        ImGui::Dummy(ImVec2(0, 2.0f * scaleGlobal));
         if (searchActive()) {
             DrawSearchResults();
         } else {
             DrawPageHeader(g_page);
-            DrawPagePills();
             DrawFavoritesStrip();
             if (g_page == PAGE_APPEARANCE) {
                 DrawAppearancePage();
