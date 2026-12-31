@@ -775,6 +775,17 @@ static void loadUiBgImage() {
 	if (!data.empty()) g_bgImageTexture = CreateTextureFromMemoryPNG((const unsigned char*)data.data(), (int)data.size());
 }
 
+// Android destroys and recreates the overlay GL context on pause/resume
+// without killing the process. Old texture names are meaningless in the new
+// context; forget them so lazy-loading re-uploads. Do not glDeleteTextures
+// here — the old context is already gone.
+static void resetGlObjects() {
+	for (int page = 0; page < PAGE_COUNT; page++) g_pageIconTex[page] = 0;
+	g_pageIconsReady = false;
+	g_bgImageTexture = 0;
+	g_bgImageTried = false;
+}
+
 static void drawBubble() {
 	float size = std::clamp(screenHeight * 0.13f, 84.0f, 150.0f);
 	if (!g_bubbleInit) {
@@ -864,18 +875,6 @@ static void draw() {
     if (g_panelShownTime < 0.0) g_panelShownTime = ImGui::GetTime();
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, GatyoTransition(g_panelShownTime, 0.35f));
     bool panelOpen = ImGui::Begin(title, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    {
-        // Tap on the title bar collapses or expands the panel
-        ImGuiContext& g = *GImGui;
-        ImGuiWindow* panel = ImGui::GetCurrentWindow();
-        if (panel) {
-            ImRect bar = panel->TitleBarRect();
-            float slop = 14.0f * scaleGlobal;
-            bool tapped = ImGui::IsMouseReleased(ImGuiMouseButton_Left) && g.ActiveIdPreviousFrame == panel->MoveId &&
-                          bar.Contains(g.IO.MouseClickedPos[ImGuiMouseButton_Left]) && g.IO.MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] < slop * slop;
-            if (tapped && g.IO.MouseClickedLastCount[ImGuiMouseButton_Left] < 2) panel->WantCollapseToggle = true;
-        }
-    }
     if (panelOpen) {
         GatyoPalette palette = GatyoGetPalette();
 

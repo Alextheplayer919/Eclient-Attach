@@ -13,12 +13,15 @@ public final class AstralSound {
     private static SoundPool pool;
     private static int poofId, lolzId;
     private static int pending;
+    private static int failed;
     private static volatile boolean ready;
+    private static Context appContext;
 
     private AstralSound() { }
 
     public static synchronized void init(Context context) {
         if (pool != null) return;
+        appContext = context.getApplicationContext();
         AudioAttributes attributes = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -28,10 +31,22 @@ public final class AstralSound {
                 .setAudioAttributes(attributes)
                 .build();
         pending = 2;
+        failed = 0;
+        ready = false;
         created.setOnLoadCompleteListener((SoundPool soundPool, int sampleId, int status) -> {
+            if (status != 0) {
+                failed++;
+                Log.e(TAG, "Failed to decode pop sound id=" + sampleId + " (status=" + status + ")");
+            }
             int left = --pending;
-            if (status != 0) Log.w(TAG, "Failed to decode sound id=" + sampleId);
-            if (left == 0) { ready = true; Log.i(TAG, "Pop sounds ready"); }
+            if (left == 0) {
+                if (failed == 0) {
+                    ready = true;
+                    Log.i(TAG, "Pop sounds ready");
+                } else {
+                    Log.e(TAG, "Pop sounds unusable; drop astral_sounds/poof.ogg and lolz.wav into the APK assets");
+                }
+            }
         });
         poofId = load(created, context, "astral_sounds/poof.ogg");
         lolzId = load(created, context, "astral_sounds/lolz.wav");
@@ -54,7 +69,14 @@ public final class AstralSound {
 
     /** variant 0 = poof, 1 = lolz; no-ops until both sounds are decoded. */
     public static void play(int variant) {
-        if (!ready) return;
+        if (!ready) {
+            // After a process restart soonest after the resume broadcast, the
+            // pool may not have decoded yet — kick it once here rather than
+            // silently dropping the tap.
+            Context context = appContext;
+            if (context != null && pool == null) init(context);
+            return;
+        }
         SoundPool current = pool;
         if (current == null) return;
         int id = variant == 1 ? lolzId : poofId;

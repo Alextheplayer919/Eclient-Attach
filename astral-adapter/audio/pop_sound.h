@@ -32,17 +32,23 @@ static void OnJNIOnLoad(JavaVM* vm, JNIEnv* env) {
 // tools/prepare-astral-adapter.py (astral_adapter_popsound block).
 static bool Enabled() { return popSound; }
 
-static void PlayPop() {
-	if (!popSound) return;
+static void playVariantNow() {
 #if defined(__ANDROID__)
 	if (!g_vm || !g_play) return;
 	JNIEnv* env = nullptr;
 	if (g_vm->GetEnv((void**)&env, JNI_VERSION_1_6) != JNI_OK || !env) return;
 	env->CallStaticVoidMethod(g_cls, g_play, (jint)(popSoundVariant == 1 ? 1 : 0));
 	if (env->ExceptionCheck()) env->ExceptionClear();
-#else
-	(void)popSoundVariant;
 #endif
 }
+
+// In-game trigger: only while the module is on.
+static void PlayPop() {
+	if (!popSound) return;
+	playVariantNow();
+}
+
+// Settings-page preview: always plays so the button never sits silent.
+static void PreviewPop() { playVariantNow(); }
 
 }  // namespace astral_popsound

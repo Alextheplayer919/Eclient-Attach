@@ -118,7 +118,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_mojang_minecraftpe_platforms_Platform
 extern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getSearchEditText(JNIEnv* env, jclass) { auto text=astral_panel::searchEditText(); return env->NewStringUTF(text.c_str()); }
 extern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_submitSearchEdit(JNIEnv* env, jclass, jstring value) { if(!value)return; auto text=env->GetStringUTFChars(value,nullptr); if(text){astral_panel::submitSearchEdit(text);env->ReleaseStringUTFChars(value,text);} }''')
 replace('#include "module_menu.h"', '#include "module_menu.h"\n#include "arraylist.h"\n#include "astral_config.h"\n#include "astral_theme_gatyo.h"\n#include "panel_gatyo.h"')
-replace('#include "panel_gatyo.h"', '#include "panel_gatyo.h"\n#include "blockactor_crash_guard.h"')
+replace('#include "panel_gatyo.h"', '#include "panel_gatyo.h"\n#include "gl_reset.h"\n#include "blockactor_crash_guard.h"')
 # Anti-crash for block-entity rendering: install inside hack_thread, right after the
 # pop-counter hooks, so it rides the same target-validation gate.
 # Run cleanup even on Astral's early panic/menu/death exits. The original
@@ -186,6 +186,8 @@ s=s[:start]+'''JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_P
 }
 ''' + s[end:]
 replace('    g_Initialized=false;', '    g_Initialized=false;\n    astralW.store(0); astralH.store(0); g_window = nullptr;')
+# Android recreates the overlay GL context on pause/resume: forget the adapter's GL object name caches so lazy paths re-create them.
+replace('    if(!g_Initialized) {', '    if(!g_Initialized) {\n        // Android recreated the GL context: forget adapter GL object caches.\n        astral_gl_reset();')
 # HUD extras: count every tick so the watermark can show an honest tick rate.
 replace('\tCI = thiz;', '\tCI = thiz;\n    astral_hud_extras::noteTick();')
 replace('''    DobbyHook(reinterpret_cast<void*>((const void*(*)(...))dlsym(handle, OBFUSCATE("Java_com_mojang_minecraftpe_MainActivity_nativeKeyHandler"))), reinterpret_cast<void*>(new_Java_com_mojang_minecraftpe_MainActivity_nativeKeyHandler), reinterpret_cast<void**>(&old_Java_com_mojang_minecraftpe_MainActivity_nativeKeyHandler));
@@ -313,6 +315,7 @@ shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'hud
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'astral_config.h', jni / 'astral_config.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'astral_theme_gatyo.h', jni / 'astral_theme_gatyo.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'panel_gatyo.h', jni / 'panel_gatyo.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'gl_reset.h', jni / 'gl_reset.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'astral_icons.h', jni / 'astral_icons.h')
 if combat_lab:
     for file in ('combat_lab.h', 'live_console.h', 'gatyo_combat.h', 'gatyo_fake.h', 'fake_simulation.h', 'steve_skin.h', 'combat_modes.h', 'crystal_support.h', 'crystal_common.h', 'autocrystal.h', 'autocrystalx.h'):

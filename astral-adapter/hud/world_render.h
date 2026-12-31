@@ -934,6 +934,13 @@ static GLuint g_hudImageTexture = 0;
 static int g_hudImageW = 0, g_hudImageH = 0;
 static bool g_hudImageTried = false;
 
+inline void hudImageReset() {
+    // Forget the texture name after Android destroys/recreates the overlay GL context.
+    g_hudImageTexture = 0;
+    g_hudImageW = g_hudImageH = 0;
+    g_hudImageTried = false;
+}
+
 inline std::string hudImageBasePath() {
     return std::string("/data/data/") + GameName + "/xal/hud";
 }
