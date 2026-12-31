@@ -514,7 +514,7 @@ static void DrawPagePills() {
 static void DrawModuleRows(int page, const std::string& query) {
 	int count = 0;
 	astral_module_menu::Module* modules = astral_module_menu::list(kPageCategory[page], count);
-	float rowH = 46.0f * scaleGlobal;
+	float rowH = 54.0f * scaleGlobal;
 	int shown = 0;
 	for (int i = 0; i < count; i++) {
 		astral_module_menu::Module& module = modules[i];
@@ -527,27 +527,61 @@ static void DrawModuleRows(int page, const std::string& query) {
 		GatyoPalette p = GatyoGetPalette();
 		float width = ImGui::GetContentRegionAvail().x;
 
+		// animated pill toggle state (Nibiru-style two-line rows)
+		static std::unordered_map<std::string, float> g_pillAnim;
+		float& anim = g_pillAnim[std::string(key)];
+		float target = enabled ? 1.0f : 0.0f;
+		if (uiAnimations) anim += (target - anim) * ImMin(1.0f, ImGui::GetIO().DeltaTime * 14.0f * uiAnimSpeed);
+		else anim = target;
+
 		ImGui::PushID(key);
 		ImVec2 rowStart = ImGui::GetCursorScreenPos();
 		ImVec2 rowEnd(rowStart.x + width, rowStart.y + rowH);
 		ImDrawList* rowDl = ImGui::GetWindowDrawList();
+		float pillW = 46.0f * scaleGlobal, pillH = 23.0f * scaleGlobal;
+		float pillX = rowStart.x + width - 82.0f * scaleGlobal - 8.0f * scaleGlobal - pillW;
 
-		// toggle area: everything except the star and the chevron
+		// toggle area: everything except pill, star and chevron
 		ImGui::SetCursorScreenPos(rowStart);
-		ImGui::InvisibleButton("##row", ImVec2(width - 92.0f * scaleGlobal, rowH));
+		ImGui::InvisibleButton("##row", ImVec2(pillX - rowStart.x, rowH));
 		bool hovered = ImGui::IsItemHovered();
-		if (hovered) rowDl->AddRectFilled(rowStart, rowEnd, GatyoU32(GatyoAlpha(p.accent, 0.10f)));
+		if (anim > 0.01f) rowDl->AddRectFilled(rowStart, rowEnd, GatyoU32(GatyoAlpha(p.accent, 0.16f * anim)), GatyoHudRounding() * 0.5f);
+		if (hovered) rowDl->AddRectFilled(rowStart, rowEnd, GatyoU32(GatyoAlpha(p.hover, 0.22f)), GatyoHudRounding() * 0.5f);
+		if (anim > 0.01f) rowDl->AddRectFilled(rowStart, ImVec2(rowStart.x + 3.0f * scaleGlobal * anim, rowEnd.y), GatyoU32(p.accent));
 		if (hovered && astralUiTooltips && module.desc) ImGui::SetTooltip("%s", module.desc);
 		if (ImGui::IsItemClicked()) {
 			astral_module_menu::shortcutToggle(module);
 			enabled = astral_module_menu::shortcutState(module);
+			// Toggling a module opens its settings right away; toggling it off
+			// collapses them again. The chevron still works for manual control.
+			expanded = enabled;
+			g_expanded[key] = enabled;
 		}
 
-		ImVec2 dotCenter(rowStart.x + 16.0f * scaleGlobal, rowStart.y + rowH * 0.5f);
-		if (enabled) rowDl->AddCircleFilled(dotCenter, 6.0f * scaleGlobal, GatyoU32(p.accent));
-		else rowDl->AddCircle(dotCenter, 6.0f * scaleGlobal, GatyoU32(p.muted), 0, 1.5f * scaleGlobal);
-		rowDl->AddText(ImVec2(rowStart.x + 30.0f * scaleGlobal, rowStart.y + (rowH - ImGui::GetFontSize()) * 0.5f),
+		// two-line row: name on top, live summary under it
+		float nameSize = ImGui::GetFontSize() * 0.94f;
+		float sumSize = nameSize * 0.70f;
+		float textX = rowStart.x + 14.0f * scaleGlobal;
+		const char* summary = module.desc ? module.desc : (enabled ? "Enabled" : "Disabled");
+		rowDl->PushClipRect(rowStart, ImVec2(pillX - 6.0f * scaleGlobal, rowEnd.y), true);
+		rowDl->AddText(nullptr, nameSize, ImVec2(textX, rowStart.y + rowH * 0.13f),
 		               enabled ? GatyoU32(p.text) : GatyoU32(p.muted), module.name);
+		rowDl->AddText(nullptr, sumSize, ImVec2(textX, rowStart.y + rowH * 0.13f + nameSize * 1.04f),
+		               GatyoU32(GatyoAlpha(p.muted, 0.75f)), summary);
+		rowDl->PopClipRect();
+
+		// pill toggle (tap target is the row itself; the pill is part of the toggle zone)
+		{
+			ImVec2 pillMin(pillX, rowStart.y + (rowH - pillH) * 0.5f);
+			ImVec2 pillMax(pillMin.x + pillW, pillMin.y + pillH);
+			float rounding = pillH * 0.5f;
+			ImVec4 pillBg = GatyoMix(GatyoAlpha(p.off, 0.95f), GatyoAlpha(p.accent, 0.9f), anim);
+			rowDl->AddRectFilled(pillMin, pillMax, GatyoU32(pillBg), rounding);
+			float inset = ImMax(2.0f, pillH * 0.16f);
+			float knob = pillH - inset * 2.0f;
+			float knobX = pillMin.x + inset + (pillW - inset * 2.0f - knob) * anim;
+			rowDl->AddRectFilled(ImVec2(knobX, pillMin.y + inset), ImVec2(knobX + knob, pillMin.y + inset + knob), GatyoU32(p.text), knob * 0.5f);
+		}
 
 		// star (favourite)
 		ImGui::SetCursorScreenPos(ImVec2(rowStart.x + width - 82.0f * scaleGlobal, rowStart.y + (rowH - ImGui::GetFrameHeight()) * 0.5f));
@@ -560,12 +594,25 @@ static void DrawModuleRows(int page, const std::string& query) {
 		ImGui::PopID();
 
 		if (expanded) {
-			ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));
-			ImGui::BeginChild("##settings", ImVec2(width, 0), false, ImGuiWindowFlags_AlwaysAutoResize);
-			ImGui::SetCursorPosX(10.0f * scaleGlobal);
-			astral_module_menu::settingsPanel(module);
-			ImGui::EndChild();
-			ImGui::PopStyleColor();
+			// Nibiru-style accordion: indented group with an accent guide line,
+			// roomier control rhythm, no boxed card.
+			ImGui::Dummy(ImVec2(0, 2.0f * scaleGlobal));
+			float indent = 12.0f * scaleGlobal;
+			ImVec2 guideTop = ImGui::GetCursorScreenPos();
+			ImGui::Indent(indent);
+			ImGui::PushItemWidth(width - indent * 2.0f);
+			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f * scaleGlobal, 8.0f * scaleGlobal));
+			ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(11.0f * scaleGlobal, 7.0f * scaleGlobal));
+			ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, 14.0f * scaleGlobal);
+			astral_module_menu::settingsPanel(module, GatyoAlpha(p.accent, 1.0f));
+			ImGui::PopStyleVar(3);
+			ImGui::PopItemWidth();
+			ImGui::Unindent(indent);
+			float guideBottom = ImGui::GetCursorScreenPos().y - 2.0f * scaleGlobal;
+			rowDl->AddLine(ImVec2(guideTop.x + indent * 0.35f, guideTop.y + 2.0f * scaleGlobal),
+			               ImVec2(guideTop.x + indent * 0.35f, guideBottom),
+			               GatyoU32(GatyoAlpha(p.accent, 0.6f)), ImMax(1.0f, 1.5f * scaleGlobal));
+			ImGui::Dummy(ImVec2(0, 4.0f * scaleGlobal));
 		}
 		ImGui::Dummy(ImVec2(0, 2.0f * scaleGlobal));
 	}

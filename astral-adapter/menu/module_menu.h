@@ -363,8 +363,14 @@ static void infoSettings() {
     if (ImGui::Button("Reset GUI scale")) astralGuiScale = 1.0f;
     ImGui::TextWrapped("Scale lasts for this session.");
 }
-static void settingsPanel(const Module& m) {
-    ImGui::TextUnformatted(m.name); ImGui::Separator();
+// titleColor defaults to the stock Astral violet; the panel passes the live accent.
+static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.42f, 1.00f, 1.0f)) {
+    ImGui::PushStyleColor(ImGuiCol_Text, titleColor);
+    ImGui::TextUnformatted(m.name);
+    ImGui::PopStyleColor();
+    ImGui::Dummy(ImVec2(0, 2.0f * scaleGlobal));
+    ImGui::Separator();
+    ImGui::Dummy(ImVec2(0, 4.0f * scaleGlobal));
     if (m.settings == QUICK_COMMANDS) astral_quick_commands::ui();
     else if (m.settings == SCHEMATIC_PREVIEW) astral_preview::settings();
     else if (m.settings == FLY2) astral_fly2_adapter::draw();
