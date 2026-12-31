@@ -26,7 +26,7 @@ offsets_path.write_text(offsets_text.replace(old_unlock, 'UnlockMarket = 0x76CF6
 # Keep an unscaled style for each new ImGui context. The upstream static
 # isLoaded flag outlives destroyed contexts and causes tiny controls after a
 # remount; scale afresh on every valid resize without compounding the scale.
-replace('\tembraceTheDarkness();', '\tembraceTheDarkness();\n    eclientBaseStyle = ImGui::GetStyle();\n    eclientAppliedGuiScale = -1.0f;')
+replace('\tembraceTheDarkness();', '\tembraceTheDarkness();\n    astralConfigInit();\n    eclientBaseStyle = ImGui::GetStyle();\n    eclientAppliedGuiScale = -1.0f;')
 replace('''\tstatic bool isLoaded = false;
 \tif (!isLoaded) {
 \t\tImGuiStyle& style = ImGui::GetStyle();
@@ -87,7 +87,7 @@ replace('        BeginDraw();', '''        BeginDraw();
         eclient_module_menu::drawShortcuts();
         {
             int bx = 0, by = 0, bw = 0, bh = 0;
-            eclient_clickgui::bounds(bx, by, bw, bh);
+            eclient_panel::bounds(bx, by, bw, bh);
             eclientX.store(bx); eclientY.store(by); eclientW.store(bw); eclientH.store(bh);
         }''')
 # Queue touch transitions on the GL thread for ImGui's event processing: directly
@@ -105,11 +105,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_setPreviewAssets(JNIEnv* env, jclass, jobject assets) { eclient_preview::setAssets(env, assets); }')
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getShortcutRects(JNIEnv* env, jclass) { auto rects=eclient_module_menu::getShortcutRects(); return env->NewStringUTF(rects.c_str()); }')
 replace('#include "module_menu.h"', '''#include "module_menu.h"
-extern "C" JNIEXPORT jint JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_takeSearchEdit(JNIEnv*, jclass) { return eclient_clickgui::takeSearchEdit(); }
-extern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getSearchEditText(JNIEnv* env, jclass) { auto text=eclient_clickgui::searchEditText(); return env->NewStringUTF(text.c_str()); }
-extern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_submitSearchEdit(JNIEnv* env, jclass, jstring value) { if(!value)return; auto text=env->GetStringUTFChars(value,nullptr); if(text){eclient_clickgui::submitSearchEdit(text);env->ReleaseStringUTFChars(value,text);} }''')
-replace('#include "module_menu.h"', '#include "module_menu.h"\n#include "arraylist.h"\n#include "clickgui.h"')
-replace('#include "clickgui.h"', '#include "clickgui.h"\n#include "blockactor_crash_guard.h"')
+extern "C" JNIEXPORT jint JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_takeSearchEdit(JNIEnv*, jclass) { return eclient_panel::takeSearchEdit(); }
+extern "C" JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getSearchEditText(JNIEnv* env, jclass) { auto text=eclient_panel::searchEditText(); return env->NewStringUTF(text.c_str()); }
+extern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_submitSearchEdit(JNIEnv* env, jclass, jstring value) { if(!value)return; auto text=env->GetStringUTFChars(value,nullptr); if(text){eclient_panel::submitSearchEdit(text);env->ReleaseStringUTFChars(value,text);} }''')
+replace('#include "module_menu.h"', '#include "module_menu.h"\n#include "arraylist.h"\n#include "astral_config.h"\n#include "astral_theme_gatyo.h"\n#include "panel_gatyo.h"')
+replace('#include "panel_gatyo.h"', '#include "panel_gatyo.h"\n#include "blockactor_crash_guard.h"')
 # Anti-crash for block-entity rendering: install inside hack_thread, right after the
 # pop-counter hooks, so it rides the same target-validation gate.
 # Run cleanup even on E-Client's early panic/menu/death exits. The original
@@ -241,7 +241,7 @@ m = m.replace('                        if (xrayDefault) RenderOreESP', '        
 # search bar and a reopen bubble. HUD elements keep drawing unchanged.
 cg_start = m.index('\t ImGui::PushStyleVar(ImGuiStyleVar_WindowTitleAlign')
 cg_end = m.index('\n\tif (CI != NULL) {', cg_start)
-m = m[:cg_start] + '\t eclient_clickgui::draw();\n\t}\n' + m[cg_end:]
+m = m[:cg_start] + '\t eclient_panel::draw();\n\t}\n' + m[cg_end:]
 # Array List HUD: right edge of the screen, HUD screen only.
 arraylist_anchor = '\n    if (enableRainbow) {'
 if m.count(arraylist_anchor) != 1:
@@ -301,7 +301,9 @@ shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hu
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'world_render.h', jni / 'world_render.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'item_counter_icons.h', jni / 'item_counter_icons.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'hud' / 'target_viz.h', jni / 'target_viz.h')
-shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'menu' / 'clickgui.h', jni / 'clickgui.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'menu' / 'astral_config.h', jni / 'astral_config.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'menu' / 'astral_theme_gatyo.h', jni / 'astral_theme_gatyo.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'menu' / 'panel_gatyo.h', jni / 'panel_gatyo.h')
 if combat_lab:
     for file in ('combat_lab.h', 'live_console.h', 'gatyo_combat.h', 'gatyo_fake.h', 'fake_simulation.h', 'steve_skin.h', 'combat_modes.h'):
         shutil.copyfile(Path(__file__).resolve().parent.parent / 'eclient-adapter' / 'combat-lab' / file, jni / file)

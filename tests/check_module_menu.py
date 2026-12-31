@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'eclientAppliedGuiScale != eclientGuiScale' in main
     generated_menu = (jni / 'module_menu.h').read_text()
     assert 'ClickGUI scale' in generated_menu and 'Reset GUI scale' in generated_menu
-    assert 'eclient_clickgui::draw()' in transformed
+    assert 'eclient_panel::draw()' in transformed
     assert 'eclient_arraylist::draw()' in transformed
     assert 'std::max(style.ScrollbarSize, 18.0f)' in main
     assert 'const eclient::compat::PlacementArgs args{a0,a1,a2,a3,a4,a5,a6}' in main
@@ -67,8 +67,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'E-Client source code by ZEFF' not in overlay
     assert 'switch (pageId)' not in transformed
     assert 'case 8:' not in transformed
-    assert (jni / 'clickgui.h').exists() and (jni / 'arraylist.h').exists() and (jni / 'hud_extras.h').exists()
-    assert 'eclient_clickgui::draw()' in transformed and 'hud_extras.h' in (jni / 'menu_utils.h').read_text()
+    assert (jni / 'astral_config.h').exists() and (jni / 'astral_theme_gatyo.h').exists() and (jni / 'panel_gatyo.h').exists() and (jni / 'arraylist.h').exists() and (jni / 'hud_extras.h').exists()
+    assert 'eclient_panel::draw()' in transformed and 'hud_extras.h' in (jni / 'menu_utils.h').read_text()
     assert 'eclient_hud_extras::drawHud()' in transformed
     assert 'eclient_hud_extras::drawWorldMarks' in transformed
     assert 'eclient_hud_extras::noteTick()' in main
