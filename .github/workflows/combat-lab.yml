@@ -3,18 +3,18 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - eclient-adapter/combat-lab/**
+      - astral-adapter/combat-lab/**
       - tests/combat_lab_test.cpp
       - tests/gatyo_combat_test.cpp
       - tests/fake_simulation_test.cpp
       - tests/gatyo_bypass_fly_test.cpp
       - tests/combat_modes_test.cpp
       - tests/gatyo_aura_test.cpp
-      - eclient-adapter/gatyo-aura/**
-      - eclient-adapter/menu/**
-      - eclient-adapter/java/**
+      - astral-adapter/gatyo-aura/**
+      - astral-adapter/menu/**
+      - astral-adapter/java/**
       - tests/combat_lab_prepare_test.py
-      - tools/prepare-eclient-adapter.py
+      - tools/prepare-astral-adapter.py
       - .github/workflows/combat-lab.yml
 permissions:
   contents: read
@@ -53,7 +53,7 @@ jobs:
           python3 tests/check_module_menu.py
           g++ -std=c++17 -pthread -Wall -Wextra -Werror tests/gatyo_aura_test.cpp -o "$RUNNER_TEMP/gatyo-aura-test"
           "$RUNNER_TEMP/gatyo-aura-test"
-          g++ -DECLIENT_COMBAT_LAB=1 -std=c++17 -pthread -Wall -Wextra -Werror tests/gatyo_aura_test.cpp -o "$RUNNER_TEMP/gatyo-aura-cpvp-test"
+          g++ -DASTRAL_COMBAT_LAB=1 -std=c++17 -pthread -Wall -Wextra -Werror tests/gatyo_aura_test.cpp -o "$RUNNER_TEMP/gatyo-aura-cpvp-test"
           "$RUNNER_TEMP/gatyo-aura-cpvp-test"
           g++ -std=c++17 -Wall -Wextra -Werror tests/combat_modes_test.cpp -o "$RUNNER_TEMP/combat-modes-test"
           "$RUNNER_TEMP/combat-modes-test"
@@ -69,11 +69,11 @@ jobs:
           "$RUNNER_TEMP/fake-simulation-test"
           g++ -std=c++17 -Wall -Wextra -Werror tests/gatyo_bypass_fly_test.cpp -o "$RUNNER_TEMP/bypass-fly-test"
           "$RUNNER_TEMP/bypass-fly-test"
-          g++ -std=c++17 -Wall -Wextra -Werror tests/fly2_test.cpp eclient-adapter/fly/fly2.cpp -o "$RUNNER_TEMP/fly2-test"
+          g++ -std=c++17 -Wall -Wextra -Werror tests/fly2_test.cpp astral-adapter/fly/fly2.cpp -o "$RUNNER_TEMP/fly2-test"
           "$RUNNER_TEMP/fly2-test"
           g++ -std=c++17 -Wall -Wextra -Werror tests/fly2_adapter_test.cpp -o "$RUNNER_TEMP/fly2-adapter-test"
           "$RUNNER_TEMP/fly2-adapter-test"
-          g++ -std=c++17 -Wall -Wextra -Werror tests/fly2_calculated_test.cpp eclient-adapter/fly/fly2.cpp -o "$RUNNER_TEMP/fly2-calculated-test"
+          g++ -std=c++17 -Wall -Wextra -Werror tests/fly2_calculated_test.cpp astral-adapter/fly/fly2.cpp -o "$RUNNER_TEMP/fly2-calculated-test"
           "$RUNNER_TEMP/fly2-calculated-test"
           g++ -std=c++17 -Wall -Wextra -Werror tests/fly2_probe_test.cpp -o "$RUNNER_TEMP/fly2-probe-test"
           "$RUNNER_TEMP/fly2-probe-test"
@@ -83,24 +83,24 @@ jobs:
           "$RUNNER_TEMP/flora-gatyo-test"
       - name: Build opt-in Combat Lab test APK
         env:
-          ECLIENT_COMBAT_LAB: '1'
-        run: tools/build-eclient-apk.sh "$RUNNER_TEMP/minecraft/Minecraft-1.21.111-arm64-v8a.apk" "$GITHUB_WORKSPACE/out/eclient-combat-lab-arm64.apk"
+          ASTRAL_COMBAT_LAB: '1'
+        run: tools/build-astral-apk.sh "$RUNNER_TEMP/minecraft/Minecraft-1.21.111-arm64-v8a.apk" "$GITHUB_WORKSPACE/out/astral-combat-lab-arm64.apk"
       - name: Verify special-edition assets are absent
         run: |
           python3 - <<'PYCODE'
           import zipfile
-          with zipfile.ZipFile('out/eclient-combat-lab-arm64.apk') as apk:
-              native = apk.read('lib/arm64-v8a/libeclient_host.so')
+          with zipfile.ZipFile('out/astral-combat-lab-arm64.apk') as apk:
+              native = apk.read('lib/arm64-v8a/libastral_host.so')
               for label in (b'Crystal Aura', b'Auto Totem', b'Target mobs in CPVP'):
                   if label not in native: raise SystemExit('Missing combat menu label in packaged native library: '+repr(label))
-              bad=[name for name in apk.namelist() if name.lower().startswith('assets/eclient-special/') or name.lower() == 'assets/e.mp3']
+              bad=[name for name in apk.namelist() if name.lower().startswith('assets/astral-special/') or name.lower() == 'assets/e.mp3']
               if bad: raise SystemExit('Unexpected special-edition music: '+repr(bad))
           print('No special-edition music assets packaged.')
           PYCODE
       - name: Upload experimental APK
         uses: actions/upload-artifact@v4
         with:
-          name: eclient-combat-lab-arm64
-          path: out/eclient-combat-lab-arm64.apk
+          name: astral-combat-lab-arm64
+          path: out/astral-combat-lab-arm64.apk
           if-no-files-found: error
           retention-days: 7

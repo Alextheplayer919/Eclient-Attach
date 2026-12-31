@@ -1,5 +1,5 @@
 // Host math tests for the FLORA polar profiles (no game dependencies).
-#include "../eclient-adapter/gatyo-aura/flora_gatyo.h"
+#include "../astral-adapter/gatyo-aura/flora_gatyo.h"
 #include <cstdio>
 #include <cmath>
 #include <vector>

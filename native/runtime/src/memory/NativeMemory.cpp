@@ -52,9 +52,9 @@
 // working, it just stops paying for a file parse per read.
 // ═══════════════════════════════════════════════════════════════════════════
 
-namespace eclient_runtime::memory {
+namespace astral_runtime::memory {
 namespace {
-constexpr const char* TAG = "EClientMemory";
+constexpr const char* TAG = "AstralMemory";
 
 // ── refresh policy ─────────────────────────────────────────────────────────
 // A MISS means "this address is not in the table I have". That is either a
@@ -348,4 +348,4 @@ void NativeMemory::invalidateMapCache() const {
     g_lastMissMs = 0;
 }
 
-} // namespace eclient_runtime::memory
+} // namespace astral_runtime::memory

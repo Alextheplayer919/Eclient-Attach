@@ -20,10 +20,10 @@ struct LocalPlayer {
     Abilities* getAbilities() { return &abilities; }
     bool isAttackableGamemode() { return survival; }
 };
-#define ECLIENT_FLY2_TEST
-#include "../eclient-adapter/fly/fly2_adapter.h"
+#define ASTRAL_FLY2_TEST
+#include "../astral-adapter/fly/fly2_adapter.h"
 int main() {
-    using namespace eclient_fly2_adapter;
+    using namespace astral_fly2_adapter;
     LocalPlayer p, other;
     draw(); // Exercise UI entry without modifying its desired state.
     tick(&p, true); assert(p.abilities.layer.writes == 0);

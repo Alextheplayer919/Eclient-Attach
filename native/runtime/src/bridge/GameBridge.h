@@ -6,7 +6,7 @@
 #include <string>
 #include <thread>
 
-namespace eclient_runtime {
+namespace astral_runtime {
 
 struct Vec3 { float x{}, y{}, z{}; };
 
@@ -52,4 +52,4 @@ private:
     std::thread heartbeatThread_{};
 };
 
-} // namespace eclient_runtime
+} // namespace astral_runtime

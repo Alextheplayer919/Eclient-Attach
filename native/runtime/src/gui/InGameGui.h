@@ -1,6 +1,6 @@
 #pragma once
 
-namespace eclient_runtime::host::InGameGui {
+namespace astral_runtime::host::InGameGui {
 
 bool initialize();
 void shutdown();
@@ -15,4 +15,4 @@ bool isTouchOnGui(float x, float y); // hit-test for input hook
 void setPhysicalWindowSize(int width, int height);
 void submitTouch(float x, float y, int action);
 
-} // namespace eclient_runtime::host::InGameGui
+} // namespace astral_runtime::host::InGameGui

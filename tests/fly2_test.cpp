@@ -1,9 +1,9 @@
-#include "../eclient-adapter/fly/fly2.h"
-#include "../eclient-adapter/fly/fly2_limits.h"
+#include "../astral-adapter/fly/fly2.h"
+#include "../astral-adapter/fly/fly2_limits.h"
 #include <cassert>
 #include <cmath>
 #include <limits>
-using namespace eclient::fly2;
+using namespace astral::fly2;
 static bool near(float a, float b) { return std::fabs(a-b) < 0.0001f; }
 int main() {
     State s; Settings c; Vec3 out{123, 456, 789};

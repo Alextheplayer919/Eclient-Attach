@@ -6,7 +6,7 @@
 #include <string>
 #include <thread>
 
-namespace eclient_runtime::host {
+namespace astral_runtime::host {
 
 struct HostSnapshot {
     bool started{false};
@@ -45,4 +45,4 @@ private:
     std::thread thread_{};
 };
 
-} // namespace eclient_runtime::host
+} // namespace astral_runtime::host

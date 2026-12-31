@@ -1,6 +1,6 @@
-#include "../eclient-adapter/automation/use_state.h"
+#include "../astral-adapter/automation/use_state.h"
 #include <cassert>
-using namespace eclient_use_state;
+using namespace astral_use_state;
 int main(){
     Attempt a;a.start(3,1,5,100);assert(a.active);
     assert(a.check(true,true,true,5,1000)==Result::waiting);

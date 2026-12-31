@@ -45,7 +45,7 @@ rotation modules are active. Disable other flight modules when testing.
 
 ## Gatyo KillAura (GatoAuraX) adaptation
 
-`eclient-adapter/gatyo-aura/gatyo_rotation.h` carries 34 rotation
+`astral-adapter/gatyo-aura/gatyo_rotation.h` carries 34 rotation
 choices (the original set, the Predict pair and sixteen modes added in the
 port below) and their algorithms. `gatyo_aura.h` adapts its nearest/multiple
 player selection, attack interval, multiplier, hurt check, optional mobs and
@@ -68,7 +68,7 @@ and expires after 500ms without a fresh attack calculation. Mode behavior and
 packet timing are unverified on a device or server and do not guarantee a
 bypass; use a disposable offline world first.
 
-In the combat build, the module can target the EClientBot NPC or the virtual
+In the combat build, the module can target the AstralBot NPC or the virtual
 fake player when present. Real players take priority by distance and normal
 filters apply. The fake target is simulated; hitting it does not prove a
 server accepted an attack.

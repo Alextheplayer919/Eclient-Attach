@@ -15,10 +15,10 @@ extern "C" float spiral_flyx_sin(float a) { return sinf(a); }
 extern "C" float spiral_flyx_cos(float a) { return cosf(a); }
 extern "C" float spiral_flyx_sqrt(float v) { return sqrtf(v); }
 
-namespace eclient_runtime::modules::gameplay {
+namespace astral_runtime::modules::gameplay {
 namespace {
-constexpr const char* TAG = "EClientGameplay";
-using namespace eclient_runtime::profile::mc_1_21_111;
+constexpr const char* TAG = "AstralGameplay";
+using namespace astral_runtime::profile::mc_1_21_111;
 
 using NormalTickFn = void* (*)(void*);
 using SpeedFn = void (*)(void*,void*,void*,void*,void*,void*,void*,void*,void*,void*,void*,void*,void*);
@@ -140,7 +140,7 @@ static bool buildFlyXInput(void* player, FlyXInput* out) {
     return true;
 }
 
-// ── KillAura (E-Client full) ────────────────────────────────────────────────
+// ── KillAura (Astral full) ────────────────────────────────────────────────
 static float g_killRange = 4.0f;
 static float g_rotationsRange = 7.0f;
 static int   g_auraType = 1; // 0 Single, 1 Nearest, 2 Multi
@@ -157,7 +157,7 @@ static inline float deg2rad(float d){ return d * (PI/180.f); }
 static inline float rad2deg(float r){ return r * (180.f/PI); }
 
 static bool canBeHurted(void* actor){
-    // E-Client: *(int*)(actor + HurtTime) < 2
+    // Astral: *(int*)(actor + HurtTime) < 2
     int hurt = *(int*)((uintptr_t)actor + HurtTimeField);
     return hurt < 2;
 }
@@ -168,7 +168,7 @@ static float hackDistanceTo(void* aPosPtr, void* bPosPtr){
     return sqrtf(dx*dx+dy*dy+dz*dz);
 }
 static void calcPlayerAngle(const float px,float py,float pz, const float tx,float ty,float tz, float &outPitch, float &outYaw){
-    // E-Client Vector.h: CalcPlayerAngle — eye-height aware
+    // Astral Vector.h: CalcPlayerAngle — eye-height aware
     float dx = tx - px, dy = ty - py, dz = tz - pz;
     // emulate: if (dst.y -0.6 > y) diff.y = dst.y - (y+1)
     if (ty - 0.6f > py) dy = ty - (py + 1.0f);
@@ -185,7 +185,7 @@ static void applyAuraAngle(void* player){
     float pitch = g_auraAngleX, yaw = g_auraAngleY;
     while (yaw > 180.f) yaw-=360.f; while (yaw < -180.f) yaw+=360.f;
     if (pitch>90.f) pitch=90.f; if(pitch<-90.f) pitch=-90.f;
-    // E-Client Intersects: rotations -> setRotationX(pitch) + body/head yaw, targetLock -> setRotationY(yaw)
+    // Astral Intersects: rotations -> setRotationX(pitch) + body/head yaw, targetLock -> setRotationY(yaw)
     if (g_rotations){
         *(float*)(rotPtr + 0) = pitch;
         if (base){
@@ -226,7 +226,7 @@ void* hookedNormalTick(void* player) {
             FlyXVec3 motion{}; if (spiral_flyx_plan(&g_flyXCore,&input,g_upHFactor,g_upVFactor,&motion)) lerpMotion(player,&motion);
         }
     }
-    // ── KillAura tick gate (E-Client TickFunctions when !useGeyserCooldown)
+    // ── KillAura tick gate (Astral TickFunctions when !useGeyserCooldown)
     if (on("KillAura") && g_auraType < 2){
         if (g_maxKillTick > g_currentKillTick && !g_canKillAuraDamage){ g_currentKillTick++; } else { g_canKillAuraDamage=true; g_currentKillTick=1; }
     }
@@ -237,7 +237,7 @@ void* hookedNormalTick(void* player) {
         void* posPtr = *(void**)((uintptr_t)player + GetPositionField);
         if (level && gameMode && posPtr){
             float px = *(float*)((uintptr_t)posPtr+0), py = *(float*)((uintptr_t)posPtr+4), pz = *(float*)((uintptr_t)posPtr+8);
-            // Build playerList similarly to E-Client, but using getRuntimeActorList filtered as players
+            // Build playerList similarly to Astral, but using getRuntimeActorList filtered as players
             std::vector<void*> playerList;
             for (void* actor : getRuntimeActors(level)){
                 if (!actor || actor==player) continue;
@@ -249,13 +249,13 @@ void* hookedNormalTick(void* player) {
                 // rotationsRange is max scan, killRange is attack
                 bool inRot = d <= g_rotationsRange;
                 bool inKill = d <= g_killRange;
-                // E-Client: if rotations||targetLock then push if d <= rotationsRange else if d <= killRange
+                // Astral: if rotations||targetLock then push if d <= rotationsRange else if d <= killRange
                 bool useRot = g_rotations || on("TargetLock");
                 if (useRot){ if (inRot) playerList.push_back(actor); }
                 else { if (inKill) playerList.push_back(actor); }
             }
             if (!playerList.empty()){
-                // Ensure killRange <= rotationsRange per E-Client sliders
+                // Ensure killRange <= rotationsRange per Astral sliders
                 if (g_killRange > g_rotationsRange) g_rotationsRange = g_killRange;
                 switch (g_auraType){
                     case 0: { // Single — first in list
@@ -350,7 +350,7 @@ bool initialize() {
     swingFn = reinterpret_cast<SwingFn>(fn(Swing));
     if (DobbyHook(fn(NormalTick), reinterpret_cast<void*>(hookedNormalTick), reinterpret_cast<void**>(&oldNormalTick)) != RS_SUCCESS){ __android_log_print(ANDROID_LOG_ERROR,TAG,"NormalTick hook failed"); return false; }
     if (DobbyHook(fn(SpeedHack), reinterpret_cast<void*>(hookedSpeed), reinterpret_cast<void**>(&oldSpeed)) != RS_SUCCESS){ __android_log_print(ANDROID_LOG_ERROR,TAG,"Speed hook failed"); return false; }
-    __android_log_print(ANDROID_LOG_INFO,TAG,"1.21.111 gameplay hooks installed: Speed/Fly/FlyX/KillAura(E-Client full)+TargetLock/Step/Sprint");
+    __android_log_print(ANDROID_LOG_INFO,TAG,"1.21.111 gameplay hooks installed: Speed/Fly/FlyX/KillAura(Astral full)+TargetLock/Step/Sprint");
     return true;
 }
 void shutdown() {}
@@ -364,4 +364,4 @@ bool getSwing(){ return g_swing; } void setSwing(bool v){ g_swing=v; }
 bool getRotations(){ return g_rotations; } void setRotations(bool v){ g_rotations=v; }
 bool getHurtCheck(){ return g_hurtCheck; } void setHurtCheck(bool v){ g_hurtCheck=v; }
 int getMaxKillTick(){ return g_maxKillTick; } void setMaxKillTick(int v){ if(v>=1&&v<=150) g_maxKillTick=v; }
-} // namespace eclient_runtime::modules::gameplay
+} // namespace astral_runtime::modules::gameplay

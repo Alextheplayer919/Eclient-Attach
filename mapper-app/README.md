@@ -1,6 +1,6 @@
-# E-Client Mapper (standalone Android app)
+# Astral Mapper (standalone Android app)
 
-This is a separate package (`com.eclient.mapper`), not a Minecraft patch. It
+This is a separate package (`com.astral.mapper`), not a Minecraft patch. It
 never injects, installs, opens, or modifies Minecraft. No network permission is
 requested. Choose an APK containing `lib/arm64-v8a/libminecraftpe.so`, an ARM64
 split APK containing that entry, or the extracted ELF library with Android's
@@ -30,16 +30,16 @@ the report. No current gameplay or live process state is observed.
 Run the host test with:
 
 ```
-mkdir -p /tmp/eclient-mapper-tests
-javac -d /tmp/eclient-mapper-tests mapper-app/src/com/eclient/mapper/ElfMapper.java mapper-app/src/com/eclient/mapper/ReportStore.java mapper-app/tests/ElfMapperTest.java mapper-app/tests/ReportStoreTest.java
-java -cp /tmp/eclient-mapper-tests com.eclient.mapper.ElfMapperTest
-java -cp /tmp/eclient-mapper-tests com.eclient.mapper.ReportStoreTest
+mkdir -p /tmp/astral-mapper-tests
+javac -d /tmp/astral-mapper-tests mapper-app/src/com/astral/mapper/ElfMapper.java mapper-app/src/com/astral/mapper/ReportStore.java mapper-app/tests/ElfMapperTest.java mapper-app/tests/ReportStoreTest.java
+java -cp /tmp/astral-mapper-tests com.astral.mapper.ElfMapperTest
+java -cp /tmp/astral-mapper-tests com.astral.mapper.ReportStoreTest
 ```
 
 Build with Android SDK platform 35 and build-tools 35 on PATH:
 `tools/build-mapper-apk.sh`; the standalone GitHub Actions workflow produces
-`eclient-mapper-standalone`. This app is intentionally separate from the
+`astral-mapper-standalone`. This app is intentionally separate from the
 existing patched Minecraft APK build pipeline.
 The build also runs the mapper against the SHA-256-pinned Minecraft library and
-uploads its text report separately as `eclient-mapper-pinned-report`; it does
+uploads its text report separately as `astral-mapper-pinned-report`; it does
 not include the library itself.

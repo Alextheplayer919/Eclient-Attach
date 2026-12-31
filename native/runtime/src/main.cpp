@@ -3,21 +3,21 @@
 
 #include <jni.h>
 
-namespace eclient_runtime {
+namespace astral_runtime {
 namespace {
 LoopbackBridge loopback;
 }
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_eclient_core_runtime_NativeRuntimeBridge_nativeStart(JNIEnv*, jclass) {
-    const bool ok = eclient_runtime::GameBridge::instance().initialize();
-    eclient_runtime::loopback.start(nullptr);
+Java_com_astral_core_runtime_NativeRuntimeBridge_nativeStart(JNIEnv*, jclass) {
+    const bool ok = astral_runtime::GameBridge::instance().initialize();
+    astral_runtime::loopback.start(nullptr);
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_eclient_core_runtime_NativeRuntimeBridge_nativeStop(JNIEnv*, jclass) {
-    eclient_runtime::loopback.stop();
-    eclient_runtime::GameBridge::instance().shutdown();
+Java_com_astral_core_runtime_NativeRuntimeBridge_nativeStop(JNIEnv*, jclass) {
+    astral_runtime::loopback.stop();
+    astral_runtime::GameBridge::instance().shutdown();
 }

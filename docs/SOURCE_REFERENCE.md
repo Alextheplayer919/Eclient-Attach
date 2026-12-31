@@ -5,8 +5,8 @@ This is a file-level inventory, not a line-by-line semantic audit. The [build an
 ## Tracked source, tests and configuration
 
 - `.github/workflows/apk-render-inventory.yml` — 29 lines
-- `.github/workflows/eclient-experimental.yml` — 76 lines
-- `.github/workflows/eclient-native-staging.yml` — 38 lines
+- `.github/workflows/astral-experimental.yml` — 76 lines
+- `.github/workflows/astral-native-staging.yml` — 38 lines
 - `.github/workflows/ghidra-render.yml` — 79 lines
 - `.github/workflows/mapper-apk.yml` — 69 lines
 - `.github/workflows/patch_minecraft.yml` — 711 lines
@@ -14,42 +14,42 @@ This is a file-level inventory, not a line-by-line semantic audit. The [build an
 - `.github/workflows/schematic-core.yml` — 33 lines
 - `.gitignore` — 5 lines
 - `README.md` — 30 lines
-- `SOURCE_INVENTORY.txt` — 61 lines
-- `eclient-adapter/compat/placement_forward.h` — 12 lines
-- `eclient-adapter/hud/hud_extras.h` — 440 lines
-- `eclient-adapter/fly/README.md` — 74 lines
-- `eclient-adapter/fly/fly2.cpp` — 40 lines
-- `eclient-adapter/fly/fly2.h` — 25 lines
-- `eclient-adapter/fly/fly2_adapter.h` — 151 lines
-- `eclient-adapter/fly/fly2_calculated.h` — 46 lines
-- `eclient-adapter/fly/fly2_limits.h` — 20 lines
-- `eclient-adapter/fly/fly2_probe.h` — 74 lines
-- `eclient-adapter/java/com/mojang/minecraftpe/platforms/Platform2.java` — 59 lines
-- `eclient-adapter/java/com/eclient/host/EClientOverlay.java` — 269 lines
-- `eclient-adapter/loader.smali` — 55 lines
-- `eclient-adapter/menu/module_menu.h` — 422 lines
-- `eclient-adapter/menu/clickgui.h` — 283 lines
-- `eclient-adapter/hud/arraylist.h` — 69 lines
-- `eclient-adapter/schematic/README.md` — 135 lines
-- `eclient-adapter/schematic/anchor.h` — 34 lines
-- `eclient-adapter/schematic/cube_mesh.cpp` — 71 lines
-- `eclient-adapter/schematic/cube_mesh.h` — 31 lines
-- `eclient-adapter/schematic/mcstructure.cpp` — 100 lines
-- `eclient-adapter/schematic/mcstructure.h` — 30 lines
-- `eclient-adapter/schematic/preview_adapter.h` — 146 lines
-- `eclient-adapter/schematic/texture_catalog.cpp` — 79 lines
-- `eclient-adapter/schematic/texture_catalog.h` — 24 lines
-- `docs/ECLIENT_INTEGRATION.md` — 9 lines
-- `docs/ECLIENT_RECOVERED.md` — 177 lines
+- `SOURCE_INVENTORY.txt` — 174 lines (all tracked files except `native/vendor/`)
+- `astral-adapter/compat/placement_forward.h` — 12 lines
+- `astral-adapter/hud/hud_extras.h` — 440 lines
+- `astral-adapter/fly/README.md` — 74 lines
+- `astral-adapter/fly/fly2.cpp` — 40 lines
+- `astral-adapter/fly/fly2.h` — 25 lines
+- `astral-adapter/fly/fly2_adapter.h` — 151 lines
+- `astral-adapter/fly/fly2_calculated.h` — 46 lines
+- `astral-adapter/fly/fly2_limits.h` — 20 lines
+- `astral-adapter/fly/fly2_probe.h` — 74 lines
+- `astral-adapter/java/com/mojang/minecraftpe/platforms/Platform2.java` — 59 lines
+- `astral-adapter/java/com/astral/host/AstralOverlay.java` — 269 lines
+- `astral-adapter/loader.smali` — 55 lines
+- `astral-adapter/menu/module_menu.h` — 422 lines
+- `astral-adapter/menu/clickgui.h` — 283 lines
+- `astral-adapter/hud/arraylist.h` — 69 lines
+- `astral-adapter/schematic/README.md` — 135 lines
+- `astral-adapter/schematic/anchor.h` — 34 lines
+- `astral-adapter/schematic/cube_mesh.cpp` — 71 lines
+- `astral-adapter/schematic/cube_mesh.h` — 31 lines
+- `astral-adapter/schematic/mcstructure.cpp` — 100 lines
+- `astral-adapter/schematic/mcstructure.h` — 30 lines
+- `astral-adapter/schematic/preview_adapter.h` — 146 lines
+- `astral-adapter/schematic/texture_catalog.cpp` — 79 lines
+- `astral-adapter/schematic/texture_catalog.h` — 24 lines
+- `docs/ASTRAL_INTEGRATION.md` — 9 lines
+- `docs/ASTRAL_RECOVERED.md` — 177 lines
 - `docs/CRYSTAL_AURA_RESEARCH_ARCHIVE.md` — 289 lines
 - `docs/DO_NOT_BREAK.md` — 303 lines
 - `docs/PATCHING_FROM_PHONE.md` — 51 lines
 - `docs/PERF_AUDIT.md` — 123 lines
 - `mapper-app/AndroidManifest.xml` — 8 lines
 - `mapper-app/README.md` — 45 lines
-- `mapper-app/src/com/eclient/mapper/ElfMapper.java` — 182 lines
-- `mapper-app/src/com/eclient/mapper/MainActivity.java` — 114 lines
-- `mapper-app/src/com/eclient/mapper/ReportStore.java` — 36 lines
+- `mapper-app/src/com/astral/mapper/ElfMapper.java` — 182 lines
+- `mapper-app/src/com/astral/mapper/MainActivity.java` — 114 lines
+- `mapper-app/src/com/astral/mapper/ReportStore.java` — 36 lines
 - `mapper-app/tests/ElfMapperTest.java` — 48 lines
 - `mapper-app/tests/MapperCli.java` — 8 lines
 - `mapper-app/tests/ReportStoreTest.java` — 21 lines
@@ -124,18 +124,18 @@ This is a file-level inventory, not a line-by-line semantic audit. The [build an
 - `tools/README.md` — 7 lines
 - `tools/arm64-callmap.py` — 165 lines
 - `tools/build-and-patch.sh` — 274 lines
-- `tools/build-eclient-apk.sh` — 32 lines
-- `tools/build-eclient-native.sh` — 38 lines
+- `tools/build-astral-apk.sh` — 32 lines
+- `tools/build-astral-native.sh` — 38 lines
 - `tools/build-mapper-apk.sh` — 20 lines
-- `tools/check-eclient-jni.py` — 17 lines
-- `tools/check-eclient-target.py` — 88 lines
+- `tools/check-astral-jni.py` — 17 lines
+- `tools/check-astral-target.py` — 88 lines
 - `tools/entt_hash.py` — 87 lines
 - `tools/ghidra/RenderCandidates.java` — 58 lines
 - `tools/inspect-apk-render-files.py` — 46 lines
 - `tools/inspect-render-candidates.py` — 43 lines
 - `tools/minecraft-host-loader.smali` — 52 lines
 - `tools/patch-minecraft-apk.sh` — 703 lines
-- `tools/prepare-eclient-adapter.py` — 210 lines
+- `tools/prepare-astral-adapter.py` — 210 lines
 - `tools/verify-1.21.111.sh` — 105 lines
 
 ## Build documentation added with this guide
@@ -145,7 +145,7 @@ This is a file-level inventory, not a line-by-line semantic audit. The [build an
 
 ## Tracked source archives
 
-Each entry below is a ZIP member path and uncompressed size in bytes. ZIP files are source/reference inputs, not expanded into Git. Only the pinned E-Client `(3).zip` is required by the current E-Client build; the other archives are historical/reference material.
+Each entry below is a ZIP member path and uncompressed size in bytes. ZIP files are source/reference inputs, not expanded into Git. Only the pinned Astral `(3).zip` is required by the current Astral build; the other archives are historical/reference material.
 
 ### `EClient_ImGui_1.21.111.zip`
 

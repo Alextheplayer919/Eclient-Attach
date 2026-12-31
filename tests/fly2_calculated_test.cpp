@@ -1,8 +1,8 @@
-#include "../eclient-adapter/fly/fly2_calculated.h"
+#include "../astral-adapter/fly/fly2_calculated.h"
 #include <cassert>
 #include <cmath>
 #include <limits>
-using namespace eclient::fly2;
+using namespace astral::fly2;
 int main() {
     CalculationState s; Settings settings;
     NativeSnapshot input{1, false, {{5,64,5},0,1,0,false,false}};

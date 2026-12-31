@@ -1,7 +1,7 @@
-#include "../eclient-adapter/combat-lab/fake_simulation.h"
+#include "../astral-adapter/combat-lab/fake_simulation.h"
 #include <cassert>
 #include <cmath>
-using namespace eclient_fake_sim;
+using namespace astral_fake_sim;
 int main(){
     State s;Settings cfg;cfg.armor=0;cfg.gapples=false;cfg.totems=1;cfg.noKnockback=true;
     s.reset({0,1,0},cfg);assert(s.health==20 && s.totems==1);

@@ -10,9 +10,9 @@
 #include "gui/InGameGui.h"
 #include "bridge/GameBridge.h"
 
-namespace eclient_runtime::input {
+namespace astral_runtime::input {
 namespace {
-constexpr const char* TAG = "EClientInput";
+constexpr const char* TAG = "AstralInput";
 using NativeKeyHandler = bool (*)(void*, void*, int, int);
 using GetEventFn = int32_t (*)(AInputQueue*, AInputEvent**);
 
@@ -53,7 +53,7 @@ int32_t hookedGetEvent(AInputQueue* queue, AInputEvent** outEvent) {
 
     // Hit-test against last known GUI rect (collapsed = small bar, expanded = full)
     // If not on GUI, let game handle it (pass through). If on GUI, route to ImGui and consume.
-    bool onGui = eclient_runtime::host::InGameGui::isTouchOnGui(x, y);
+    bool onGui = astral_runtime::host::InGameGui::isTouchOnGui(x, y);
     // Also treat any touch while finger is already down on GUI as GUI (for drag/scroll continuity)
     // The GUI itself tracks down state, but we need to ensure move/up after a down on GUI stays routed.
     // For simplicity, if any touch queue has pending down, consider drags as GUI — but we approximate
@@ -70,15 +70,15 @@ int32_t hookedGetEvent(AInputQueue* queue, AInputEvent** outEvent) {
     switch (masked) {
         case AMOTION_EVENT_ACTION_DOWN:
         case AMOTION_EVENT_ACTION_POINTER_DOWN:
-            eclient_runtime::host::InGameGui::submitTouch(x, y, 0);
+            astral_runtime::host::InGameGui::submitTouch(x, y, 0);
             break;
         case AMOTION_EVENT_ACTION_MOVE:
-            eclient_runtime::host::InGameGui::submitTouch(x, y, 1);
+            astral_runtime::host::InGameGui::submitTouch(x, y, 1);
             break;
         case AMOTION_EVENT_ACTION_UP:
         case AMOTION_EVENT_ACTION_POINTER_UP:
         case AMOTION_EVENT_ACTION_CANCEL:
-            eclient_runtime::host::InGameGui::submitTouch(x, y, 2);
+            astral_runtime::host::InGameGui::submitTouch(x, y, 2);
             break;
         default:
             break;
@@ -91,7 +91,7 @@ int32_t hookedGetEvent(AInputQueue* queue, AInputEvent** outEvent) {
 }
 
 void* findInMinecraft(const char* symbol) {
-    const auto snap = eclient_runtime::GameBridge::instance().snapshot();
+    const auto snap = astral_runtime::GameBridge::instance().snapshot();
     const char* candidates[2] = {snap.libraryPath.empty() ? nullptr : snap.libraryPath.c_str(),
                                  "libminecraftpe.so"};
     for (const char* lib : candidates) {
@@ -157,4 +157,4 @@ void shutdown() {
     g_touchInstalled.store(false);
 }
 
-} // namespace eclient_runtime::input
+} // namespace astral_runtime::input

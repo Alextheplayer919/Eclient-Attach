@@ -1,4 +1,4 @@
-#include "../eclient-adapter/schematic/cube_mesh.h"
+#include "../astral-adapter/schematic/cube_mesh.h"
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -11,7 +11,7 @@ static std::string load(const std::string& path) {
 int main(int argc,char** argv) {
     if(argc!=2)return 2;
     try {
-        const std::string root=argv[1]; eclient::schematic::TextureCatalog catalog;
+        const std::string root=argv[1]; astral::schematic::TextureCatalog catalog;
         catalog.addPack(load(root+"/blocks.json"),load(root+"/textures/terrain_texture.json"));
         struct Case {const char* block; const char* face;};
         for(const auto& test:{Case{"stone","up"},Case{"grass","up"},Case{"grass","north"},Case{"grass","down"},Case{"dirt","up"}}) {
@@ -23,14 +23,14 @@ int main(int argc,char** argv) {
             if(!image)throw std::runtime_error("missing resolved texture: "+path);
             std::cout<<test.block<<" "<<test.face<<"="<<result.logicalPath<<" variant_fallback="<<result.variantFallback<<"\n";
         }
-        eclient::schematic::Structure structure;
+        astral::schematic::Structure structure;
         structure.width=2;structure.height=1;structure.length=1;
         structure.palette={{"minecraft:stone",{},0},{"minecraft:grass",{},0}};
         structure.primary={0,1};structure.secondary={-1,-1};
-        eclient::schematic::Anchor anchor;
+        astral::schematic::Anchor anchor;
         if(!anchor.set({10,64,20}))throw std::runtime_error("anchor error");
         anchor.lock(true);
-        const auto mesh=eclient::schematic::buildCubeMesh(structure,anchor,catalog);
+        const auto mesh=astral::schematic::buildCubeMesh(structure,anchor,catalog);
         if(mesh.faces.size()!=10 || mesh.missingTextures)throw std::runtime_error("cube mesh faces unavailable");
         for(const auto& face:mesh.faces) {
             std::string path=root+"/"+face.texture;

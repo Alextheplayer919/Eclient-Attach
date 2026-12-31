@@ -1,4 +1,4 @@
-#include "../eclient-adapter/schematic/mcstructure.h"
+#include "../astral-adapter/schematic/mcstructure.h"
 #include <cassert>
 #include <algorithm>
 #include <cstdint>
@@ -21,9 +21,9 @@ static Bytes sample() {
     tag(b,8,"name");str(b,"minecraft:stone");tag(b,10,"states");tag(b,1,"flag");b.push_back(1);tag(b,3,"axis");u32(b,2);tag(b,8,"orientation");str(b,"north");b.push_back(0);tag(b,3,"version");u32(b,7);b.push_back(0);
     b.push_back(0);b.push_back(0);b.push_back(0);b.push_back(0);return b;
 }
-static bool fails(const Bytes& b) {try { (void)eclient::schematic::readMcStructure(b);return false;}catch(const std::runtime_error&){return true;}}
+static bool fails(const Bytes& b) {try { (void)astral::schematic::readMcStructure(b);return false;}catch(const std::runtime_error&){return true;}}
 int main() {
-    auto b=sample();auto s=eclient::schematic::readMcStructure(b);
+    auto b=sample();auto s=astral::schematic::readMcStructure(b);
     assert(s.width==2 && s.height==2 && s.length==3 && s.palette.size()==2);
     assert(s.at(1,0,1)==1 && s.at(1,1,1)==0 && s.at(1,0,1,true)==-1);
     assert(s.palette[1].states.at("flag").number==1 && s.palette[1].states.at("axis").number==2);

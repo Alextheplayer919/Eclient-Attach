@@ -3,9 +3,9 @@
 #include <android/log.h>
 #include <cstring>
 
-namespace eclient_runtime::profile {
+namespace astral_runtime::profile {
 namespace {
-constexpr const char* TAG = "EClientPatches";
+constexpr const char* TAG = "AstralPatches";
 const std::vector<std::uint8_t> RET = {0xC0,0x03,0x5F,0xD6};
 }
 

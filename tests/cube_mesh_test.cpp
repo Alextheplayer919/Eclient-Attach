@@ -1,7 +1,7 @@
-#include "../eclient-adapter/schematic/cube_mesh.h"
+#include "../astral-adapter/schematic/cube_mesh.h"
 #include <cassert>
 #include <stdexcept>
-using namespace eclient::schematic;
+using namespace astral::schematic;
 int main() {
     TextureCatalog catalog;
     catalog.addPack(R"({"stone":{"textures":"stone"},"grass":{"textures":{"up":"top","side":"side","down":"dirt"}}})",

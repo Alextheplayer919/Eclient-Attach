@@ -1,10 +1,10 @@
-.class public Lcom/eclient/host/EClientLoaderProvider;
+.class public Lcom/astral/host/AstralLoaderProvider;
 .super Landroid/content/ContentProvider;
-.source "EClientLoaderProvider.java"
+.source "AstralLoaderProvider.java"
 
 .method public static constructor <clinit>()V
     .locals 1
-    const-string v0, "eclient_host"
+    const-string v0, "astral_host"
     invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
     return-void
 .end method

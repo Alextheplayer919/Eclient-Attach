@@ -1,5 +1,5 @@
 // Host-side test for the BlockActor render anti-crash guard.
-// Exercises the portable core of eclient-adapter/blockactor-guard/blockactor_crash_guard.h:
+// Exercises the portable core of astral-adapter/blockactor-guard/blockactor_crash_guard.h:
 // a genuinely faulting "render" function (read at NULL+0x10, the shape of the reported
 // Windows crash) called under the POSIX signal guard must be recovered, the caller must
 // continue, and the signal mask must remain usable afterwards.
@@ -13,10 +13,10 @@
 #include <string>
 #include <vector>
 
-#include "../eclient-adapter/blockactor-guard/blockactor_crash_guard.h"
+#include "../astral-adapter/blockactor-guard/blockactor_crash_guard.h"
 
 namespace {
-using namespace eclient_blockactor_guard;
+using namespace astral_blockactor_guard;
 
 std::atomic<int> g_goodCalls{0};
 uintptr_t g_seenArgs[8]{};
@@ -52,7 +52,7 @@ void nestedFaultingRender() {
 }  // namespace
 
 int main() {
-    const char* dumpDir = "/tmp/eclient-bcg-test-dumps";
+    const char* dumpDir = "/tmp/astral-bcg-test-dumps";
     std::error_code ignored;
     std::filesystem::remove_all(dumpDir, ignored);  // clean slate from any previous run
     assert(g_recoveredCount.load() == 0);

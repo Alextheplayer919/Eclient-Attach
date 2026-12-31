@@ -1,7 +1,7 @@
-#include "../eclient-adapter/schematic/anchor.h"
+#include "../astral-adapter/schematic/anchor.h"
 #include <cassert>
 int main() {
-    eclient::schematic::Anchor anchor;
+    astral::schematic::Anchor anchor;
     assert(anchor.set({100,64,-30})); assert(anchor.rotate(1));
     auto p=anchor.world(2,3,4); assert(p.x==96 && p.y==67 && p.z==-28);
     anchor.lock(true); assert(!anchor.set({0,0,0}) && !anchor.rotate(2));

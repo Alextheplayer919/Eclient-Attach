@@ -1,7 +1,7 @@
-#include "../eclient-adapter/schematic/texture_catalog.h"
+#include "../astral-adapter/schematic/texture_catalog.h"
 #include <cassert>
 #include <stdexcept>
-using eclient::schematic::TextureCatalog;
+using astral::schematic::TextureCatalog;
 int main() {
     TextureCatalog c;
     c.addPack(R"({ // comment

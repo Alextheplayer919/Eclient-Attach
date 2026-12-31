@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace eclient_runtime::modules {
+namespace astral_runtime::modules {
 
 struct ModuleState {
     std::string name;
@@ -28,4 +28,4 @@ private:
     std::vector<ModuleState> modules_;
 };
 
-} // namespace eclient_runtime::modules
+} // namespace astral_runtime::modules

@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace eclient_runtime::memory {
+namespace astral_runtime::memory {
 
 struct ModuleRange {
     std::uintptr_t start{};
@@ -43,4 +43,4 @@ private:
     NativeMemory& operator=(const NativeMemory&) = delete;
 };
 
-} // namespace eclient_runtime::memory
+} // namespace astral_runtime::memory

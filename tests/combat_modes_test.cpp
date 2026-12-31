@@ -1,6 +1,6 @@
-#include "../eclient-adapter/combat-lab/combat_modes.h"
+#include "../astral-adapter/combat-lab/combat_modes.h"
 #include <cassert>
-using namespace eclient_combat_modes;
+using namespace astral_combat_modes;
 int main(){
     assert(!shieldLatch(false,9,10,16));assert(shieldLatch(false,16,10,16));
     assert(shieldLatch(true,13,10,16));assert(!shieldLatch(true,10,10,16));
