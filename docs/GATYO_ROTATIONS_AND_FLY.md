@@ -58,6 +58,29 @@ multiplier and sixteen additional rotation engines; see the port section
 below. Target visualization and non-sword/axe/mace weapon classes remain
 unimplemented.
 
+## WIHK KillAura (NIBIRU port)
+
+`astral-adapter/wihk-aura/wihk_aura.h` is a standalone port of the NIBIRU
+client's KillauraWIHK module ("Hexagonal matrix synchronization protocol").
+It ships as a separate COMBAT module ("WIHK KillAura") alongside the Gatyo
+KillAura; both never run together — while Gatyo KillAura is enabled, WIHK
+stays inert. Friends and bot-list entries are excluded; Anti Bot filtering
+applies when enabled. Ported: Range and WallRange (a coarse line check, since
+this base has no getSeenPercent offset), APS, the eight rotation modes
+(Normal/Strafe/Edge/Smooth/Snap/pitch/Bryanpitch plus the source's None),
+MetaRots, Y Offset, Body/Eyes aim, body yaw, randomized hit offsets,
+Spawn Delay, Single/Multi target mode, packets per attack, hit chance and
+attempts, weapon Switch/Spoof (reuses the Gatyo switch machinery), Mobs
+(Extended type filter), RotationRange (orbit aim), the WIHK evasive rotation
+engines (Anti Counter / Smart / Hybrid) backed by a short position history,
+smoothing curves (Linear/Bezier/Exponential/Sine) and the ring renderer
+(ported onto the astral world-mark path). EatStop is wired to the Combat
+Lab's eating window (`AcEatingActive`, golden/enchanted golden apples within
+~1.5 s of use), which is armed from the useItemOn FastBridge hook; the
+upstream `getItemUseDuration` path has no verified offset here. The window is
+only present in builds with the Combat Lab enabled. The dead "Prediction"
+setting from the source was not ported. Settings are in-memory only, like the
+Gatyo aura. Compile-checked and CI-built; never tested on a device.
 None is no rotation. Strafe exists in Gatyo's dropdown but its source does not
 apply its computed sway to the packet or local actor. Other modes calculate
 angles from position, velocity, bounding box and sometimes recent movement;

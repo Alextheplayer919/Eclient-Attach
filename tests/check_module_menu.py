@@ -76,6 +76,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert '#include "pop_sound.h"' in main
     assert (jni / 'pop_sound.h').exists()
     pop_hook = (root / 'astral-adapter/gatyo-modules/gatyo_pop.h').read_text()
+    assert 'WIHK KillAura' in menu and 'WIHK_AURA' in menu
+    assert 'wihk_aura.h' in main or 'wihk_aura.h' in transformed
+    assert 'astral_wihk_aura::tick(' in main
+    assert 'astral_wihk_aura::applyPacket(a1);' in main
+    assert 'astral_wihk_aura::applyLocal((LocalPlayer*)thiz);' in main
+    assert 'astral_wihk_aura::drawRing(' in transformed
+    assert (jni / 'wihk_aura.h').exists()
+    assert 'AcNoteItemUse((void*)a1);' in main
     swallow = 'if (totemSound && astral_popsound::Enabled())'
     assert pop_hook.count(swallow) == 1
     # The vanilla handler must only run as the fallback, after the swallow branch.

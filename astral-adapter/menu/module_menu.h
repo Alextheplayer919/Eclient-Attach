@@ -18,7 +18,7 @@ static void astral_ui_notify(const std::string& text, float duration, ImVec4 lin
 #define AddNotification astral_ui_notify
 namespace astral_module_menu {
 struct Module { const char* name; bool* toggle; int settings; const char* desc = nullptr; };
-enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER, ITEM_COUNTER, ESP_HEALTH_COLOR, ESP_PALETTE_COLOR, ESP_DISTANCE_SCALE, ESP_POPS, DAMAGE_INDICATORS, PEARL_TRACKER, LOG_SPOT, CHUNK_BORDERS, SCREEN_TINT, HOLE_ESP, ALL_ESP, CUSTOM_TEXT, HUD_IMAGE, UI_TOOLTIPS, UI_BG_IMAGE, POP_SOUND };
+enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER, ITEM_COUNTER, ESP_HEALTH_COLOR, ESP_PALETTE_COLOR, ESP_DISTANCE_SCALE, ESP_POPS, DAMAGE_INDICATORS, PEARL_TRACKER, LOG_SPOT, CHUNK_BORDERS, SCREEN_TINT, HOLE_ESP, ALL_ESP, CUSTOM_TEXT, HUD_IMAGE, UI_TOOLTIPS, UI_BG_IMAGE, POP_SOUND, WIHK_AURA };
 static bool arrayList = true;
 static bool shortcutLock = false;
 static Module movement[] = {
@@ -29,7 +29,7 @@ static Module movement[] = {
     {"Strafe",&strafe,SIMPLE,"Move sideways while keeping your facing direction."},{"No Drowning",&offDrown,SIMPLE,"Never take drowning damage."}
 };
 
-static Module combat[] = {{"Gatyo KillAura",nullptr,GATYO_AURA,"Crystal-accurate aura ported from Gatyo."},{"KillAura",&killAura,AURA,"The original aura with rotations."},{"MobAura",&mobAura,MOBAURA,"Targets mobs instead of players."},{"HitBox",&hitBox,HITBOX,"Enlarges your hitbox for easier hits."},
+static Module combat[] = {{"Gatyo KillAura",nullptr,GATYO_AURA,"Crystal-accurate aura ported from Gatyo."},{"WIHK KillAura",nullptr,WIHK_AURA,"Separate killaura ported from NIBIRU. Never runs while the Gatyo aura is on."},{"KillAura",&killAura,AURA,"The original aura with rotations."},{"MobAura",&mobAura,MOBAURA,"Targets mobs instead of players."},{"HitBox",&hitBox,HITBOX,"Enlarges your hitbox for easier hits."},
     {"Kill Near Items",&killItems,SIMPLE,"Attacks dropped item entities."},{"Anti Fireball",&antiFireball,SIMPLE,"Destroys incoming fireballs."},
     {"Auto Clicker",&autoClicker,AUTOCLICK,"Clicks automatically at a fixed delay."},{"Anti Knockback",&antiKnockback,SIMPLE,"Cancels knockback applied to you."},{"Anti Bot",&antiBot,SIMPLE,"Ignores fake players while fighting."}};
 
@@ -78,7 +78,7 @@ static std::mutex shortcutRectsMutex;static std::string shortcutRects;
 static std::string shortcutsPath(){return std::string("/data/data/")+GameName+"/xal/shortcuts.json";}
 static bool shortcutSupported(const Module& m) {
     if(m.toggle)return true;
-    if(m.settings==FLY2 || m.settings==BYPASS_FLY || m.settings==GATYO_FLY || m.settings==CHAT_MODULE || m.settings==POP_COUNTER || m.settings==POP_SOUND || m.settings==NO_RENDER || m.settings==GATYO_AURA || m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN || m.settings==ITEM_COUNTER)return true;
+    if(m.settings==FLY2 || m.settings==BYPASS_FLY || m.settings==GATYO_FLY || m.settings==CHAT_MODULE || m.settings==POP_COUNTER || m.settings==POP_SOUND || m.settings==NO_RENDER || m.settings==GATYO_AURA || m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN || m.settings==ITEM_COUNTER || m.settings==WIHK_AURA)return true;
 #ifdef ASTRAL_COMBAT_LAB
     if(m.settings==CRYSTAL_AURA || m.settings==CRYSTAL_AURA_X || m.settings==AUTO_TOTEM || m.settings==FAKE_PLAYER)return true;
 #endif
@@ -95,6 +95,7 @@ static bool shortcutState(const Module& m) {
     if(m.settings==NO_RENDER)return noRender;
     if(m.settings==ITEM_COUNTER)return itemCounter;
     if(m.settings==GATYO_AURA)return astral_gatyo_aura::enabled.load();
+    if(m.settings==WIHK_AURA)return astral_wihk_aura::enabled.load();
 #ifdef ASTRAL_COMBAT_LAB
     if(m.settings==CRYSTAL_AURA)return autoCrystal;
     if(m.settings==CRYSTAL_AURA_X)return autoCrystalX;
@@ -115,6 +116,7 @@ static void shortcutToggle(const Module& m) {
     else if(m.settings==NO_RENDER)noRender=value;
     else if(m.settings==ITEM_COUNTER)itemCounter=value;
     else if(m.settings==GATYO_AURA)astral_gatyo_aura::enabled.store(value);
+    else if(m.settings==WIHK_AURA)astral_wihk_aura::enabled.store(value);
 #ifdef ASTRAL_COMBAT_LAB
     else if(m.settings==CRYSTAL_AURA)autoCrystal=value;
     else if(m.settings==CRYSTAL_AURA_X)autoCrystalX=value;
@@ -389,6 +391,7 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
         if (ImGui::Button("Preview")) astral_popsound::PlayPop();
     }
     else if (m.settings == GATYO_AURA) astral_gatyo_aura::ui();
+    else if (m.settings == WIHK_AURA) astral_wihk_aura::ui();
     else if (m.settings == SHORTCUTS) shortcutSettings();
     else if (m.settings == HOTKEYS) hotkeySettings();
     else if (m.settings == PLAYER_LIST) playerListSettings();
