@@ -444,5 +444,27 @@ static void crystalUI() {
 		ImGui::ColorEdit4("Line", acLineColor, ImGuiColorEditFlags_NoInputs);
 		if (acDamageText) ImGui::ColorEdit4("Text", acTextColor, ImGuiColorEditFlags_NoInputs);
 	}
+	// Gatyo CPVP (experimental): coordinates Gatyo KillAura with an obsidian
+	// base and a 3-crystal burst. Standard mode is covered by the ported
+	// Nibiru suite above; CPVP is the legacy Gatyo orchestration and stays
+	// mutually exclusive with it (the tick skips this suite while CPVP is
+	// active). Enabling CPVP suppresses the Nibiru auto crystal entirely.
+	ImGui::SeparatorText("Gatyo CPVP (experimental)");
+	bool cpvp = astral_gatyo::autoPlace.load();
+	if (ImGui::Checkbox("Enable CPVP cycle", &cpvp)) {
+		astral_gatyo::autoPlace.store(cpvp);
+		astral_gatyo::crystalMode.store(1);
+		astral_combat_lab::breakAura.store(cpvp);
+		astral_console::log.add("Gatyo CPVP %s", cpvp ? "enabled" : "disabled");
+	}
+	if (cpvp) {
+		bool targetMobs = astral_gatyo::cpvpMobs.load();
+		if (ImGui::Checkbox("Target mobs in CPVP", &targetMobs)) astral_gatyo::cpvpMobs.store(targetMobs);
+		ImGui::TextWrapped("Enable Gatyo KillAura. Mob targeting uses its existing mob filters; players remain targets. Base first, then hit, then crystals. Explosions can damage you.");
+		int delay = astral_gatyo::delayMs.load();
+		if (ImGui::SliderInt("Delay (ms)##cpvp", &delay, 100, 3000)) { astral_gatyo::delayMs.store(delay); astral_combat_lab::breakDelay.store(delay); }
+		float range = astral_gatyo::rangeBlocks.load();
+		if (ImGui::SliderFloat("Range (blocks)##cpvp", &range, 2.0f, 10.0f, "%.1f")) { astral_gatyo::rangeBlocks.store(range); astral_combat_lab::breakRange.store(range); }
+	}
 }
 }  // namespace astral_gatyo_aura
