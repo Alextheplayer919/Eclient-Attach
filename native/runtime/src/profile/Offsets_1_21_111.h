@@ -2,10 +2,10 @@
 #include <cstdint>
 
 // Minecraft Bedrock 1.21.111 ARM64 profile.
-// Source: user-supplied E-Client 1.21.111 offset table, validated against
+// Source: user-supplied Astral 1.21.111 offset table, validated against
 // the user-supplied libminecraftpe.so by checking the referenced addresses
 // fall inside the executable image and match the expected entry bytes.
-namespace eclient_runtime::profile::mc_1_21_111 {
+namespace astral_runtime::profile::mc_1_21_111 {
 // Real GNU build ID of the matched libminecraftpe.so (string form used by verify tools):
 // ea5614dcc3551721b14f9b4686aa1651c1b8f79e
 inline constexpr std::uint64_t BuildId = 0x0; // numeric placeholder; string lives in verify scripts
@@ -31,7 +31,7 @@ inline constexpr std::uint64_t SpeedHack = 0x09498748;
 inline constexpr std::uint64_t JumpHack = 0x09D8D7F0;
 inline constexpr std::uint64_t WaterSpeed = 0x09E52A70;
 inline constexpr std::uint64_t LavaSpeed = 0x09407F30;
-// Corrected from E-Client 1.21.111 (was incorrectly 0x09DB5D98)
+// Corrected from Astral 1.21.111 (was incorrectly 0x09DB5D98)
 inline constexpr std::uint64_t Gravity = 0x09D88C20;
 inline constexpr std::uint64_t Attack = 0x0CCC075C;
 inline constexpr std::uint64_t IsAttackable = 0x0C95B500;
@@ -39,11 +39,11 @@ inline constexpr std::uint64_t NormalTick = 0x06BEDA24;
 inline constexpr std::uint64_t GetRuntimeActor = 0x0D6B0D68;
 inline constexpr std::uint64_t GetEntityTypeId = 0x0C937698;
 inline constexpr std::uint64_t GetHealth = 0x0C9437D0;
-// From E-Client 1.21.111 (previously missing — caused compile failure)
+// From Astral 1.21.111 (previously missing — caused compile failure)
 inline constexpr std::uint64_t SetSprinting = 0x6BF05B8;
 inline constexpr std::uint64_t InitMaxAutoStep = 0xC956C54;
 // ── Ability helpers (Fly) — CONFIRMED, no longer 0 ───────────────────────
-// Source: the E-Client v4.62 1.21.111 table now in the repo (see the section at
+// Source: the Astral v4.62 1.21.111 table now in the repo (see the section at
 // the end of this file). Cross-validated before use: every entry we derived
 // independently — LerpMotion, JumpHack, Gravity, InitMaxAutoStep,
 // GetPositionField, GetLevelField, GetGameModeField, GetNameField, Attack,
@@ -59,7 +59,7 @@ inline constexpr std::uint64_t GetNameField = 0xB30;
 // ---------------------------------------------------------------------------
 // Offsets below were DERIVED FROM THE 1.21.111 BINARY by Capstone disassembly
 // of the shipped libminecraftpe.so (SHA-256-verified APK). Each entry lists
-// the instruction-level evidence. They are NOT from the E-Client table.
+// the instruction-level evidence. They are NOT from the Astral table.
 // ---------------------------------------------------------------------------
 
 // LerpMotion @ 0x0C947CDC:
@@ -203,7 +203,7 @@ inline constexpr int MoveInputForwardSign = 0;           // +1/-1 axis conventio
 inline constexpr int MoveInputStrafeSign = 0;
 
 // ===========================================================================
-// ECLIENT v4.62 (1.21.111) — API POINTERS, now IN THE REPO
+// ASTRAL v4.62 (1.21.111) — API POINTERS, now IN THE REPO
 //
 // Why these are trusted: the same table supplied GetAbilities/GetLayer/
 // SetAbility and the ability-based fly, and its Fields64 block reproduces our
@@ -246,16 +246,16 @@ inline constexpr std::uint64_t ForEachActivePlayer = 0x0CE9B8F4; // GameplayUser
 inline constexpr std::uint64_t HurtTimeField = 0x194;      // Mob::hurtEffects
 
 // ── ability indices for LayeredAbilities::setAbility(index, on) ─────────────
-inline constexpr int AbilityLayerBase = 2;   // the layer E-Client drives
+inline constexpr int AbilityLayerBase = 2;   // the layer Astral drives
 inline constexpr int AbilityFlying = 9;      // in flight right now
 inline constexpr int AbilityMayFly = 10;     // allowed to start flying
 
 // ===========================================================================
-// RECOVERED ECLIENT v4.62 — REFERENCE CONSTANTS (aarch64), not yet wired in
+// RECOVERED ASTRAL v4.62 — REFERENCE CONSTANTS (aarch64), not yet wired in
 // ===========================================================================
-// These are the entries of the recovered E-Client offset table that our profile
+// These are the entries of the recovered Astral offset table that our profile
 // did not already carry. Every symbol we DO share with that table agrees
-// exactly (see docs/ECLIENT_RECOVERED.md), which is why the remainder is worth
+// exactly (see docs/ASTRAL_RECOVERED.md), which is why the remainder is worth
 // keeping: it is the same libminecraftpe.so build, described by someone who had
 // the client running against real servers.
 //
@@ -281,7 +281,7 @@ inline constexpr std::uint64_t InLanGame2 = 0x0E26A234;  // [fn   ] NetherNet::S
 inline constexpr std::uint64_t FastDrop = 0x06358EDC;  // [fn   ] GuiData::_tickItemDrop intertnal float field
 // Corrected by the 1.21.111 table from libHope.so (Discord; durable copy
 // Offsets_1_21_111_libHope.h): 0x76CF618 is Entitlement's vtable slot 4 in the
-// target library, while 0x76CF620 is not a slot address. The E-Client-recovered
+// target library, while 0x76CF620 is not a slot address. The Astral-recovered
 // table had it wrong.
 inline constexpr std::uint64_t UnlockMarket = 0x076CF618;  // [fn   ] Entitlement::isOwned
 inline constexpr std::uint64_t GetMaxPlayers = 0x0E14C3C4;  // [fn   ] AppPlatform::getMaxPlayers

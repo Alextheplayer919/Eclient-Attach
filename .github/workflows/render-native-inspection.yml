@@ -5,10 +5,10 @@ on:
       - tools/inspect-render-candidates.py
       - tools/arm64-callmap.py
       - tests/arm64_callmap_test.py
-      - eclient-adapter/schematic/texture_catalog.cpp
-      - eclient-adapter/schematic/texture_catalog.h
-      - eclient-adapter/schematic/cube_mesh.h
-      - eclient-adapter/schematic/cube_mesh.cpp
+      - astral-adapter/schematic/texture_catalog.cpp
+      - astral-adapter/schematic/texture_catalog.h
+      - astral-adapter/schematic/cube_mesh.h
+      - astral-adapter/schematic/cube_mesh.cpp
       - tests/texture_catalog_apk_test.cpp
       - tests/inspect_render_candidates_test.py
       - .github/workflows/render-native-inspection.yml
@@ -48,9 +48,9 @@ jobs:
                       dest=pathlib.Path(sys.argv[2],*rel.parts);dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(z.read(name))
           PYCODE
           CLANG="$ANDROID_SDK_ROOT/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++"
-          "$CLANG" -std=c++17 -Wall -Wextra -Werror -I "$RUNNER_TEMP/json" -c eclient-adapter/schematic/texture_catalog.cpp -o "$RUNNER_TEMP/texture-catalog-arm64.o"
-          "$CLANG" -std=c++17 -Wall -Wextra -Werror -I "$RUNNER_TEMP/json" -c eclient-adapter/schematic/cube_mesh.cpp -o "$RUNNER_TEMP/cube-mesh-arm64.o"
-          g++ -std=c++17 -Wall -Wextra -Werror -I "$RUNNER_TEMP/json" tests/texture_catalog_apk_test.cpp eclient-adapter/schematic/texture_catalog.cpp eclient-adapter/schematic/cube_mesh.cpp -o "$RUNNER_TEMP/texture-apk-test"
+          "$CLANG" -std=c++17 -Wall -Wextra -Werror -I "$RUNNER_TEMP/json" -c astral-adapter/schematic/texture_catalog.cpp -o "$RUNNER_TEMP/texture-catalog-arm64.o"
+          "$CLANG" -std=c++17 -Wall -Wextra -Werror -I "$RUNNER_TEMP/json" -c astral-adapter/schematic/cube_mesh.cpp -o "$RUNNER_TEMP/cube-mesh-arm64.o"
+          g++ -std=c++17 -Wall -Wextra -Werror -I "$RUNNER_TEMP/json" tests/texture_catalog_apk_test.cpp astral-adapter/schematic/texture_catalog.cpp astral-adapter/schematic/cube_mesh.cpp -o "$RUNNER_TEMP/texture-apk-test"
           "$RUNNER_TEMP/texture-apk-test" "$RUNNER_TEMP/vanilla" | tee "$RUNNER_TEMP/texture-catalog-result.txt"
           python3 - "$RUNNER_TEMP/texture-catalog-result.txt" <<'PYCODE'
           import pathlib,sys

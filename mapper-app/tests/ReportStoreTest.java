@@ -1,4 +1,4 @@
-package com.eclient.mapper;
+package com.astral.mapper;
 import java.io.*;
 import java.nio.file.*;
 public final class ReportStoreTest {

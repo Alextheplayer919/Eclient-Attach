@@ -7,7 +7,7 @@
 #include <chrono>
 #include <thread>
 
-namespace eclient_runtime {
+namespace astral_runtime {
 void LoopbackBridge::start(void* logger) {
     (void)logger;
     if (running_.exchange(true)) return;

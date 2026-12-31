@@ -1,27 +1,27 @@
-# E-Client — Minecraft Bedrock 1.21.111 ARM64
+# Astral — Minecraft Bedrock 1.21.111 ARM64
 
-E-Client is an experimental patched Minecraft APK with an in-process E-Client-based client, a draggable ClickGUI, Fly2, and a separate offline Android mapper. The supported target is the **SHA-256-pinned Android ARM64 1.21.111 APK**, not a generic Minecraft version. The mapper is a separate APK and never replaces Minecraft.
+Astral is an experimental patched Minecraft APK with an in-process Astral client (rebranded and maintained from ZEFF's E-Client source), a draggable panel, Fly2, and a separate offline Android mapper. The supported target is the **SHA-256-pinned Android ARM64 1.21.111 APK**, not a generic Minecraft version. The mapper is a separate APK and never replaces Minecraft.
 
 ## Start here
 
 - [Build, architecture and source guide](docs/BUILD_AND_CODE_GUIDE.md) — prerequisites, exact build commands, signing and code map.
 - [Complete source and archive inventory](docs/SOURCE_REFERENCE.md) — tracked source/configuration and archive members; bundled upstream code is retained as supplied.
-- [Schematic and preview status](eclient-adapter/schematic/README.md) — renderer research, experimental two-block preview and limitations.
-- [Fly2](eclient-adapter/fly/README.md) and [standalone mapper](mapper-app/README.md).
+- [Schematic and preview status](astral-adapter/schematic/README.md) — renderer research, experimental two-block preview and limitations.
+- [Fly2](astral-adapter/fly/README.md) and [standalone mapper](mapper-app/README.md).
 - [Retired combat research](docs/CRYSTAL_AURA_RESEARCH_ARCHIVE.md) — historical research; the current Crystal Aura and Auto Totem use the Gatyo-based implementation. Special music is not included.
 
 ## Build the current client
 
-The [Build experimental E-Client APK workflow](.github/workflows/eclient-experimental.yml) builds the current client and uploads `eclient-experimental-arm64`. It includes Crystal Aura, Auto Totem, Fake Player and the Console. It requires access to the repository's pinned Minecraft input release; the Minecraft APK is **not** included in this checkout. For local setup and signing caveats, see the build guide.
+The [Build experimental Astral APK workflow](.github/workflows/astral-experimental.yml) builds the current client and uploads `astral-experimental-arm64`. It includes Crystal Aura, Auto Totem, Fake player and the Console. It requires access to the repository's pinned Minecraft input release; the Minecraft APK is **not** included in this checkout. For local setup and signing caveats, see the build guide.
 
 ```bash
 export ANDROID_SDK_ROOT=/path/to/android-sdk
 export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
 export PATH="$ANDROID_SDK_ROOT/build-tools/35.0.0:$PATH"
-./tools/build-eclient-apk.sh /path/to/Minecraft-1.21.111-arm64-v8a.apk
+./tools/build-astral-apk.sh /path/to/Minecraft-1.21.111-arm64-v8a.apk
 ```
 
-The resulting APK is `out/eclient-experimental-arm64.apk`. The old `tools/build-and-patch.sh` builds a **different, legacy runtime**; it does not build the current E-Client. The E-Client native staging script also does not produce an installable client.
+The resulting APK is `out/astral-experimental-arm64.apk`. The old `tools/build-and-patch.sh` builds a **different, legacy runtime**; it does not build the current Astral. The Astral native staging script also does not produce an installable client.
 
 ## Status and safety
 

@@ -1,7 +1,7 @@
 #include "modules/ModuleManager.h"
 #include "profile/PatchManager.h"
 
-namespace eclient_runtime::modules {
+namespace astral_runtime::modules {
 
 ModuleManager& ModuleManager::instance() {
     static ModuleManager mgr;
@@ -79,4 +79,4 @@ std::vector<std::string> ModuleManager::patchCoverageAudit() const {
     return problems;
 }
 
-} // namespace eclient_runtime::modules
+} // namespace astral_runtime::modules

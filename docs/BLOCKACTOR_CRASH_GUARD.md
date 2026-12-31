@@ -2,7 +2,7 @@
 
 Port of the user-attached Windows 1.20.51.1 x64 patch
 ("PARCHE ANTI-CRASH BLOCKACTOR / CARTELES / MARCOS", MelodyV2 / libhat / MinHook)
-to the experimental E-Client Android build.
+to the experimental Astral Android build.
 
 ## The Windows bug being fixed
 
@@ -28,9 +28,9 @@ to the experimental E-Client Android build.
 
 ## What this implementation does
 
-`eclient-adapter/blockactor-guard/blockactor_crash_guard.h`, namespace
-`eclient_blockactor_guard`, installed from `hack_thread` right after
-`eclient_pop::InstallHooks()` (and after `eclientValidateTarget()` passes).
+`astral-adapter/blockactor-guard/blockactor_crash_guard.h`, namespace
+`astral_blockactor_guard`, installed from `hack_thread` right after
+`astral_pop::InstallHooks()` (and after `astralValidateTarget()` passes).
 
 1. Installs `SIGSEGV`/`SIGBUS` handlers (`SA_SIGINFO`, chained to the previous
    handler for any fault outside a guarded call; previous handler that returns,
@@ -49,7 +49,7 @@ to the experimental E-Client Android build.
      STP/LDP pair class, or `sub sp, sp, #imm` with Rn=Rd=sp).
    Candidates failing any check are skipped and logged; the rest are hooked.
 4. Crash reports: every recovered fault (and every *unguarded* fault) writes a
-   small txt to `/data/data/<package>/xal/eclient-anticrash/` on-device, named
+   small txt to `/data/data/<package>/xal/astral-anticrash/` on-device, named
    `recovered-<epoch>-<n>.txt` or `unguarded-<epoch>-<n>.txt`. Contents: time,
    thread id, signal/si_code, fault address, fault PC, the offset of the PC
    within `libminecraftpe.so` (directly searchable in
@@ -111,9 +111,9 @@ prologues ≥ 800 B):
 
 ## Build and test wiring
 
-- `tools/prepare-eclient-adapter.py` copies the header into the JNI build and
-  includes it from `main.cpp`; `eclient_blockactor_guard::InstallHooks()` is
-  injected immediately after `eclient_pop::InstallHooks();` inside
+- `tools/prepare-astral-adapter.py` copies the header into the JNI build and
+  includes it from `main.cpp`; `astral_blockactor_guard::InstallHooks()` is
+  injected immediately after `astral_pop::InstallHooks();` inside
   `hack_thread`, behind the same target-validation gate.
 - Host test: `tests/blockactor_crash_guard_test.cpp` covers the guard core
   (argument forwarding, fault recovery at `NULL+0x10`, nested guards, depth
@@ -126,7 +126,7 @@ prologues ≥ 800 B):
 ## Crash reports
 
 When a fault is recovered in-game, send the newest
-`recovered-*.txt` together with `adb logcat -s EClient`. When the game dies
+`recovered-*.txt` together with `adb logcat -s Astral`. When the game dies
 outright, send the newest `unguarded-*.txt` instead — it carries the fault PC;
 subtracting the `libminecraftpe.so` load base and searching the INTERNALCPP
 export identifies the crashing function in one step. A stock tombstone (if one
@@ -140,6 +140,6 @@ was captured) still helps confirm the path.
    `[AntiCrash] block-actor render guard hooked N renderer(s)` with N>0).
 3. Open the previously crashing world; the game should stay up and log
    `[AntiCrash] recovered from render fault in <Name> …` (rate-limited), and a
-   `recovered-*.txt` report should appear in `/data/data/com.mojang.minecraftpe/xal/eclient-anticrash/`.
-4. If N>0 is never logged or everything is rejected, capture `adb logcat -s EClient`
+   `recovered-*.txt` report should appear in `/data/data/com.mojang.minecraftpe/xal/astral-anticrash/`.
+4. If N>0 is never logged or everything is rejected, capture `adb logcat -s Astral`
    — the install-time checks will say which candidate failed and why.

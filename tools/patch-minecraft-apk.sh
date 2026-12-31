@@ -3,13 +3,13 @@
 set -euo pipefail
 
 # ============================================================
-# E-CLIENT APK PATCHER
+# ASTRAL APK PATCHER
 # Minecraft Bedrock 1.21.111 ARM64
 #
 # Arguments:
 #
 #   $1 = original Minecraft APK
-#   $2 = E-Client native host library
+#   $2 = Astral native host library
 #   $3 = output patched APK
 #
 # ============================================================
@@ -18,23 +18,23 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 INPUT_APK="${1:-}"
 HOST_SO="${2:-}"
-OUTPUT_APK="${3:-$ROOT/out/eclient-minecraft-1.21.111-arm64.apk}"
+OUTPUT_APK="${3:-$ROOT/out/astral-minecraft-1.21.111-arm64.apk}"
 
 EXPECTED_SHA256="69f6584c000a4ec80ff8c4790f43d80b3e2ee67788842fdd39fd5be70fdb3d59"
 
 WORK="$ROOT/.patch-work"
 DECODED="$WORK/mc"
 
-BUILT_APK="$WORK/eclient-unsigned.apk"
-ALIGNED_APK="$WORK/eclient-aligned.apk"
+BUILT_APK="$WORK/astral-unsigned.apk"
+ALIGNED_APK="$WORK/astral-aligned.apk"
 
-LOADER_SOURCE="${ECLIENT_LOADER_SOURCE:-$ROOT/tools/minecraft-host-loader.smali}"
+LOADER_SOURCE="${ASTRAL_LOADER_SOURCE:-$ROOT/tools/minecraft-host-loader.smali}"
 
-LOADER_CLASS="com.eclient.host.EClientLoaderProvider"
-LOADER_AUTHORITY="com.eclient.eclientloader"
+LOADER_CLASS="com.astral.host.AstralLoaderProvider"
+LOADER_AUTHORITY="com.astral.astralloader"
 
 echo "=========================================="
-echo " E-CLIENT APK PATCHER"
+echo " ASTRAL APK PATCHER"
 echo " Minecraft Bedrock 1.21.111 ARM64"
 echo "=========================================="
 echo
@@ -47,7 +47,7 @@ if [[ -z "$INPUT_APK" ]]; then
     echo "ERROR: Missing input APK."
     echo
     echo "Usage:"
-    echo "  $0 <minecraft.apk> <libeclient_host.so> <output.apk>"
+    echo "  $0 <minecraft.apk> <libastral_host.so> <output.apk>"
     exit 1
 fi
 
@@ -55,7 +55,7 @@ if [[ -z "$HOST_SO" ]]; then
     echo "ERROR: Missing native host library."
     echo
     echo "Usage:"
-    echo "  $0 <minecraft.apk> <libeclient_host.so> <output.apk>"
+    echo "  $0 <minecraft.apk> <libastral_host.so> <output.apk>"
     exit 1
 fi
 
@@ -131,7 +131,7 @@ echo
 # 3. Verify native library
 # ============================================================
 
-echo "[3/11] Checking E-Client native library..."
+echo "[3/11] Checking Astral native library..."
 
 HOST_INFO="$(file "$HOST_SO")"
 
@@ -235,18 +235,18 @@ echo
 # Install loader
 # ============================================================
 
-echo "Installing E-Client loader..."
+echo "Installing Astral loader..."
 
-LOADER_DIR="$DECODED/smali/com/eclient/host"
+LOADER_DIR="$DECODED/smali/com/astral/host"
 
 mkdir -p "$LOADER_DIR"
 
 cp \
     "$LOADER_SOURCE" \
-    "$LOADER_DIR/EClientLoaderProvider.smali"
+    "$LOADER_DIR/AstralLoaderProvider.smali"
 
 echo "Loader installed:"
-echo "$LOADER_DIR/EClientLoaderProvider.smali"
+echo "$LOADER_DIR/AstralLoaderProvider.smali"
 echo
 
 # ============================================================
@@ -261,13 +261,13 @@ mkdir -p "$NATIVE_DIR"
 
 cp \
     "$HOST_SO" \
-    "$NATIVE_DIR/libeclient_host.so"
+    "$NATIVE_DIR/libastral_host.so"
 
 chmod 0644 \
-    "$NATIVE_DIR/libeclient_host.so"
+    "$NATIVE_DIR/libastral_host.so"
 
 echo "Native library installed:"
-echo "$NATIVE_DIR/libeclient_host.so"
+echo "$NATIVE_DIR/libastral_host.so"
 echo
 
 # ============================================================
@@ -313,8 +313,8 @@ authority_attr = f"{{{ANDROID_NS}}}authorities"
 exported_attr = f"{{{ANDROID_NS}}}exported"
 init_order_attr = f"{{{ANDROID_NS}}}initOrder"
 
-provider_name = "com.eclient.host.EClientLoaderProvider"
-provider_authority = "com.eclient.eclientloader"
+provider_name = "com.astral.host.AstralLoaderProvider"
+provider_authority = "com.astral.astralloader"
 
 provider = None
 
@@ -353,7 +353,7 @@ tree.write(
     xml_declaration=True
 )
 
-print("E-Client loader provider added successfully.")
+print("Astral loader provider added successfully.")
 print(f"Provider: {provider_name}")
 print(f"Authority: {provider_authority}")
 PY
@@ -366,22 +366,22 @@ echo
 
 echo "Verifying loader installation..."
 
-if [[ ! -f "$LOADER_DIR/EClientLoaderProvider.smali" ]]; then
+if [[ ! -f "$LOADER_DIR/AstralLoaderProvider.smali" ]]; then
     echo "ERROR: Loader installation failed."
     exit 1
 fi
 
 grep -q \
     'Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V' \
-    "$LOADER_DIR/EClientLoaderProvider.smali" || {
+    "$LOADER_DIR/AstralLoaderProvider.smali" || {
         echo "ERROR: Loader does not call System.loadLibrary."
         exit 1
     }
 
 grep -q \
-    'const-string v0, "eclient_host"' \
-    "$LOADER_DIR/EClientLoaderProvider.smali" || {
-        echo "ERROR: Loader does not load eclient_host."
+    'const-string v0, "astral_host"' \
+    "$LOADER_DIR/AstralLoaderProvider.smali" || {
+        echo "ERROR: Loader does not load astral_host."
         exit 1
     }
 
@@ -417,10 +417,10 @@ name_attr = f"{{{ANDROID_NS}}}name"
 authority_attr = f"{{{ANDROID_NS}}}authorities"
 
 expected_name = \
-    "com.eclient.host.EClientLoaderProvider"
+    "com.astral.host.AstralLoaderProvider"
 
 expected_authority = \
-    "com.eclient.eclientloader"
+    "com.astral.astralloader"
 
 found = False
 
@@ -436,12 +436,30 @@ for provider in application.findall("provider"):
 
 if not found:
     raise RuntimeError(
-        "E-Client ContentProvider was not found"
+        "Astral ContentProvider was not found"
         " in AndroidManifest.xml"
     )
 
 print("Manifest provider verified.")
 PY
+
+echo
+
+# ============================================================
+# 6.5. Inject custom sounds (no-op when astral-adapter/sounds has no .ogg)
+# ============================================================
+
+echo "Injecting custom sounds (if any)..."
+
+ASTRAL_SOUNDS_DIR="${ASTRAL_SOUNDS_DIR:-$ROOT/astral-adapter/sounds}"
+
+if ! python3 \
+    "$ROOT/tools/inject-astral-sounds.py" \
+    "$DECODED" \
+    "$ASTRAL_SOUNDS_DIR"; then
+    echo "ERROR: custom sound injection failed."
+    exit 1
+fi
 
 echo
 
@@ -469,9 +487,9 @@ echo
 
 # Optional adapter dex, appended before zipalign and signing. Never overwrite a
 # Minecraft dex entry; Android loads all classesN.dex files automatically.
-if [[ -n "${ECLIENT_EXTRA_DEX:-}" ]]; then
-    test -s "$ECLIENT_EXTRA_DEX"
-    python3 - "$BUILT_APK" "$ECLIENT_EXTRA_DEX" <<'PYDEX'
+if [[ -n "${ASTRAL_EXTRA_DEX:-}" ]]; then
+    test -s "$ASTRAL_EXTRA_DEX"
+    python3 - "$BUILT_APK" "$ASTRAL_EXTRA_DEX" <<'PYDEX'
 import re, sys, zipfile
 apk, dex = sys.argv[1:]
 with zipfile.ZipFile(apk, 'a', allowZip64=True) as z:
@@ -522,9 +540,9 @@ echo
 echo "Checking native library inside APK..."
 
 if ! unzip -l "$BUILT_APK" | grep -q \
-    'lib/arm64-v8a/libeclient_host.so'; then
+    'lib/arm64-v8a/libastral_host.so'; then
 
-    echo "ERROR: libeclient_host.so missing from APK."
+    echo "ERROR: libastral_host.so missing from APK."
     exit 1
 fi
 
@@ -537,7 +555,7 @@ echo
 
 echo "[9/11] Preparing signing key..."
 
-KEYSTORE="$WORK/eclient-debug.keystore"
+KEYSTORE="$WORK/astral-debug.keystore"
 
 if [[ ! -f "$KEYSTORE" ]]; then
 
@@ -642,7 +660,7 @@ apk = sys.argv[1]
 
 required = [
     "resources.arsc",
-    "lib/arm64-v8a/libeclient_host.so",
+    "lib/arm64-v8a/libastral_host.so",
 ]
 
 with zipfile.ZipFile(apk, "r") as z:
@@ -677,7 +695,7 @@ FINAL_SHA256="$(
 )"
 
 echo "=========================================="
-echo " E-CLIENT APK BUILD COMPLETE"
+echo " ASTRAL APK BUILD COMPLETE"
 echo "=========================================="
 echo
 echo "Output:"
@@ -693,7 +711,7 @@ echo "Target:"
 echo "Minecraft Bedrock 1.21.111 ARM64"
 echo
 echo "Native:"
-echo "libeclient_host.so"
+echo "libastral_host.so"
 echo
 echo "Loader:"
 echo "$LOADER_CLASS"

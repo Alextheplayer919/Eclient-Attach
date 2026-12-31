@@ -21,9 +21,9 @@
 #include "modules/ModuleManager.h"
 #include "modules/GameplayModules.h"
 
-namespace eclient_runtime::host::InGameGui {
+namespace astral_runtime::host::InGameGui {
 namespace {
-constexpr const char* TAG = "EClientGui";
+constexpr const char* TAG = "AstralGui";
 std::mutex g_mutex;
 std::atomic_bool g_ready{false};
 std::atomic_bool g_imguiReady{false};
@@ -51,10 +51,10 @@ ImVec2 g_lastWindowPos{0, 0};
 ImVec2 g_lastWindowSize{0, 0};
 
 void drawModuleList() {
-    auto& mgr = eclient_runtime::modules::ModuleManager::instance();
+    auto& mgr = astral_runtime::modules::ModuleManager::instance();
     const auto& modules = mgr.all();
     static const char* kOrder[] = {"Combat", "Movement", "Visual", "Player", "Misc"};
-    std::unordered_map<std::string, std::vector<const eclient_runtime::modules::ModuleState*>> byCat;
+    std::unordered_map<std::string, std::vector<const astral_runtime::modules::ModuleState*>> byCat;
     for (const auto& m : modules) {
         const std::string cat = m.category.empty() ? "Misc" : m.category;
         byCat[cat].push_back(&m);
@@ -75,34 +75,34 @@ void drawModuleList() {
                         enabled = module->enabled;
                     }
                 }
-                // ── FlyX sliders (E-Client-style factors 0.1-2.0) ──────────────────
+                // ── FlyX sliders (Astral-style factors 0.1-2.0) ──────────────────
                 if (module->name == "FlyX" && enabled) {
-                    float h = eclient_runtime::modules::gameplay::getFlyXUpH();
-                    float v = eclient_runtime::modules::gameplay::getFlyXUpV();
+                    float h = astral_runtime::modules::gameplay::getFlyXUpH();
+                    float v = astral_runtime::modules::gameplay::getFlyXUpV();
                     ImGui::Indent(12);
-                    if (ImGui::SliderFloat("Up H Factor##FlyX", &h, 0.1f, 2.0f, "%.2fx")) eclient_runtime::modules::gameplay::setFlyXUpH(h);
-                    if (ImGui::SliderFloat("Up V Factor##FlyX", &v, 0.1f, 2.0f, "%.2fx")) eclient_runtime::modules::gameplay::setFlyXUpV(v);
+                    if (ImGui::SliderFloat("Up H Factor##FlyX", &h, 0.1f, 2.0f, "%.2fx")) astral_runtime::modules::gameplay::setFlyXUpH(h);
+                    if (ImGui::SliderFloat("Up V Factor##FlyX", &v, 0.1f, 2.0f, "%.2fx")) astral_runtime::modules::gameplay::setFlyXUpV(v);
                     ImGui::Unindent(12);
                 }
-                // ── KillAura full settings (E-Client v4.62) ──────────────────────
+                // ── KillAura full settings (Astral v4.62) ──────────────────────
                 if (module->name == "KillAura" && enabled) {
                     ImGui::Indent(12);
-                    float kr = eclient_runtime::modules::gameplay::getKillRange();
-                    float rr = eclient_runtime::modules::gameplay::getRotationsRange();
-                    if (ImGui::SliderFloat("Kill Range##KA", &kr, 1.0f, 10.0f, "%.1f")) eclient_runtime::modules::gameplay::setKillRange(kr);
-                    if (ImGui::SliderFloat("Rotations Range##KA", &rr, 1.0f, 15.0f, "%.1f")) eclient_runtime::modules::gameplay::setRotationsRange(rr);
-                    int at = eclient_runtime::modules::gameplay::getAuraType();
+                    float kr = astral_runtime::modules::gameplay::getKillRange();
+                    float rr = astral_runtime::modules::gameplay::getRotationsRange();
+                    if (ImGui::SliderFloat("Kill Range##KA", &kr, 1.0f, 10.0f, "%.1f")) astral_runtime::modules::gameplay::setKillRange(kr);
+                    if (ImGui::SliderFloat("Rotations Range##KA", &rr, 1.0f, 15.0f, "%.1f")) astral_runtime::modules::gameplay::setRotationsRange(rr);
+                    int at = astral_runtime::modules::gameplay::getAuraType();
                     const char* auraNames[] = {"Single","Nearest","Multi"};
-                    if (ImGui::Combo("Aura Type##KA", &at, auraNames, 3)) eclient_runtime::modules::gameplay::setAuraType(at);
-                    int kd = eclient_runtime::modules::gameplay::getMaxKillTick();
-                    if (ImGui::SliderInt("Kill Delay##KA", &kd, 1, 20)) eclient_runtime::modules::gameplay::setMaxKillTick(kd);
-                    bool sw = eclient_runtime::modules::gameplay::getSwing();
-                    if (ImGui::Checkbox("Swing##KA", &sw)) eclient_runtime::modules::gameplay::setSwing(sw);
-                    bool ro = eclient_runtime::modules::gameplay::getRotations();
-                    if (ImGui::Checkbox("Rotations##KA", &ro)) eclient_runtime::modules::gameplay::setRotations(ro);
+                    if (ImGui::Combo("Aura Type##KA", &at, auraNames, 3)) astral_runtime::modules::gameplay::setAuraType(at);
+                    int kd = astral_runtime::modules::gameplay::getMaxKillTick();
+                    if (ImGui::SliderInt("Kill Delay##KA", &kd, 1, 20)) astral_runtime::modules::gameplay::setMaxKillTick(kd);
+                    bool sw = astral_runtime::modules::gameplay::getSwing();
+                    if (ImGui::Checkbox("Swing##KA", &sw)) astral_runtime::modules::gameplay::setSwing(sw);
+                    bool ro = astral_runtime::modules::gameplay::getRotations();
+                    if (ImGui::Checkbox("Rotations##KA", &ro)) astral_runtime::modules::gameplay::setRotations(ro);
                     ImGui::SameLine();
-                    bool hc = eclient_runtime::modules::gameplay::getHurtCheck();
-                    if (ImGui::Checkbox("HurtCheck##KA", &hc)) eclient_runtime::modules::gameplay::setHurtCheck(hc);
+                    bool hc = astral_runtime::modules::gameplay::getHurtCheck();
+                    if (ImGui::Checkbox("HurtCheck##KA", &hc)) astral_runtime::modules::gameplay::setHurtCheck(hc);
                     ImGui::TextDisabled("TargetLock is separate module (Combat)");
                     ImGui::Unindent(12);
                 }
@@ -203,7 +203,7 @@ EGLBoolean hookedSwap(EGLDisplay display, EGLSurface surface) {
 
         // Use a single window that we manually collapse: header is always visible
         bool windowOpen = true;
-        if (ImGui::Begin("E-Client 1.21.111", &windowOpen, flags)) {
+        if (ImGui::Begin("Astral 1.21.111", &windowOpen, flags)) {
             {
                 std::lock_guard lock(g_rectMutex);
                 g_lastWindowPos = ImGui::GetWindowPos();
@@ -220,7 +220,7 @@ EGLBoolean hookedSwap(EGLDisplay display, EGLSurface surface) {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0,0,0,0));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.20f, 0.20f, 0.22f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.25f, 0.25f, 0.27f, 1.0f));
-            std::string headerLabel = collapsed ? "E-Client 1.21.111  [+]##hdr" : "E-Client 1.21.111  [-]##hdr";
+            std::string headerLabel = collapsed ? "Astral 1.21.111  [+]##hdr" : "Astral 1.21.111  [-]##hdr";
             // Header button spans full width minus close
             if (ImGui::Button(headerLabel.c_str(), ImVec2(-1, 0))) {
                 g_collapsed.store(!collapsed);
@@ -228,7 +228,7 @@ EGLBoolean hookedSwap(EGLDisplay display, EGLSurface surface) {
             ImGui::PopStyleColor(3);
 
             if (!collapsed) {
-                const auto bridge = eclient_runtime::GameBridge::instance().snapshot();
+                const auto bridge = astral_runtime::GameBridge::instance().snapshot();
                 ImGui::Text("Minecraft: %s", bridge.libraryLoaded ? "YES" : "NO");
                 ImGui::Text("Build: %s", bridge.buildId.empty() ? "unknown" : bridge.buildId.c_str());
                 ImGui::TextDisabled("Tap header to minimize | drag scrollbar to scroll");
@@ -332,4 +332,4 @@ void shutdown() {
     }
 }
 
-} // namespace eclient_runtime::host::InGameGui
+} // namespace astral_runtime::host::InGameGui

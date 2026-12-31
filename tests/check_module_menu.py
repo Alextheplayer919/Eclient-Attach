@@ -9,51 +9,52 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 archive = root / 'EClient_ImGui_1.21.111.zip'
 prefix = 'EClient_ImGui/app/src/main/jni/'
-menu = (root / 'eclient-adapter/menu/module_menu.h').read_text()
+menu = (root / 'astral-adapter/menu/module_menu.h').read_text()
 with tempfile.TemporaryDirectory() as tmp:
     with zipfile.ZipFile(archive) as z:
         for name in z.namelist():
             if name.startswith(prefix): z.extract(name, tmp)
         upstream = z.read(prefix + 'menu.h').decode()
     jni = Path(tmp) / prefix
-    subprocess.run([sys.executable, str(root / 'tools/prepare-eclient-adapter.py'), str(jni)], check=True)
+    subprocess.run([sys.executable, str(root / 'tools/prepare-astral-adapter.py'), str(jni)], check=True)
     transformed = (jni / 'menu.h').read_text()
     main = (jni / 'main.cpp').read_text()
-    assert 'eclient_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource)' in main
-    assert 'eclient_gatyo_aura::applyPacket(a1)' in main
-    assert 'eclient_module_menu::drawShortcuts()' in main
+    assert 'astral_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource)' in main
+    assert 'astral_gatyo_aura::applyPacket(a1)' in main
+    assert 'astral_module_menu::drawShortcuts()' in main
     assert 'Java_com_mojang_minecraftpe_platforms_Platform2_getShortcutRects' in main
     assert 'Gatyo KillAura' in menu and 'Shortcuts' in menu
     # Each resize starts from the current context's base style, not a static
     # first-use flag or already scaled sizes.
-    assert 'eclientBaseStyle = ImGui::GetStyle();' in main
-    assert 'style = eclientBaseStyle;' in main
-    assert 'style.ScaleAllSizes(scaleGlobal * 3.5f * eclientGuiScale)' in main
-    assert 'eclientAppliedGuiScale != eclientGuiScale' in main
+    assert 'astralBaseStyle = ImGui::GetStyle();' in main
+    assert 'style = astralBaseStyle;' in main
+    assert 'style.ScaleAllSizes(scaleGlobal * 3.5f * astralGuiScale)' in main
+    assert 'astralAppliedGuiScale != astralGuiScale' in main
     generated_menu = (jni / 'module_menu.h').read_text()
-    assert 'ClickGUI scale' in generated_menu and 'Reset GUI scale' in generated_menu
-    assert 'eclient_clickgui::draw()' in transformed
-    assert 'eclient_arraylist::draw()' in transformed
+    assert 'GUI scale' in generated_menu and 'Reset GUI scale' in generated_menu
+    assert 'astral_panel::draw()' in transformed
+    assert 'astral_arraylist::draw()' in transformed
     assert 'std::max(style.ScrollbarSize, 18.0f)' in main
-    assert 'const eclient::compat::PlacementArgs args{a0,a1,a2,a3,a4,a5,a6}' in main
-    assert 'eclient_combat_lab::placementExperiment(old_GameMode_FastBridge, args)' in main
+    assert 'const astral::compat::PlacementArgs args{a0,a1,a2,a3,a4,a5,a6}' in main
+    assert 'astral_combat_lab::placementExperiment(old_GameMode_FastBridge, args)' in main
     combat_row = generated_menu.split('static Module combat[] = {', 1)[1].split('};', 1)[0]
-    assert combat_row.startswith('{"Crystal Aura",nullptr,CRYSTAL_AURA_TEST}')
-    assert '{"Auto Totem",nullptr,AUTO_TOTEM_TEST}' in combat_row
-    assert 'eclient_gatyo::crystalUI()' in generated_menu
-    assert '#define ECLIENT_COMBAT_LAB 1' in main
-    assert 'Combat Console' in generated_menu
-    assert 'eclient_combat_lab::drawConsole' in generated_menu
+    assert combat_row.startswith('{"Crystal Aura",nullptr,CRYSTAL_AURA}')
+    assert '{"Auto Totem",nullptr,AUTO_TOTEM}' in combat_row
+    assert 'astral_gatyo_aura::crystalUI()' in generated_menu
+    assert 'astral_gatyo_aura::crystalXUI()' in generated_menu
+    assert '#define ASTRAL_COMBAT_LAB 1' in main
+    assert 'Combat Console' not in generated_menu
+    assert 'COMBAT_CONSOLE' not in generated_menu
     assert 'int (*old_GameMode_FastBridge)(int a1' not in main
     # Old test clutter remains absent from the base module menu.
     for removed in ('Practice target', 'Crystal break test', 'Inventory swap trace'):
         assert removed not in menu, removed
-    for removed in ('eclient_crystal_aura', 'eclient_practice_target', 'eclient_crystal_break_test',
-                    'eclient_combat_diagnostics', 'eclientSwapConstructor', 'eclientRequestAction', 'setCombatLogPath', 'SpecialMusic'):
+    for removed in ('astral_crystal_aura', 'astral_practice_target', 'astral_crystal_break_test',
+                    'astral_combat_diagnostics', 'astralSwapConstructor', 'astralRequestAction', 'setCombatLogPath', 'SpecialMusic'):
         assert removed not in main, removed
     assert (jni / 'placement_forward.h').exists()
     assert (jni / 'preview_adapter.h').exists()
-    assert 'eclient_preview::draw(draw_list, CameraPos, currentFov, currentViewMatrix)' in transformed
+    assert 'astral_preview::draw(draw_list, CameraPos, currentFov, currentViewMatrix)' in transformed
     assert 'setPreviewAssets' in main
     assert 'cube_mesh.cpp' in (jni / 'Android.mk').read_text()
     assert 'texture_catalog.cpp' in (jni / 'Android.mk').read_text()
@@ -63,17 +64,50 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'static bool isLoaded' not in resize
     assert 'ImGui::PopItemWidth();' in generated_menu
     assert generated_menu.count('Based on E-Client source code by ZEFF.') == 1
-    overlay = (root / 'eclient-adapter/java/com/eclient/host/EClientOverlay.java').read_text()
+    assert 'Pop Sound' in generated_menu
+    assert 'astral_popsound::PlayPop()' in generated_menu
+    assert '"poof","lolz"' in generated_menu or '"poof"' in generated_menu
+    variables = (jni / 'variables.h').read_text()
+    assert 'bool popSound = true;' in variables
+    assert 'int popSoundVariant = 0;' in variables
+    assert 'cfg["popSound"] = popSound;' in variables
+    assert 'popSoundVariant = ImClamp(cfg.value("popSoundVariant", popSoundVariant), 0, 1);' in variables
+    assert 'astral_popsound::OnJNIOnLoad(vm, env);' in main
+    assert '#include "pop_sound.h"' in main
+    assert (jni / 'pop_sound.h').exists()
+    pop_hook = (root / 'astral-adapter/gatyo-modules/gatyo_pop.h').read_text()
+    assert 'WIHK KillAura' in menu and 'WIHK_AURA' in menu
+    assert 'wihk_aura.h' in main or 'wihk_aura.h' in transformed
+    assert 'astral_wihk_aura::tick(' in main
+    assert 'astral_wihk_aura::applyPacket(a1);' in main
+    assert 'astral_wihk_aura::applyLocal((LocalPlayer*)thiz);' in main
+    assert 'astral_wihk_aura::drawRing(' in transformed
+    assert (jni / 'wihk_aura.h').exists()
+    assert 'AcNoteItemUse((void*)a1);' in main
+    swallow = 'if (totemSound && astral_popsound::Enabled())'
+    assert pop_hook.count(swallow) == 1
+    # The vanilla handler must only run as the fallback, after the swallow branch.
+    assert pop_hook.index(swallow) < pop_hook.rindex('old_HandleLevelEvent(handler, source, packet);')
+    assert 'false' not in pop_hook.split(swallow, 1)[1].split('old_HandleLevelEvent', 1)[0]  # no bypass inside the swallow branch
+    overlay = (root / 'astral-adapter/java/com/astral/host/AstralOverlay.java').read_text()
+    assert 'AstralSound.init(app)' in overlay
+    astral_sound = (root / 'astral-adapter/java/com/astral/host/AstralSound.java').read_text()
+    assert 'astral_sounds/poof.ogg' in astral_sound and 'astral_sounds/lolz.wav' in astral_sound
+    injector = (root / 'tools/inject-astral-sounds.py').read_text()
+    assert 'astral_sounds' in injector and 'poof.ogg' in injector and 'lolz.wav' in injector
+    assert (root / 'astral-adapter/sounds/poof.ogg').exists()
+    assert (root / 'astral-adapter/sounds/lolz.wav').exists()
+    overlay = (root / 'astral-adapter/java/com/astral/host/AstralOverlay.java').read_text()
     assert 'E-Client source code by ZEFF' not in overlay
     assert 'switch (pageId)' not in transformed
     assert 'case 8:' not in transformed
-    assert (jni / 'clickgui.h').exists() and (jni / 'arraylist.h').exists() and (jni / 'hud_extras.h').exists()
-    assert 'eclient_clickgui::draw()' in transformed and 'hud_extras.h' in (jni / 'menu_utils.h').read_text()
-    assert 'eclient_hud_extras::drawHud()' in transformed
-    assert 'eclient_hud_extras::drawWorldMarks' in transformed
-    assert 'eclient_hud_extras::noteTick()' in main
+    assert (jni / 'astral_config.h').exists() and (jni / 'astral_theme_gatyo.h').exists() and (jni / 'panel_gatyo.h').exists() and (jni / 'arraylist.h').exists() and (jni / 'hud_extras.h').exists()
+    assert 'astral_panel::draw()' in transformed and 'hud_extras.h' in (jni / 'menu_utils.h').read_text()
+    assert 'astral_hud_extras::drawHud()' in transformed
+    assert 'astral_hud_extras::drawWorldMarks' in transformed
+    assert 'astral_hud_extras::noteTick()' in main
     assert 'static Module hud[]' in menu and 'LIST(7,hud)' in menu
-    assert 'eclient_item_counter::draw()' in transformed
+    assert 'astral_item_counter::draw()' in transformed
     for added in ('Watermark', 'FPS Graph', 'Target HUD', 'Item Counter', 'Info Panel', 'Session HUD', 'Decimal coords',
                   'Waypoints', 'ESP Health Bar', 'ESP Health Gradient', 'Tracer Gradient', 'Unlimited FOV',
                   'Notifications', 'UI Animations', 'Lock Buttons'):

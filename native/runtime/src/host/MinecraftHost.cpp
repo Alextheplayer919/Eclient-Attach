@@ -16,11 +16,11 @@
 #include "../modules/GameplayModules.h"
 #include "../modules/ModuleManager.h"
 
-namespace eclient_runtime::host {
+namespace astral_runtime::host {
 namespace {
 
 constexpr const char* TAG =
-    "EClientHost";
+    "AstralHost";
 
 constexpr const char* TARGET =
     "libminecraftpe.so";
@@ -202,7 +202,7 @@ bool MinecraftHost::installRenderHook() {
         return false;
     }
 
-    if (!eclient_runtime::input::initialize()) {
+    if (!astral_runtime::input::initialize()) {
 
         __android_log_print(
             ANDROID_LOG_WARN,
@@ -216,7 +216,7 @@ bool MinecraftHost::installRenderHook() {
     snapshot_.renderHookReady = true;
 
     snapshot_.status =
-        "E-Client host initialized inside Minecraft process";
+        "Astral host initialized inside Minecraft process";
 
     return true;
 }
@@ -263,7 +263,7 @@ void MinecraftHost::bootstrapLoop() {
             continue;
         }
 
-        if (!eclient_runtime::profile::PatchManager::instance().initialize()) {
+        if (!astral_runtime::profile::PatchManager::instance().initialize()) {
 
             updateStatus(
                 "1.21.111 runtime found, but patch profile validation failed");
@@ -276,13 +276,13 @@ void MinecraftHost::bootstrapLoop() {
 
         // Wiring audit: Minecraft progress — detect modules that claim memoryBacked
         // with no patch profile. Kept from r28 Minecraft work.
-        for (const auto& problem : eclient_runtime::modules::ModuleManager::instance()
+        for (const auto& problem : astral_runtime::modules::ModuleManager::instance()
                                        .patchCoverageAudit()) {
-            __android_log_print(ANDROID_LOG_ERROR, "EClientPatches",
+            __android_log_print(ANDROID_LOG_ERROR, "AstralPatches",
                 "patch coverage problem — %s", problem.c_str());
         }
 
-        if (!eclient_runtime::modules::gameplay::initialize()) {
+        if (!astral_runtime::modules::gameplay::initialize()) {
 
             updateStatus(
                 "1.21.111 patch profile ready, gameplay hook installation failed");
@@ -298,7 +298,7 @@ void MinecraftHost::bootstrapLoop() {
             __android_log_print(
                 ANDROID_LOG_INFO,
                 TAG,
-                "E-Client 1.21.111 in-game host ready");
+                "Astral 1.21.111 in-game host ready");
 
             return;
         }
@@ -311,4 +311,4 @@ void MinecraftHost::bootstrapLoop() {
     }
 }
 
-} // namespace eclient_runtime::host
+} // namespace astral_runtime::host

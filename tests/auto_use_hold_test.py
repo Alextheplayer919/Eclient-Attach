@@ -1,6 +1,6 @@
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-s=(root/'eclient-adapter/automation/auto_use.h').read_text()
+s=(root/'astral-adapter/automation/auto_use.h').read_text()
 assert 'if(blockRelease.load() && game==heldGame.load())' in s
 assert s.index('blockRelease.store(false);heldGame.store(nullptr);\n    unsigned blocked') < s.index('attempting release after cancellation/timeout')
 assert 'blockRelease.store(false);heldGame.store(nullptr);traceGame.store(nullptr)' in s

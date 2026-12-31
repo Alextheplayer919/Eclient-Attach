@@ -1,4 +1,4 @@
-package com.eclient.mapper;
+package com.astral.mapper;
 import java.io.File;
 public final class MapperCli {
     public static void main(String[] args) throws Exception {

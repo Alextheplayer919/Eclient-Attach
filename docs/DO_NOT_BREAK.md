@@ -1,4 +1,4 @@
-# DO-NOT-BREAK contract — E-Client 1.21.111 attach runtime
+# DO-NOT-BREAK contract — Astral 1.21.111 attach runtime
 
 This runtime works. Changes are allowed only with full understanding of the
 delicate chain below. Baseline (known-good, straight from the shipped zip):
@@ -7,14 +7,14 @@ commit `082d9cf`.
 ## The boot chain (order matters)
 
 1. APK install → Android instantiates **ContentProviders before
-   `Application.onCreate`** → `com.eclient.host.EClientLoaderProvider.<clinit>`
-   runs `System.loadLibrary("eclient_host")`.
+   `Application.onCreate`** → `com.astral.host.AstralLoaderProvider.<clinit>`
+   runs `System.loadLibrary("astral_host")`.
 2. `JNI_OnLoad` (`src/host/JniBootstrap.cpp`) stores the `JavaVM*` for the GUI
    and starts `MinecraftHost::bootstrapLoop`.
 2b. The provider's `onCreate` (smali) registers activity-lifecycle callbacks;
     `onActivityResumed` then calls, in order: `nativeTouchReady()`,
-    `ModuleRegistry.init()`, `EClientUi.attach(activity)`.
-    **r25: `EClientTouchListener` is NOT INSTALLED any more.** It used to sit on
+    `ModuleRegistry.init()`, `AstralUi.attach(activity)`.
+    **r25: `AstralTouchListener` is NOT INSTALLED any more.** It used to sit on
     the decor view, i.e. inside the game's own input dispatch path; the Views
     overlay now owns its touches through its own `WindowManager` sub-windows, so
     nothing of ours belongs in that path. The listener smali file and the
@@ -47,7 +47,7 @@ returns without installing the swap hook, so none of the ImGui code below runs.*
 - Three independent proof-of-life signals must stay: the native toast (fired once
   from `nativeTouchReady`), the Kotlin toast, and the chip label with the strategy
   + heartbeat. They localise a fault to native / dex / window layer in one glance.
-- The log file (`Download/EClient/eclient_ui_*.txt`) is part of the product, not
+- The log file (`Download/Astral/astral_ui_*.txt`) is part of the product, not
   debug leftovers: it is how a device-only failure gets diagnosed without adb.
 
 ## PvP Bot invariants (r27)
@@ -119,7 +119,7 @@ returns without installing the swap hook, so none of the ImGui code below runs.*
   MATCH_PARENT**. That is the entire fix for "the game ignores input once the menu
   is open": a leaked panel can only ever eat its own ~320dp rectangle, never the
   screen.
-- `EClientUi.attach()` **always rebuilds** — no early return. The framework tears
+- `AstralUi.attach()` **always rebuilds** — no early return. The framework tears
   sub-windows down on pause/rotation; holding stale Java references across that is
   how the overlay both vanished *and* kept swallowing game input.
 - Close paths are explicit (✕ / chip / long-press panic). There is deliberately
@@ -162,8 +162,8 @@ It is additive: the game boots and plays exactly as before with it disabled.
    The agent speaks semantics (`attack`, `setRotation`, `setInput`, `getState`)
    and this side decides how to satisfy them with validated offsets.
 2. **Token on every line.** The token is generated once, cached in
-   `/sdcard/Download/eclient_agent.token` when storage permits, logged at INFO,
-   and may be pinned via the `ECLIENT_AGENT_TOKEN` environment variable (host
+   `/sdcard/Download/astral_agent.token` when storage permits, logged at INFO,
+   and may be pinned via the `ASTRAL_AGENT_TOKEN` environment variable (host
    self-test + manual sessions). A line with a wrong token is rejected and the
    connection dropped.
 3. **The bridge thread never touches game memory.** `publish()` latches a
@@ -184,11 +184,11 @@ It is additive: the game boots and plays exactly as before with it disabled.
    Minecraft's memory — it only receives numbers the in-game agent already read.
    Anything that touches game memory (KillAura2's range/delay/rotation mode,
    Fly's mode, the patch-backed modules) therefore has to be drivable from
-   inside the game, and `EClientUi` is that surface.
+   inside the game, and `AstralUi` is that surface.
    * `attach(Landroid/app/Activity;)V` is called by name from the loader smali:
      never remove or rename it.
-   * Hiding it is an opt-OUT: `/sdcard/Download/eclient_ui_off` (or
-     `/sdcard/eclient_ui_off`), checked once per process. Do not turn the opt-in
+   * Hiding it is an opt-OUT: `/sdcard/Download/astral_ui_off` (or
+     `/sdcard/astral_ui_off`), checked once per process. Do not turn the opt-in
      flag back on — that made the GUI look broken to anyone who had not created
      a file nobody told them about.
    * Agent-driven module control must keep working too (`listModules` /
@@ -240,7 +240,7 @@ It is additive: the game boots and plays exactly as before with it disabled.
    real profile (empty before `initialize()`, three specs after) and
    `g_stubProfileReady` can be flipped to model "this profile never validated".
    `tests/host/src/check_modules.cpp` toggles every module in the table.
-12. **`BUILD_TAG` in `ui/EClientUi.kt` must be bumped with every shipped
+12. **`BUILD_TAG` in `ui/AstralUi.kt` must be bumped with every shipped
    release.** It is how the panel — and a screenshot of the panel — identifies
    which build is on the device. Four releases (r43–r45) all displayed "r42",
    which cost real investigation time and nearly ruled out the correct APK.
@@ -256,9 +256,9 @@ It is additive: the game boots and plays exactly as before with it disabled.
   toggle. Composites share one name (see "NoBlur"). The join is checked by
   `native/runtime/tests/host/check_module_patch_coverage.py` (see rule 9).
 - Loader class/authority: smali + patcher + manifest edit:
-  `com.eclient.host.EClientLoaderProvider` /
-  `com.eclient.eclientloader`.
-- Library name `eclient_host`: smali `loadLibrary` ↔ CMake target ↔ patcher.
+  `com.astral.host.AstralLoaderProvider` /
+  `com.astral.astralloader`.
+- Library name `astral_host`: smali `loadLibrary` ↔ CMake target ↔ patcher.
 - NDK 28.2.13676358 / ANDROID_PLATFORM android-26 / arm64-v8a /
   `-z max-page-size=16384`: CMake + workflow + scripts.
 
@@ -266,7 +266,7 @@ It is additive: the game boots and plays exactly as before with it disabled.
 
 - **Debug build** in `tools/build-and-patch.sh`: the shipped, tested artifact.
   The workflow also does a Release pass first (double build — wasteful, safe).
-- **`eclient_runtime` lib builds but is never injected** — launcher-era
+- **`astral_runtime` lib builds but is never injected** — launcher-era
   leftover (LoopbackBridge :38170 / NativeRuntimeBridge JNI). Dead in the
   APK flow by design ("everything inside MC").
 - **Vendored And64InlineHook compiled but unused** — Dobby owns all hooks.
@@ -281,8 +281,8 @@ It is additive: the game boots and plays exactly as before with it disabled.
 - **`SYSTEM_ALERT_WINDOW` is declared and verified by the patcher** even when the
   overlay rung never runs. It is an optional third mount rung; the user grants it
   from the panel, never from a forced settings jump.
-- **Shared debug keystore is COMMITTED** at `.signing/eclient-debug.p12`
-  (PKCS12, alias `eclient`, android/android). Every builder signs identically
+- **Shared debug keystore is COMMITTED** at `.signing/astral-debug.p12`
+  (PKCS12, alias `eclient`, android/android) — the file was renamed to astral-debug.p12 but the keystore alias inside is unchanged. Every builder signs identically
   → builds install over each other. It's a debug-grade sideload cert in a
   private repo by design; do not regenerate it unless you accept that all
   installs must then be uninstalled first. See docs/PATCHING_FROM_PHONE.md.
@@ -300,4 +300,4 @@ It is additive: the game boots and plays exactly as before with it disabled.
 - Menu diagnostics are field instrumentation: keep them until touch/drag is
   confirmed stable on device. r25 carries them in the panel status line
   (`touch #N chip #N last=(x,y)` + `patches: VALIDATED|NOT VALIDATED`) and logs
-  every window add/remove and watchdog action through `EClientKotlin`.
+  every window add/remove and watchdog action through `AstralKotlin`.

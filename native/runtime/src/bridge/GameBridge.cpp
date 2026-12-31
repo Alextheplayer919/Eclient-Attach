@@ -13,10 +13,10 @@
 
 #include "memory/NativeMemory.h"
 
-namespace eclient_runtime {
+namespace astral_runtime {
 namespace {
 
-constexpr const char* TAG = "EClientRuntime";
+constexpr const char* TAG = "AstralRuntime";
 constexpr const char* TARGET_LIBRARY = "libminecraftpe.so";
 
 // The exact Minecraft 1.21.111 ARM64 APK is validated by the GitHub Actions
@@ -288,4 +288,4 @@ BridgeSnapshot GameBridge::snapshot() const {
     return snapshot_;
 }
 
-} // namespace eclient_runtime
+} // namespace astral_runtime

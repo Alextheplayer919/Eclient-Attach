@@ -3,7 +3,7 @@
 set -euo pipefail
 
 # ============================================================
-# E-CLIENT 1.21.111 REFERENCE VERIFIER  (informational only)
+# ASTRAL 1.21.111 REFERENCE VERIFIER  (informational only)
 #
 # Inspects a supplied Minecraft APK and answers:
 #   1. Is it the exact 1.21.111 ARM64 APK this runtime targets?
@@ -40,7 +40,7 @@ if [[ ! -f "$INPUT_APK" ]]; then
 fi
 
 echo "=========================================="
-echo " E-CLIENT 1.21.111 REFERENCE VERIFIER"
+echo " ASTRAL 1.21.111 REFERENCE VERIFIER"
 echo "=========================================="
 echo
 

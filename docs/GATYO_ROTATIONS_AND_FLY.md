@@ -45,7 +45,7 @@ rotation modules are active. Disable other flight modules when testing.
 
 ## Gatyo KillAura (GatoAuraX) adaptation
 
-`eclient-adapter/gatyo-aura/gatyo_rotation.h` carries 34 rotation
+`astral-adapter/gatyo-aura/gatyo_rotation.h` carries 34 rotation
 choices (the original set, the Predict pair and sixteen modes added in the
 port below) and their algorithms. `gatyo_aura.h` adapts its nearest/multiple
 player selection, attack interval, multiplier, hurt check, optional mobs and
@@ -58,6 +58,29 @@ multiplier and sixteen additional rotation engines; see the port section
 below. Target visualization and non-sword/axe/mace weapon classes remain
 unimplemented.
 
+## WIHK KillAura (NIBIRU port)
+
+`astral-adapter/wihk-aura/wihk_aura.h` is a standalone port of the NIBIRU
+client's KillauraWIHK module ("Hexagonal matrix synchronization protocol").
+It ships as a separate COMBAT module ("WIHK KillAura") alongside the Gatyo
+KillAura; both never run together — while Gatyo KillAura is enabled, WIHK
+stays inert. Friends and bot-list entries are excluded; Anti Bot filtering
+applies when enabled. Ported: Range and WallRange (a coarse line check, since
+this base has no getSeenPercent offset), APS, the eight rotation modes
+(Normal/Strafe/Edge/Smooth/Snap/pitch/Bryanpitch plus the source's None),
+MetaRots, Y Offset, Body/Eyes aim, body yaw, randomized hit offsets,
+Spawn Delay, Single/Multi target mode, packets per attack, hit chance and
+attempts, weapon Switch/Spoof (reuses the Gatyo switch machinery), Mobs
+(Extended type filter), RotationRange (orbit aim), the WIHK evasive rotation
+engines (Anti Counter / Smart / Hybrid) backed by a short position history,
+smoothing curves (Linear/Bezier/Exponential/Sine) and the ring renderer
+(ported onto the astral world-mark path). EatStop is wired to the Combat
+Lab's eating window (`AcEatingActive`, golden/enchanted golden apples within
+~1.5 s of use), which is armed from the useItemOn FastBridge hook; the
+upstream `getItemUseDuration` path has no verified offset here. The window is
+only present in builds with the Combat Lab enabled. The dead "Prediction"
+setting from the source was not ported. Settings are in-memory only, like the
+Gatyo aura. Compile-checked and CI-built; never tested on a device.
 None is no rotation. Strafe exists in Gatyo's dropdown but its source does not
 apply its computed sway to the packet or local actor. Other modes calculate
 angles from position, velocity, bounding box and sometimes recent movement;
@@ -68,7 +91,7 @@ and expires after 500ms without a fresh attack calculation. Mode behavior and
 packet timing are unverified on a device or server and do not guarantee a
 bypass; use a disposable offline world first.
 
-In the combat build, the module can target the EClientBot NPC or the virtual
+In the combat build, the module can target the Steve NPC or the virtual
 fake player when present. Real players take priority by distance and normal
 filters apply. The fake target is simulated; hitting it does not prove a
 server accepted an attack.
@@ -86,7 +109,7 @@ testing.
 
 ### CPVP and Smart Offhand (included in the standard experimental build)
 
-Crystal Aura's CPVP mode coordinates with **Gatyo KillAura** (enable both). Enable **Target mobs in CPVP** for mob testing; it also respects the existing mob filters. End crystals are excluded from KillAura targeting. Players remain eligible. Put obsidian and end crystals in the hotbar. CPVP attempts obsidian placement near the target (or uses a suitable existing base), waits until the base is observed, then waits at least the Crystal Aura delay before a KillAura hit attempt. After another delay it attempts up to three crystal placements and attacks. KillAura pauses during the cycle and resumes after its configured tick interval; target changes or failures reset the cycle. Built-in KillAura and Mob Aura are suppressed during CPVP; disable other combat modules that could interfere. A game attack call is an attempt, not proof of server-accepted damage. Console messages report attempts, observations and failures. This sequence and offsets are experimental and need device/server testing; explosions can hurt the player.
+The Crystal Aura module now hosts the ported Nibiru AutoCrystal/AutoCrystalX suite. Its **Gatyo CPVP (experimental)** section (enable with **Enable CPVP cycle**) coordinates with **Gatyo KillAura** (enable both). While CPVP is enabled, the Nibiru auto crystal is suspended so only the CPVP orchestration runs. Enable **Target mobs in CPVP** for mob testing; it also respects the existing mob filters. End crystals are excluded from KillAura targeting. Players remain eligible. Put obsidian and end crystals in the hotbar. CPVP attempts obsidian placement near the target (or uses a suitable existing base), waits until the base is observed, then waits at least the Crystal Aura delay before a KillAura hit attempt. After another delay it attempts up to three crystal placements and attacks. KillAura pauses during the cycle and resumes after its configured tick interval; target changes or failures reset the cycle. Built-in KillAura and Mob Aura are suppressed during CPVP; disable other combat modules that could interfere. A game attack call is an attempt, not proof of server-accepted damage. Console messages report attempts, observations and failures. This sequence and offsets are experimental and need device/server testing; explosions can hurt the player.
 
 Auto Totem retains its normal behavior with Smart disabled. Smart uses separate low-health totem and high-health shield thresholds, optionally requiring four solid surrounding blocks for the shield. Bypass Fly settings expose Gatyo's speed and glide controls; no anti-cheat bypass is guaranteed.
 

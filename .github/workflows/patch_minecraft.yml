@@ -1,4 +1,4 @@
-name: Build E-Client 1.21.111 ARM64
+name: Build Astral 1.21.111 ARM64
 
 on:
   workflow_dispatch:
@@ -498,7 +498,7 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
 
           APK="$RUNNER_TEMP/minecraft/${{ env.ASSET_NAME }}"
-          OUTPUT="$PWD/out/eclient-minecraft-1.21.111-arm64.apk"
+          OUTPUT="$PWD/out/astral-minecraft-1.21.111-arm64.apk"
 
           test -f "$APK"
 
@@ -545,7 +545,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          APK="$PWD/out/eclient-minecraft-1.21.111-arm64.apk"
+          APK="$PWD/out/astral-minecraft-1.21.111-arm64.apk"
 
           test -f "$APK"
           test -s "$APK"
@@ -566,7 +566,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          APK="$PWD/out/eclient-minecraft-1.21.111-arm64.apk"
+          APK="$PWD/out/astral-minecraft-1.21.111-arm64.apk"
           CHECK="$RUNNER_TEMP/patched-check"
 
           rm -rf "$CHECK"
@@ -635,7 +635,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          APK="$PWD/out/eclient-minecraft-1.21.111-arm64.apk"
+          APK="$PWD/out/astral-minecraft-1.21.111-arm64.apk"
 
           echo "Verifying APK signature..."
 
@@ -655,11 +655,11 @@ jobs:
         run: |
           set -euo pipefail
 
-          APK="$PWD/out/eclient-minecraft-1.21.111-arm64.apk"
+          APK="$PWD/out/astral-minecraft-1.21.111-arm64.apk"
 
           echo
           echo "=============================================="
-          echo "       E-CLIENT PATCHED MINECRAFT"
+          echo "       ASTRAL PATCHED MINECRAFT"
           echo "=============================================="
 
           echo
@@ -691,8 +691,8 @@ jobs:
       - name: Upload patched Minecraft APK
         uses: actions/upload-artifact@v4
         with:
-          name: E-Client-Minecraft-1.21.111-ARM64
-          path: out/eclient-minecraft-1.21.111-arm64.apk
+          name: Astral-Minecraft-1.21.111-ARM64
+          path: out/astral-minecraft-1.21.111-arm64.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -703,7 +703,7 @@ jobs:
       - name: Upload native libraries
         uses: actions/upload-artifact@v4
         with:
-          name: E-Client-Native-ARM64
+          name: Astral-Native-ARM64
           path: |
             build/native-android/**/*.so
             build/native-android/**/*.a

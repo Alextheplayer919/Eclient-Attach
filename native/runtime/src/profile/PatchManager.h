@@ -4,7 +4,7 @@
 #include <vector>
 #include "memory/NativeMemory.h"
 
-namespace eclient_runtime::profile {
+namespace astral_runtime::profile {
 struct PatchSpec {
     const char* module;
     std::uint64_t offset;

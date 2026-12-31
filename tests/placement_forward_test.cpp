@@ -1,6 +1,6 @@
-#include "../eclient-adapter/compat/placement_forward.h"
+#include "../astral-adapter/compat/placement_forward.h"
 #include <cassert>
-using namespace eclient::compat;
+using namespace astral::compat;
 static unsigned calls;
 static std::uint64_t sample(std::uintptr_t a0,std::uintptr_t a1,std::uintptr_t a2,std::uint32_t a3,std::uintptr_t a4,std::uintptr_t a5,std::uint32_t a6) {
     ++calls;

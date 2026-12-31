@@ -4,12 +4,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 INPUT_APK="${1:-}"
-OUTPUT_APK="${2:-$ROOT/out/eclient-minecraft-1.21.111-arm64.apk}"
+OUTPUT_APK="${2:-$ROOT/out/astral-minecraft-1.21.111-arm64.apk}"
 
 BUILD_DIR="$ROOT/build/native-android"
 
-# CMake currently places the eclient_host target directly in BUILD_DIR.
-HOST_SO="$BUILD_DIR/libeclient_host.so"
+# CMake currently places the astral_host target directly in BUILD_DIR.
+HOST_SO="$BUILD_DIR/libastral_host.so"
 
 PATCHER="$ROOT/tools/patch-minecraft-apk.sh"
 
@@ -49,7 +49,7 @@ mkdir -p "$ROOT/out"
 
 echo
 echo "=========================================="
-echo " E-CLIENT BUILD + PATCH"
+echo " ASTRAL BUILD + PATCH"
 echo " Minecraft 1.21.111 ARM64"
 echo "=========================================="
 echo
@@ -164,7 +164,7 @@ echo "[3/4] Building native runtime..."
 
 cmake \
     --build "$BUILD_DIR" \
-    --target eclient_host \
+    --target astral_host \
     --parallel
 
 # ------------------------------------------------------------
@@ -221,7 +221,7 @@ echo "ARM64 native library verified."
 
 if ! echo "$FILE_OUTPUT" | grep -qi 'shared object'; then
     echo
-    echo "ERROR: eclient_host is not an ELF shared object."
+    echo "ERROR: astral_host is not an ELF shared object."
     exit 1
 fi
 
@@ -229,7 +229,7 @@ fi
 # Verify expected native filename
 # ------------------------------------------------------------
 
-if [[ "$(basename "$HOST_SO")" != "libeclient_host.so" ]]; then
+if [[ "$(basename "$HOST_SO")" != "libastral_host.so" ]]; then
     echo
     echo "ERROR: Unexpected native host filename:"
     echo "$(basename "$HOST_SO")"

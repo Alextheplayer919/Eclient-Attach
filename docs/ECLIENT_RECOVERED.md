@@ -19,7 +19,7 @@ Unpacked, the interesting parts are:
 | `app/src/main/jni/variables.h` | the feature list + config keys (feature names = a usable map of what exists) |
 
 This is the **same table** our profile was built from (`profile/Offsets_1_21_111.h`
-§ "ECLIENT v4.62"): every symbol we share agrees bit-for-bit, and the two entry
+§ "E-CLIENT v4.62"): every symbol we share agrees bit-for-bit, and the two entry
 bytes we independently derived match byte-for-byte:
 
 ```
@@ -115,7 +115,7 @@ sensible default for a feature someone asks for.
 ## Symbols we did not have (now in the header)
 
 44 entries in `Offsets64` were new to us. They are now in
-`profile/Offsets_1_21_111.h` under "RECOVERED ECLIENT v4.62 — REFERENCE" together
+`profile/Offsets_1_21_111.h` under "RECOVERED E-CLIENT v4.62 — REFERENCE" together
 with a one-line purpose each. The ones that matter for the roadmap:
 
 | symbol | address | why it matters |
@@ -187,4 +187,4 @@ changed: `UnlockMarket` is `0x76CF618`, not `0x76CF620`. That address is
 `Entitlement`'s vtable slot 4 in the target library (the image whose
 `librarySha256` is `65b9a431…`, the same one the build pins); `0x76CF620` is not a
 slot address. Every other shared symbol agrees bit-for-bit. The profile and the
-E-Client build (`tools/prepare-eclient-adapter.py`) now use the corrected value.
+Astral build (`tools/prepare-astral-adapter.py`) now use the corrected value.

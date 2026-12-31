@@ -3,7 +3,7 @@
 #include <atomic>
 #include <thread>
 
-namespace eclient_runtime {
+namespace astral_runtime {
 class LoopbackBridge {
 public:
     void start(void* logger = nullptr);

@@ -12,12 +12,12 @@ struct BlockSource{Block block;Block* getBlock(vec3_ti){return &block;}};
 struct Actor {vec3_t state[3]{};vec2_t rot{},dim{.6f,1.8f};vec3_t* getPosition(){return &state[0];}vec2_t* getRotation(){return &rot;}vec2_t* getAABBDim(){return &dim;}};
 struct LocalPlayer:Actor {BlockSource region;BlockSource* getDimensionBlockSource(){return &region;}};
 LocalPlayer* localPlayer=nullptr;bool panic=false,inMenu=false;
-namespace eclient_fly2_adapter {std::atomic<bool> enabled{false};}
+namespace astral_fly2_adapter {std::atomic<bool> enabled{false};}
 template<class T> T ImMax(T a,T b){return std::max(a,b);}template<class T> T ImMin(T a,T b){return std::min(a,b);}template<class T> T ImClamp(T a,T lo,T hi){return std::clamp(a,lo,hi);}
 namespace ImGui {bool SliderFloat(const char*,float*,float,float,const char*){return false;}bool Checkbox(const char*,bool*){return false;}void Indent(){}void Unindent(){}void SameLine(){}void TextWrapped(const char*,...){}}
-#include "../eclient-adapter/fly/gatyo_bypass_fly.h"
+#include "../astral-adapter/fly/gatyo_bypass_fly.h"
 int main(){
-    using namespace eclient_bypass_fly;
+    using namespace astral_bypass_fly;
     LocalPlayer player;localPlayer=&player;bypassFly.store(true);
     FlyInput moving{true,1,0,true,false};TickBypassFly(&player,moving);
     assert(std::abs(player.state[2].x-bfInitBypH)<.001f);

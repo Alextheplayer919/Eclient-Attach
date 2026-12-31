@@ -1,5 +1,5 @@
 #pragma once
-namespace eclient_runtime::modules::gameplay {
+namespace astral_runtime::modules::gameplay {
 bool initialize();
 void shutdown();
 
@@ -9,7 +9,7 @@ void setFlyXUpH(float v);
 float getFlyXUpV();
 void setFlyXUpV(float v);
 
-// KillAura settings (E-Client full — 1.21.111)
+// KillAura settings (Astral full — 1.21.111)
 float getKillRange();
 void setKillRange(float v);
 float getRotationsRange();
