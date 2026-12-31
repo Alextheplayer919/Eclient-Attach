@@ -91,7 +91,7 @@ inline void drawWorldText(ImDrawList* draw_list, const glm::vec3& point, const c
 }
 
 
-constexpr float kAccentR = 0.70f, kAccentG = 0.00f, kAccentB = 1.00f;  // E-Client brand purple (matches the ClickGUI accent)
+constexpr float kAccentR = 0.70f, kAccentG = 0.00f, kAccentB = 1.00f;  // Astral brand violet (matches the panel accent)
 
 inline ImVec4 accentColor(float alpha) { return ImVec4(kAccentR, kAccentG, kAccentB, alpha); }
 
@@ -924,7 +924,7 @@ inline void drawCustomText(ImDrawList* draw_list) {
     float k = font / ImGui::GetFontSize();
     float textWidth = size.x * k;
     ImVec2 pos((screenWidth - textWidth) * 0.5f, screenHeight * 0.08f);
-    // purple glow under the white glyphs, the E-Client signature
+    // purple glow under the white glyphs, the Astral signature
     draw_list->AddText(nullptr, font, ImVec2(pos.x + 1.5f, pos.y + 1.5f), IM_COL32(179, 0, 255, 200), text.c_str());
     draw_list->AddText(nullptr, font, pos, IM_COL32(255, 255, 255, 255), text.c_str());
 }

@@ -19,7 +19,7 @@
 #include <cmath>
 #include <chrono>
 
-bool eclientWatermark = false, eclientWmFps = true, eclientWmTps = true, eclientWmCoords = true, eclientWmVersion = true;
+bool eclientWatermark = false, eclientWmFps = true, eclientWmTps = true, eclientWmCoords = true;
 bool eclientCoordsDecimals = false, eclientSessionHud = false, eclientFpsGraph = false;
 bool eclientTargetHud = false, eclientTargetHudFollow = false, eclientTargetHudCompare = true, eclientTargetHudTotems = true;
 // Forward declaration of the pop counter; gatyo_pop.h is always included after
@@ -337,8 +337,7 @@ inline void drawHud() {
     ImU32 dim = IM_COL32(190, 188, 205, 255);
 
     if (eclientWatermark) {
-        std::string text = "E-Client";
-        if (eclientWmVersion) text += " v4.62";
+        std::string text = "Astral";
         if (eclientWmFps) {
             char buf[64];
             snprintf(buf, sizeof(buf), "%d fps", (int)(io.Framerate + 0.5f));

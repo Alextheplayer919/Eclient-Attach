@@ -33,7 +33,7 @@ import com.mojang.minecraftpe.platforms.Platform2;
 
 /** Mount one overlay per resumed activity; menu touches never cover the entire game. */
 public final class EClientOverlay implements Application.ActivityLifecycleCallbacks {
-    private static final String TAG = "EClient";
+    private static final String TAG = "Astral";
     private static boolean registered;
     private static boolean logInitialized;
     private static File privateLog;
@@ -209,7 +209,7 @@ public final class EClientOverlay implements Application.ActivityLifecycleCallba
         logInitialized = true;
         privateLog = new File(context.getFilesDir(), "fly2test.txt");
         try (FileOutputStream out = new FileOutputStream(privateLog, false)) {
-            out.write("E-Client Fly2 test log\n".getBytes("UTF-8"));
+            out.write("Astral Fly2 test log\n".getBytes("UTF-8"));
         } catch (Exception e) { Log.e(TAG, "Unable to initialize Fly2 log", e); privateLog = null; return; }
         Platform2.setFly2LogPath(privateLog.getAbsolutePath());
         if (Build.VERSION.SDK_INT >= 29) {
@@ -299,7 +299,7 @@ public final class EClientOverlay implements Application.ActivityLifecycleCallba
         if (++mountAttempts <= 40) handler.postDelayed(retryMount, 250);
         else {
             Log.e(TAG, "Overlay could not mount after retries");
-            Toast.makeText(resumedActivity, "E-Client overlay could not start; see logcat", Toast.LENGTH_LONG).show();
+            Toast.makeText(resumedActivity, "Astral overlay could not start; see logcat", Toast.LENGTH_LONG).show();
         }
     }
     private void unmount() {

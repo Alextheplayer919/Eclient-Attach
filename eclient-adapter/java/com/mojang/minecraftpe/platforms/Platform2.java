@@ -7,7 +7,7 @@ import android.opengl.GLSurfaceView;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-/** A separate transparent GL surface: E-Client must not clear Minecraft's surface. */
+/** A separate transparent GL surface: Astral must not clear Minecraft's surface. */
 public final class Platform2 extends GLSurfaceView implements GLSurfaceView.Renderer {
     // Old GL threads may drain queued work after a new overlay has mounted.
     // Serialize JNI ImGui access and give every surface a distinct generation.

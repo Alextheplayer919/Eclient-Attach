@@ -17,6 +17,13 @@ replace('#include <jni.h>', '#include <jni.h>\n#include <atomic>\n#include <andr
 # The upstream table's UnlockMarket (0x76CF620) is not an Entitlement vtable
 # slot in the target library; the 1.21.111 table from libHope.so (Discord)
 # corrects it to 0x76CF618 (slot 4). Keep the shipped hook on that address.
+# The upstream crash-dump file name carries the old brand; ship it as Astral_log.txt.
+chams = jni / 'Chams.h'
+if chams.exists():
+    c_text = chams.read_text()
+    c_text = c_text.replace('/sdcard/Download/!E-Client_log.txt', '/sdcard/Download/Astral_log.txt', 1)
+    chams.write_text(c_text)
+
 offsets_path = jni / 'offsets.h'
 offsets_text = offsets_path.read_text()
 old_unlock = 'UnlockMarket = 0x76CF620'
@@ -167,7 +174,7 @@ std::uint64_t GameMode_FastBridge(std::uintptr_t a0, std::uintptr_t a1, std::uin
     // Preserve the original adapter's FastBridge return policy.
     return (!panic && fastBridge) ? 0 : result;
 }''')
-replace('oxorany("§l§0[§5E-Client§0]§r Good Luck, Have Fun!")', 'oxorany("[E-Client] Good luck and have fun!")')
+replace('oxorany("§l§0[§5E-Client§0]§r Good Luck, Have Fun!")', 'oxorany("[Astral] Good luck and have fun!")')
 start=s.index('JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getWindowRect(JNIEnv *env, jobject thiz) {')
 end=s.index('\nvoid *(*old_Intersects)', start)
 s=s[:start]+'''JNIEXPORT jstring JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_getWindowRect(JNIEnv *env, jobject) {
@@ -189,7 +196,7 @@ replace('''        mineMap = KittyMemory::getLibraryMap(MineLib);
     } while (!mineMap.isValid());
     handle = dlopen(OBFUSCATE("libminecraftpe.so"), RTLD_LAZY);
     if (!handle || !eclientValidateTarget()) {
-        __android_log_print(ANDROID_LOG_ERROR, "EClient", "Target validation failed; no hooks installed");
+        __android_log_print(ANDROID_LOG_ERROR, "Astral", "Target validation failed; no hooks installed");
         return nullptr;
     }''')
 # Reuse the checked-in expected-byte list; never derive expected bytes from the running binary.
@@ -310,10 +317,9 @@ if combat_lab:
     path = jni / 'module_menu.h'
     menu_source = path.read_text()
     for old, new in (
-        ('INFO, COMBAT_CONSOLE, ', 'INFO, COMBAT_CONSOLE, CRYSTAL_AURA_TEST, AUTO_TOTEM_TEST, FAKE_PLAYER_TEST, AUTO_USE_TEST, '),
-        ('static Module other[] = {{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},', 'static Module other[] = {{"Combat Console",nullptr,COMBAT_CONSOLE},{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},'),
-        ('static Module combat[] = {{"Gatyo KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA_TEST},{"Auto Use",nullptr,AUTO_USE_TEST},{"Auto Totem",nullptr,AUTO_TOTEM_TEST},{"Fake Player",nullptr,FAKE_PLAYER_TEST},{"Gatyo KillAura",'),
-        ('    else if (m.settings == SCHEMATIC_PREVIEW)', '    else if (m.settings == CRYSTAL_AURA_TEST) eclient_gatyo::crystalUI();\n    else if (m.settings == AUTO_USE_TEST) eclient_autouse::ui();\n    else if (m.settings == AUTO_TOTEM_TEST) eclient_gatyo::totemUI();\n    else if (m.settings == FAKE_PLAYER_TEST) eclient_fake::ui();\n    else if (m.settings == SCHEMATIC_PREVIEW)'),
+        ('INFO, ', 'INFO, CRYSTAL_AURA, AUTO_TOTEM, FAKE_PLAYER, AUTO_USE, '),
+        ('static Module combat[] = {{"Gatyo KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA},{"Auto Use",nullptr,AUTO_USE},{"Auto Totem",nullptr,AUTO_TOTEM},{"Fake Player",nullptr,FAKE_PLAYER},{"Gatyo KillAura",'),
+        ('    else if (m.settings == SCHEMATIC_PREVIEW)', '    else if (m.settings == CRYSTAL_AURA) eclient_gatyo::crystalUI();\n    else if (m.settings == AUTO_USE) eclient_autouse::ui();\n    else if (m.settings == AUTO_TOTEM) eclient_gatyo::totemUI();\n    else if (m.settings == FAKE_PLAYER) eclient_fake::ui();\n    else if (m.settings == SCHEMATIC_PREVIEW)'),
     ):
         if menu_source.count(old) != 1: raise ValueError('unexpected combat lab menu source')
         menu_source = menu_source.replace(old, new, 1)
@@ -342,7 +348,7 @@ bool eclientScreenTint = false;
 float eclientScreenTintColor[4] = {140 / 255.0f, 60 / 255.0f, 230 / 255.0f, 0.12f};
 bool eclientChunkBorders = false;
 bool eclientCustomText = false;
-std::string eclientCustomTextValue = "E-Client";
+std::string eclientCustomTextValue = "Astral";
 float eclientCustomTextSize = 1.0f;
 bool eclientHudImage = false;
 float eclientHudImageScale = 1.0f, eclientHudImageOpacity = 1.0f;

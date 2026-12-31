@@ -31,19 +31,19 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'style.ScaleAllSizes(scaleGlobal * 3.5f * eclientGuiScale)' in main
     assert 'eclientAppliedGuiScale != eclientGuiScale' in main
     generated_menu = (jni / 'module_menu.h').read_text()
-    assert 'ClickGUI scale' in generated_menu and 'Reset GUI scale' in generated_menu
+    assert 'GUI scale' in generated_menu and 'Reset GUI scale' in generated_menu
     assert 'eclient_panel::draw()' in transformed
     assert 'eclient_arraylist::draw()' in transformed
     assert 'std::max(style.ScrollbarSize, 18.0f)' in main
     assert 'const eclient::compat::PlacementArgs args{a0,a1,a2,a3,a4,a5,a6}' in main
     assert 'eclient_combat_lab::placementExperiment(old_GameMode_FastBridge, args)' in main
     combat_row = generated_menu.split('static Module combat[] = {', 1)[1].split('};', 1)[0]
-    assert combat_row.startswith('{"Crystal Aura",nullptr,CRYSTAL_AURA_TEST}')
-    assert '{"Auto Totem",nullptr,AUTO_TOTEM_TEST}' in combat_row
+    assert combat_row.startswith('{"Crystal Aura",nullptr,CRYSTAL_AURA}')
+    assert '{"Auto Totem",nullptr,AUTO_TOTEM}' in combat_row
     assert 'eclient_gatyo::crystalUI()' in generated_menu
     assert '#define ECLIENT_COMBAT_LAB 1' in main
-    assert 'Combat Console' in generated_menu
-    assert 'eclient_combat_lab::drawConsole' in generated_menu
+    assert 'Combat Console' not in generated_menu
+    assert 'COMBAT_CONSOLE' not in generated_menu
     assert 'int (*old_GameMode_FastBridge)(int a1' not in main
     # Old test clutter remains absent from the base module menu.
     for removed in ('Practice target', 'Crystal break test', 'Inventory swap trace'):

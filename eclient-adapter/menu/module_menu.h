@@ -6,7 +6,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
-// Included after E-Client's variables and Fly2 adapter. All toggles reference the
+// Included after the variables and Fly2 adapter. All toggles reference the
 // existing module variables; category selection never toggles a module.
 //
 // Notifications are gated by the Notifications module: the macro reroutes
@@ -18,7 +18,7 @@ static void eclient_ui_notify(const std::string& text, float duration, ImVec4 li
 #define AddNotification eclient_ui_notify
 namespace eclient_module_menu {
 struct Module { const char* name; bool* toggle; int settings; const char* desc = nullptr; };
-enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, COMBAT_CONSOLE, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER, ITEM_COUNTER, ESP_HEALTH_COLOR, ESP_PALETTE_COLOR, ESP_DISTANCE_SCALE, ESP_POPS, DAMAGE_INDICATORS, PEARL_TRACKER, LOG_SPOT, CHUNK_BORDERS, SCREEN_TINT, HOLE_ESP, ALL_ESP, CUSTOM_TEXT, HUD_IMAGE, UI_TOOLTIPS, UI_BG_IMAGE };
+enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER, ITEM_COUNTER, ESP_HEALTH_COLOR, ESP_PALETTE_COLOR, ESP_DISTANCE_SCALE, ESP_POPS, DAMAGE_INDICATORS, PEARL_TRACKER, LOG_SPOT, CHUNK_BORDERS, SCREEN_TINT, HOLE_ESP, ALL_ESP, CUSTOM_TEXT, HUD_IMAGE, UI_TOOLTIPS, UI_BG_IMAGE };
 static bool arrayList = true;
 static bool shortcutLock = false;
 static Module movement[] = {
@@ -29,7 +29,7 @@ static Module movement[] = {
     {"Strafe",&strafe,SIMPLE,"Move sideways while keeping your facing direction."},{"No Drowning",&offDrown,SIMPLE,"Never take drowning damage."}
 };
 
-static Module combat[] = {{"Gatyo KillAura",nullptr,GATYO_AURA,"Crystal-accurate aura ported from Gatyo."},{"KillAura",&killAura,AURA,"Classic E-Client aura with rotations."},{"MobAura",&mobAura,MOBAURA,"Targets mobs instead of players."},{"HitBox",&hitBox,HITBOX,"Enlarges your hitbox for easier hits."},
+static Module combat[] = {{"Gatyo KillAura",nullptr,GATYO_AURA,"Crystal-accurate aura ported from Gatyo."},{"KillAura",&killAura,AURA,"The original aura with rotations."},{"MobAura",&mobAura,MOBAURA,"Targets mobs instead of players."},{"HitBox",&hitBox,HITBOX,"Enlarges your hitbox for easier hits."},
     {"Kill Near Items",&killItems,SIMPLE,"Attacks dropped item entities."},{"Anti Fireball",&antiFireball,SIMPLE,"Destroys incoming fireballs."},
     {"Auto Clicker",&autoClicker,AUTOCLICK,"Clicks automatically at a fixed delay."},{"Anti Knockback",&antiKnockback,SIMPLE,"Cancels knockback applied to you."},{"Anti Bot",&antiBot,SIMPLE,"Ignores fake players while fighting."}};
 
@@ -37,7 +37,7 @@ static Module building[] = {{"Schematic Preview",nullptr,SCHEMATIC_PREVIEW,"Ghos
 
 static Module visuals[] = {{"Array List",&arrayList,SIMPLE,"Shows the enabled modules on the right edge of the screen."},{"Fog",nullptr,FOG,"Configures the render distance fog."},{"Font size",nullptr,FONT,"Changes the size of the menu text."},{"Chams",nullptr,CHAMS,"See players through walls."},{"Xray",&xrayDefault,XRAY,"Renders ores through stone."},
     {"No Render",nullptr,NO_RENDER,"Hides selected particles and entities."},{"ESP",&esp,ESP,"Boxes, tracers and nametags for nearby players."},{"ESP Health Bar",&eclientEspHealthBar,SIMPLE,"Draws a health bar under the player's box."},{"ESP Health Gradient",&eclientEspHealthGradient,SIMPLE,"Colors the ESP health bar by health."},{"Tracer Gradient",&eclientTracerGradient,SIMPLE,"Fades the tracer line toward the target."},
-    {"ESP Health Color",&eclientEspHealthColor,ESP_HEALTH_COLOR,"Colors the ESP outline by the health of the target."},{"ESP Palette Color",&eclientEspPaletteColor,ESP_PALETTE_COLOR,"Colors the ESP outline with the E-Client accent color."},{"ESP Distance Scale",&eclientEspDistanceScale,ESP_DISTANCE_SCALE,"Scales the ESP outline thickness with distance."},{"ESP Pops",&eclientEspPops,ESP_POPS,"Shows totem pops next to the player's nametag."},
+    {"ESP Health Color",&eclientEspHealthColor,ESP_HEALTH_COLOR,"Colors the ESP outline by the health of the target."},{"ESP Palette Color",&eclientEspPaletteColor,ESP_PALETTE_COLOR,"Colors the ESP outline with the Astral accent color."},{"ESP Distance Scale",&eclientEspDistanceScale,ESP_DISTANCE_SCALE,"Scales the ESP outline thickness with distance."},{"ESP Pops",&eclientEspPops,ESP_POPS,"Shows totem pops next to the player's nametag."},
     {"Damage Indicators",&eclientDmgIndicators,DAMAGE_INDICATORS,"Floating damage and heal numbers on players."},{"Waypoints",&eclientWaypoints,WAYPOINTS,"World markers with distance, stored between sessions."},{"Unlimited FOV",&eclientCustomFov,SIMPLE,"Removes the server's FOV changes."},
     {"FOV",&enableFov,FOV,"Sets the camera field of view."},{"FullBright",&fullBright,SIMPLE,"Maximum brightness everywhere."},{"FPS Boost",&osmtBoost,SIMPLE,"Lowers render load for more frames."},
     {"Freelook",&look360,SIMPLE,"Look around without moving your character."},{"No Hurt Cam",&noHurtCam,SIMPLE,"Disables the camera shake when hurt."},{"No Cam Distortion",&noCamDist,SIMPLE,"Disables the camera distortion effect."},
@@ -50,10 +50,10 @@ static Module visuals[] = {{"Array List",&arrayList,SIMPLE,"Shows the enabled mo
     {"Chunk Borders",&eclientChunkBorders,CHUNK_BORDERS,"Draws the outline of the chunk you are standing in."},{"Screen Tint",&eclientScreenTint,SCREEN_TINT,"Washes the screen in a custom color and alpha."},
     {"Hole ESP",&eclientHoleEsp,HOLE_ESP,"Marks safe holes at your height."},{"All ESP",&eclientAllEsp,ALL_ESP,"Marks chosen blocks and entities with boxes and tracers."}};
 
-static Module hud[] = {{"Watermark",&eclientWatermark,WATERMARK,"Shows the E-Client watermark."},{"FPS Graph",&eclientFpsGraph,SIMPLE,"Draws a frame rate graph."},{"Target HUD",&eclientTargetHud,TARGET_HUD,"Information about the player you are fighting."},{"Item Counter",nullptr,ITEM_COUNTER,"Counts totems, gapples and crystals you carry."},{"Info Panel",&eclientInfoPanel,INFO_PANEL,"Speed and movement direction panel."},{"Session HUD",&eclientSessionHud,SIMPLE,"Time played and session stats."},{"Decimal coords",&eclientCoordsDecimals,SIMPLE,"Show coordinates with decimals instead of integers."},
+static Module hud[] = {{"Watermark",&eclientWatermark,WATERMARK,"Shows the Astral watermark."},{"FPS Graph",&eclientFpsGraph,SIMPLE,"Draws a frame rate graph."},{"Target HUD",&eclientTargetHud,TARGET_HUD,"Information about the player you are fighting."},{"Item Counter",nullptr,ITEM_COUNTER,"Counts totems, gapples and crystals you carry."},{"Info Panel",&eclientInfoPanel,INFO_PANEL,"Speed and movement direction panel."},{"Session HUD",&eclientSessionHud,SIMPLE,"Time played and session stats."},{"Decimal coords",&eclientCoordsDecimals,SIMPLE,"Show coordinates with decimals instead of integers."},
     {"Custom Text",&eclientCustomText,CUSTOM_TEXT,"Your own text drawn on the screen."},{"HUD Image",&eclientHudImage,HUD_IMAGE,"Your own image drawn on the screen."}};
 
-static Module other[] = {{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},{"Pop Counter",nullptr,POP_COUNTER,"Counts totems popped by players and announces them."},{"Quick Commands",nullptr,QUICK_COMMANDS,"One-tap buttons for custom chat commands."},{"Hotkeys",nullptr,HOTKEYS,"Keyboard shortcuts for the modules you choose."},{"Player List",nullptr,PLAYER_LIST,"Shows the player list the server sent you."},{"Info",nullptr,INFO,"Client and connection information."},{"Shortcuts",nullptr,SHORTCUTS,"Touch buttons for modules, movable on screen."},{"LAN",nullptr,LAN,"Host a LAN world from a server."},{"Config",nullptr,CONFIG,"Save and load your E-Client configuration."},{"Notifications",&eclientNotifs,SIMPLE,"Toast notifications for module changes and events."},{"UI Animations",&eclientUiAnimations,SIMPLE,"Ambient animations in the ClickGUI."},{"Lock Buttons",&shortcutLock,SIMPLE,"Locks the touch shortcut buttons in place."},{"Marketplace",&unlockMarket,SIMPLE,"Unlocks the Marketplace."},{"Fast Drop",&fastDrop,SIMPLE,"Drops items from your inventory faster."},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE,"Spam emotes without a cooldown."},
+static Module other[] = {{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},{"Pop Counter",nullptr,POP_COUNTER,"Counts totems popped by players and announces them."},{"Quick Commands",nullptr,QUICK_COMMANDS,"One-tap buttons for custom chat commands."},{"Hotkeys",nullptr,HOTKEYS,"Keyboard shortcuts for the modules you choose."},{"Player List",nullptr,PLAYER_LIST,"Shows the player list the server sent you."},{"Info",nullptr,INFO,"Client and connection information."},{"Shortcuts",nullptr,SHORTCUTS,"Touch buttons for modules, movable on screen."},{"LAN",nullptr,LAN,"Host a LAN world from a server."},{"Config",nullptr,CONFIG,"Save and load your Astral configuration."},{"Notifications",&eclientNotifs,SIMPLE,"Toast notifications for module changes and events."},{"UI Animations",&eclientUiAnimations,SIMPLE,"Ambient animations in the menu."},{"Lock Buttons",&shortcutLock,SIMPLE,"Locks the touch shortcut buttons in place."},{"Marketplace",&unlockMarket,SIMPLE,"Unlocks the Marketplace."},{"Fast Drop",&fastDrop,SIMPLE,"Drops items from your inventory faster."},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE,"Spam emotes without a cooldown."},
     {"Tooltips",&eclientUiTooltips,UI_TOOLTIPS,"Show what a module does while holding over it."},{"Background Image",&eclientUiBgImage,UI_BG_IMAGE,"Your own image behind the ClickGUI windows."}};
 
 static Module actions[] = {{"Fly up (hold)",nullptr,SHORTCUT_UP,"Hold to fly upward."},{"Fly down (hold)",nullptr,SHORTCUT_DOWN,"Hold to fly downward."}};
@@ -80,7 +80,7 @@ static bool shortcutSupported(const Module& m) {
     if(m.toggle)return true;
     if(m.settings==FLY2 || m.settings==BYPASS_FLY || m.settings==GATYO_FLY || m.settings==CHAT_MODULE || m.settings==POP_COUNTER || m.settings==NO_RENDER || m.settings==GATYO_AURA || m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN || m.settings==ITEM_COUNTER)return true;
 #ifdef ECLIENT_COMBAT_LAB
-    if(m.settings==CRYSTAL_AURA_TEST || m.settings==AUTO_TOTEM_TEST || m.settings==FAKE_PLAYER_TEST)return true;
+    if(m.settings==CRYSTAL_AURA || m.settings==AUTO_TOTEM || m.settings==FAKE_PLAYER)return true;
 #endif
     return false;
 }
@@ -95,9 +95,9 @@ static bool shortcutState(const Module& m) {
     if(m.settings==ITEM_COUNTER)return itemCounter;
     if(m.settings==GATYO_AURA)return eclient_gatyo_aura::enabled.load();
 #ifdef ECLIENT_COMBAT_LAB
-    if(m.settings==CRYSTAL_AURA_TEST)return eclient_gatyo::autoPlace.load();
-    if(m.settings==AUTO_TOTEM_TEST)return eclient_gatyo::autoTotem.load();
-    if(m.settings==FAKE_PLAYER_TEST)return eclient_fake::status.load()!=0;
+    if(m.settings==CRYSTAL_AURA)return eclient_gatyo::autoPlace.load();
+    if(m.settings==AUTO_TOTEM)return eclient_gatyo::autoTotem.load();
+    if(m.settings==FAKE_PLAYER)return eclient_fake::status.load()!=0;
 #endif
     return false;
 }
@@ -113,9 +113,9 @@ static void shortcutToggle(const Module& m) {
     else if(m.settings==ITEM_COUNTER)itemCounter=value;
     else if(m.settings==GATYO_AURA)eclient_gatyo_aura::enabled.store(value);
 #ifdef ECLIENT_COMBAT_LAB
-    else if(m.settings==CRYSTAL_AURA_TEST){eclient_gatyo::autoPlace.store(value);eclient_combat_lab::breakAura.store(value);}
-    else if(m.settings==AUTO_TOTEM_TEST)eclient_gatyo::autoTotem.store(value);
-    else if(m.settings==FAKE_PLAYER_TEST)eclient_fake::request.store(value?1:2);
+    else if(m.settings==CRYSTAL_AURA){eclient_gatyo::autoPlace.store(value);eclient_combat_lab::breakAura.store(value);}
+    else if(m.settings==AUTO_TOTEM)eclient_gatyo::autoTotem.store(value);
+    else if(m.settings==FAKE_PLAYER)eclient_fake::request.store(value?1:2);
 #endif
 }
 static void saveShortcuts(){
@@ -354,10 +354,10 @@ static void playerListSettings() {
     ImGui::EndChild();
 }
 static void infoSettings() {
-    ImGui::Text("E-Client | Minecraft 1.21.111");
+    ImGui::Text("Astral | Minecraft 1.21.111");
     ImGui::TextWrapped("Based on E-Client source code by ZEFF.");
     ImGui::Separator();
-    ImGui::SliderFloat("ClickGUI scale", &eclientGuiScale, 0.70f, 1.40f, "%.2fx");
+    ImGui::SliderFloat("GUI scale", &eclientGuiScale, 0.70f, 1.40f, "%.2fx");
     if (ImGui::Button("Reset GUI scale")) eclientGuiScale = 1.0f;
     ImGui::TextWrapped("Scale lasts for this session.");
 }
@@ -377,11 +377,6 @@ static void settingsPanel(const Module& m) {
     else if (m.settings == HOTKEYS) hotkeySettings();
     else if (m.settings == PLAYER_LIST) playerListSettings();
     else if (m.settings == INFO) infoSettings();
-#ifdef ECLIENT_COMBAT_LAB
-    else if (m.settings == COMBAT_CONSOLE) eclient_combat_lab::drawConsole();
-#else
-    else if (m.settings == COMBAT_CONSOLE) ImGui::TextUnformatted("Combat Lab is disabled in this build.");
-#endif
     else if ((m.settings == SPEED || m.settings == WATER || m.settings == LAVA || m.settings == JUMP || m.settings == GRAVITY) && isLANGame) {
         ImGui::TextWrapped("Unavailable in LAN games.");
     } else if (m.settings == FOG) {
@@ -534,10 +529,10 @@ static void settingsPanel(const Module& m) {
             if (ImGui::Button("Reload image")) eclient_world_render::loadHudImage();
             ImGui::SameLine();
             ImGui::TextUnformatted(eclient_world_render::hudImageLoaded() ? "Loaded" : "No image found");
-            ImGui::TextWrapped("Drop hud.png or hud.jpg into the E-Client xal folder. Anchored top-right."); break;
+            ImGui::TextWrapped("Drop hud.png or hud.jpg into the Astral xal folder. Anchored top-right."); break;
         case UI_BG_IMAGE:
             ImGui::SliderFloat("Opacity", &eclientUiBgImageOpacity, 0.05f, 1.0f, "%.2f");
-            ImGui::TextWrapped("Drop menu_bg.png or menu_bg.jpg into the E-Client xal folder. Drawn behind the ClickGUI."); break;
+            ImGui::TextWrapped("Drop menu_bg.png or menu_bg.jpg into the Astral xal folder. Drawn behind the Astral panel."); break;
         case AURA: auraSettings(false); break;
         case MOBAURA: auraSettings(true); break;
         case HITBOX: ImGui::SliderFloat("Size", &hitBoxValue, 0.6f, 10.0f, "%.1f"); break;
@@ -545,7 +540,7 @@ static void settingsPanel(const Module& m) {
         case FOV: ImGui::SliderFloat("FOV", &fov, eclientCustomFov ? -180.0f : -90.0f, eclientCustomFov ? 180.0f : 90.0f, "%.0f"); break;
         case WATERMARK:
             ImGui::Checkbox("Show FPS", &eclientWmFps); ImGui::Checkbox("Show TPS", &eclientWmTps);
-            ImGui::Checkbox("Show coordinates", &eclientWmCoords); ImGui::Checkbox("Show version", &eclientWmVersion); break;
+            ImGui::Checkbox("Show coordinates", &eclientWmCoords); break;
         case TARGET_HUD:
             ImGui::Checkbox("Marker above the target", &eclientTargetHudFollow);
             ImGui::Checkbox("Compare health", &eclientTargetHudCompare);

@@ -44,7 +44,7 @@ bool chatModule = false, chatGreenText = false, chatFancy = false, chatClientSuf
 bool chatPrefixTag = false, chatPrefixUpper = true, chatPrefixLower = true, chatPrefixNums = false;
 bool chatSuffixTag = true, chatSuffixUpper = true, chatSuffixLower = true, chatSuffixNums = true;
 int chatPrefixLength = 8, chatSuffixLength = 8;
-std::string chatClientName = "E-Client";
+std::string chatClientName = "Astral";
 std::string chatFakeNameValue;
 bool chatCustomBefore = false, chatCustomAfter = false, chatCustomRandom = false;
 std::vector<std::string> chatBeforePhrases = {"★"};
@@ -243,7 +243,7 @@ void* TextPacketWrite(void* packet, void* stream) {
 		std::string clientName, fakeName, before, after;
 		{
 			std::lock_guard<std::mutex> lock(g_textMutex);
-			clientName = chatClientName.empty() ? "E-Client" : chatClientName;
+			clientName = chatClientName.empty() ? "Astral" : chatClientName;
 			fakeName = chatFakeNameValue;
 			static size_t nextBefore = 0, nextAfter = 0;
 			if (chatCustomBefore) before = ChatPickPhrase(chatBeforePhrases, nextBefore);

@@ -76,7 +76,7 @@ inline std::string PopFormat(std::string text, const std::string& name, int pops
 	std::string clientName;
 	{
 		std::lock_guard<std::mutex> lock(g_textMutex);
-		clientName = chatClientName.empty() ? "E-Client" : chatClientName;
+		clientName = chatClientName.empty() ? "Astral" : chatClientName;
 	}
 	auto replaceAll = [&text](const std::string& from, const std::string& to) {
 		for (size_t at = text.find(from); at != std::string::npos; at = text.find(from, at + to.size())) text.replace(at, from.size(), to);

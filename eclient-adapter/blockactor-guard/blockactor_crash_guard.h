@@ -107,7 +107,7 @@ namespace eclient_blockactor_guard {
     vsnprintf(buffer, sizeof(buffer), format, args);
     va_end(args);
 #if defined(ECLIENT_BCG_HAS_ANDROID_LOG)
-    __android_log_print(ANDROID_LOG_ERROR, "EClient", "%s", buffer);
+    __android_log_print(ANDROID_LOG_ERROR, "Astral", "%s", buffer);
 #else
     fputs(buffer, stderr);
     fputc('\n', stderr);
@@ -267,7 +267,7 @@ static std::atomic<bool> g_dumpDirReady{false};
         Log("[AntiCrash] could not write %s (%s)", path, strerror(errno));
         return;
     }
-    fprintf(file, "E-Client BlockActor anti-crash report\n");
+    fprintf(file, "Astral BlockActor anti-crash report\n");
     fprintf(file, "time: %s\n", timestamp);
     fprintf(file, "kind: %s\n", kind);
     fprintf(file, "renderer: %s\n", name);
@@ -356,7 +356,7 @@ static void AppendDecRaw(char*& cursor, size_t& remaining, unsigned long value) 
     char contents[2048];
     char* cursor = contents;
     size_t remaining = sizeof(contents);
-    AppendRaw(cursor, remaining, "E-Client BlockActor anti-crash report\n");
+    AppendRaw(cursor, remaining, "Astral BlockActor anti-crash report\n");
     AppendRaw(cursor, remaining, "kind: unguarded\n");
     AppendRaw(cursor, remaining, "renderer: <unguarded fault>\n");
     AppendRaw(cursor, remaining, "tid: ");
