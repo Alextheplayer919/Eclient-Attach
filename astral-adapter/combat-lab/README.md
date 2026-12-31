@@ -11,7 +11,7 @@ prediction is present. Range controls local crystal break/place reach; real
 player target scanning still uses the earlier 10-block acquisition limit.
 Console logs instrumented events, not every game event.
 
-Fake Player tries a client-only AddPlayer NPC, equipment and movement packets,
+Fake player tries a client-only AddPlayer NPC, equipment and movement packets,
 and switches to a virtual model if the network handler or actor creation fails.
 The virtual path can also be forced on the next spawn. Its fallback now uses
 Gatyo's extracted Steve skin and player cuboid UV layout, projected in the
@@ -20,7 +20,7 @@ It includes simulated health, armor, totems, regeneration, golden apples,
 knockback, crystal explosions, respawning, walking and pearl motion. It is not a
 complete source port: Gatyo's in-world renderer, all aura integrations and some
 effects are not integrated. Crystal disappearance is only an explosion
-heuristic. The NPC/fallback changes need device testing. Select Fake Player,
+heuristic. The NPC/fallback changes need device testing. Select Fake player,
 spawn in-world, and inspect Console and mode status if it does not appear.
 
 `gatyo-reference/` contains extracted upstream dependency sources and

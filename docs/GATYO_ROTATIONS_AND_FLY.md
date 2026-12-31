@@ -68,7 +68,7 @@ and expires after 500ms without a fresh attack calculation. Mode behavior and
 packet timing are unverified on a device or server and do not guarantee a
 bypass; use a disposable offline world first.
 
-In the combat build, the module can target the AstralBot NPC or the virtual
+In the combat build, the module can target the Steve NPC or the virtual
 fake player when present. Real players take priority by distance and normal
 filters apply. The fake target is simulated; hitting it does not prove a
 server accepted an attack.

@@ -12,7 +12,7 @@ Astral is an experimental patched Minecraft APK with an in-process Astral client
 
 ## Build the current client
 
-The [Build experimental Astral APK workflow](.github/workflows/astral-experimental.yml) builds the current client and uploads `astral-experimental-arm64`. It includes Crystal Aura, Auto Totem, Fake Player and the Console. It requires access to the repository's pinned Minecraft input release; the Minecraft APK is **not** included in this checkout. For local setup and signing caveats, see the build guide.
+The [Build experimental Astral APK workflow](.github/workflows/astral-experimental.yml) builds the current client and uploads `astral-experimental-arm64`. It includes Crystal Aura, Auto Totem, Fake player and the Console. It requires access to the repository's pinned Minecraft input release; the Minecraft APK is **not** included in this checkout. For local setup and signing caveats, see the build guide.
 
 ```bash
 export ANDROID_SDK_ROOT=/path/to/android-sdk

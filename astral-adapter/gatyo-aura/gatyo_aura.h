@@ -295,7 +295,7 @@ static void tick(LocalPlayer* player,Level* level,GameMode* game,const std::vect
         if(antiBot && !FakePlayerIsNpc(&other)) {auto* box=other.getAABBDim();if(!box || name.size()<2 || other.getNameTag().size()<2 || box->y<.05f || box->x<.05f || box->y>2.1f || box->x>10.9f)return true;}
         add(&other);return true;
     },true);
-    bool fakeAllowed=std::find(friendList.begin(),friendList.end(),std::string("AstralBot"))==friendList.end() && std::find(botList.begin(),botList.end(),std::string("AstralBot"))==botList.end();
+    bool fakeAllowed=std::find(friendList.begin(),friendList.end(),std::string("Steve"))==friendList.end() && std::find(botList.begin(),botList.end(),std::string("Steve"))==botList.end();
     if(fakeAllowed && npcActor && std::none_of(candidates.begin(),candidates.end(),[](const Candidate& c){return c.actor==npcActor;}))add(npcActor);
     if(fakeAllowed && fakeActor())add(fakeActor());
     bool targetMobs=mobs.load();

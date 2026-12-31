@@ -10,9 +10,9 @@ struct Crystal {std::uintptr_t id; Vec pos;};
 struct Settings {int armor=2,protection=4,totems=2;bool infinite=false,move=false,noKnockback=false,gapples=true;};
 struct State {
     Vec feet{},center{},velocity{}; float yaw=0,pitch=0,angle=0,health=20,absorption=0;
-    int totems=2,hurt=0,dead=0,regen=0,regenTimer=0,absorptionTicks=0,natural=0,gapple=0;
-    bool ground=false, pearlActive=false; Vec pearlPos{},pearlVelocity{}; int pearlTicks=0; std::vector<Crystal> crystals;
-    void reset(const Vec& where,const Settings& settings) { *this=State{};feet=center=where;totems=settings.totems; }
+    int totems=2,hurt=0,dead=0,regen=0,regenTimer=0,absorptionTicks=0,natural=0,gapple=0,combatTick=0;
+    bool ground=false, pearlActive=false, teleportNext=false; Vec pearlPos{},pearlVelocity{}; int pearlTicks=0; std::vector<Crystal> crystals;
+    void reset(const Vec& where,const Settings& settings) { *this=State{};feet=center=where;totems=settings.totems;teleportNext=true; }
     float reduce(float d,const Settings& s) const {
         const float armor[]={0,15,20,20},toughness[]={0,0,8,12};int a=std::clamp(s.armor,0,3);
         if(armor[a]) {float effective=std::clamp(armor[a]-d/(2+toughness[a]/4),armor[a]*.2f,20.f);d*=1-effective/25;d*=1-std::min(20,4*std::clamp(s.protection,0,4))*.04f;}
@@ -70,7 +70,7 @@ struct State {
             float t=float(i)/4;Vec sample{pearlPos.x+(next.x-pearlPos.x)*t,pearlPos.y+(next.y-pearlPos.y)*t,pearlPos.z+(next.z-pearlPos.z)*t};
             if(solid(sample.x,sample.y,sample.z))landed=true;else last=sample;
         }
-        if(landed){pearlActive=false;feet=center={last.x,std::floor(last.y),last.z};velocity={};angle=0;return;}
+        if(landed){pearlActive=false;feet=center={last.x,std::floor(last.y),last.z};velocity={};angle=0;teleportNext=true;return;}
         pearlPos=next;pearlVelocity.x*=.99f;pearlVelocity.y=pearlVelocity.y*.99f-.03f;pearlVelocity.z*=.99f;
     }
     void healthTick(const Settings& s){

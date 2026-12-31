@@ -318,7 +318,7 @@ if combat_lab:
     menu_source = path.read_text()
     for old, new in (
         ('INFO, ', 'INFO, CRYSTAL_AURA, AUTO_TOTEM, FAKE_PLAYER, AUTO_USE, '),
-        ('static Module combat[] = {{"Gatyo KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA},{"Auto Use",nullptr,AUTO_USE},{"Auto Totem",nullptr,AUTO_TOTEM},{"Fake Player",nullptr,FAKE_PLAYER},{"Gatyo KillAura",'),
+        ('static Module combat[] = {{"Gatyo KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA},{"Auto Use",nullptr,AUTO_USE},{"Auto Totem",nullptr,AUTO_TOTEM},{"Fake player",nullptr,FAKE_PLAYER},{"Gatyo KillAura",'),
         ('    else if (m.settings == SCHEMATIC_PREVIEW)', '    else if (m.settings == CRYSTAL_AURA) astral_gatyo::crystalUI();\n    else if (m.settings == AUTO_USE) astral_autouse::ui();\n    else if (m.settings == AUTO_TOTEM) astral_gatyo::totemUI();\n    else if (m.settings == FAKE_PLAYER) astral_fake::ui();\n    else if (m.settings == SCHEMATIC_PREVIEW)'),
     ):
         if menu_source.count(old) != 1: raise ValueError('unexpected combat lab menu source')
