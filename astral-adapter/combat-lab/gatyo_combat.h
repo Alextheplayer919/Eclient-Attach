@@ -256,17 +256,6 @@ static void tick(LocalPlayer* player,Level* level,GameMode* game,BlockSource* re
     tryTotem(player);
     if(crystalMode.load()==0) {cpvp.reset();tryPlace(player,level,game,region,pos,ci,fakeTarget);}
 }
-static void crystalUI() {
-    bool enabled=autoPlace.load();
-    if(ImGui::Checkbox("Crystal Aura",&enabled)) {autoPlace.store(enabled);astral_combat_lab::breakAura.store(enabled);astral_console::log.add("Crystal Aura %s",enabled?"enabled":"disabled");}
-    int mode=crystalMode.load();const char* modes[]={"Standard","CPVP"};if(ImGui::Combo("Mode##crystal",&mode,modes,2))crystalMode.store(mode);
-    if(mode==1){
-        bool targetMobs=cpvpMobs.load();if(ImGui::Checkbox("Target mobs in CPVP",&targetMobs))cpvpMobs.store(targetMobs);
-        ImGui::TextWrapped("Enable Gatyo KillAura. Mob targeting uses its existing mob filters; players remain targets. Base first, then hit, then crystals. Explosions can damage you.");
-    }
-    int delay=delayMs.load();if(ImGui::SliderInt("Delay (ms)",&delay,100,3000)){delayMs.store(delay);astral_combat_lab::breakDelay.store(delay);}
-    float range=rangeBlocks.load();if(ImGui::SliderFloat("Range (blocks)",&range,2.0f,10.0f,"%.1f")){rangeBlocks.store(range);astral_combat_lab::breakRange.store(range);}
-}
 static void totemUI() {
     bool enabled=autoTotem.load();if(ImGui::Checkbox("Auto Totem",&enabled)){autoTotem.store(enabled);astral_console::log.add("Auto Totem %s",enabled?"enabled":"disabled");}
     int delay=totemDelayMs.load();if(ImGui::SliderInt("Delay (ms)##totem",&delay,250,3000))totemDelayMs.store(delay);

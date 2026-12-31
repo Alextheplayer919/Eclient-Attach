@@ -25,6 +25,8 @@ static State sim;static std::mutex mutex;
 static bool (*oldAttack)(GameMode*,Actor*,bool)=nullptr;
 static std::uint64_t (*oldInput)(ClientInstance*)=nullptr;
 static Settings settings(){return {armor.load(),protection.load(),totemCount.load(),infinite.load(),moving.load(),noKnock.load(),gapples.load()};}
+// Armor set used by the crystal suite for the fake player's damage model.
+static int armorSet(){return armor.load();}
 static void capture(void* self,void* src,void* cb,void* packet) {
     source.store(src,std::memory_order_release);callback.store(cb,std::memory_order_release);
     uintptr_t vt=*reinterpret_cast<uintptr_t*>(self);

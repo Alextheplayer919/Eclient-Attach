@@ -216,10 +216,10 @@ replace('    void* result = old_NormalTick(player);', '    if (gameReady) astral
 # ASTRAL_COMBAT_LAB=0 remains available for isolated compatibility testing.
 combat_lab = os.environ.get('ASTRAL_COMBAT_LAB', '1') != '0'
 if combat_lab:
-    replace('#include "gatyo_aura.h"', '#define ASTRAL_COMBAT_LAB 1\n#include "combat_lab.h"\n#include "gatyo_combat.h"\n#include "auto_use.h"\n#include "gatyo_fake.h"\n#include "gatyo_aura.h"')
+    replace('#include "gatyo_aura.h"', '#define ASTRAL_COMBAT_LAB 1\n#include "combat_lab.h"\n#include "gatyo_combat.h"\n#include "auto_use.h"\n#include "gatyo_fake.h"\n#include "gatyo_aura.h"\n#include "crystal_support.h"\n#include "crystal_common.h"\n#include "autocrystal.h"\n#include "autocrystalx.h"')
     replace('\tA64HookFunction((void *)getAbsoluteAddress(MineLib, Offsets64::NormalTick)', '\tastral_fake::install();\n\tA64HookFunction((void *)getAbsoluteAddress(MineLib, Offsets64::NormalTick)')
-    replace('    void* result = old_NormalTick(player);', '    if (!gameReady) { astral_autouse::resetWorld(); astral_combat_lab::cancelIfArmed(); astral_gatyo::leaveWorld(); astral_fake::resetWorld(); }\n    void* result = old_NormalTick(player);')
-    replace('    astral_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource);', '    astral_fake::tick(thiz, myLevel, myBlockSource, playerPos, actors);\n    astral_autouse::tick(thiz, myGameMode, CI);\n    if (!astral_autouse::busy()) astral_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource);\n    else if (astral_gatyo::cpvpActive()) astral_gatyo::cpvpTrack(0, {});\n    if (!astral_autouse::busy() && !astral_gatyo::cpvpActive()) astral_combat_lab::tick(thiz, myGameMode, playerPos, actors);\n    vec3_t astralFakeTarget;\n    bool astralHasFakeTarget = astral_fake::target(astralFakeTarget);\n    if (!astral_autouse::busy()) { astral_gatyo::tick(thiz, myLevel, myGameMode, myBlockSource, playerPos, CI, astralHasFakeTarget ? &astralFakeTarget : nullptr); astral_gatyo::cpvpTick(thiz, myGameMode, myBlockSource, playerPos, CI, actors); } else { astral_gatyo::tryTotem(thiz); }')
+    replace('    void* result = old_NormalTick(player);', '    if (!gameReady) { astral_autouse::resetWorld(); astral_combat_lab::cancelIfArmed(); astral_gatyo::leaveWorld(); astral_fake::resetWorld(); astral_gatyo_aura::crystalSuiteReset(); }\n    void* result = old_NormalTick(player);')
+    replace('    astral_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource);', '    astral_fake::tick(thiz, myLevel, myBlockSource, playerPos, actors);\n    astral_autouse::tick(thiz, myGameMode, CI);\n    if (!astral_autouse::busy()) astral_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource);\n    else if (astral_gatyo::cpvpActive()) astral_gatyo::cpvpTrack(0, {});\n    if (!astral_autouse::busy() && !astral_gatyo::cpvpActive()) astral_combat_lab::tick(thiz, myGameMode, playerPos, actors);\n    vec3_t astralFakeTarget;\n    bool astralHasFakeTarget = astral_fake::target(astralFakeTarget);\n    if (!astral_autouse::busy()) { astral_gatyo::tick(thiz, myLevel, myGameMode, myBlockSource, playerPos, CI, astralHasFakeTarget ? &astralFakeTarget : nullptr); astral_gatyo::cpvpTick(thiz, myGameMode, myBlockSource, playerPos, CI, actors); } else { astral_gatyo::tryTotem(thiz); }\n    astral_gatyo_aura::AutoCrystalOnNormalTick(thiz, myLevel, myGameMode);\n    astral_gatyo_aura::AutoCrystalXOnNormalTick(thiz, myLevel, myGameMode);')
     replace('if (mobAura) {', 'if (mobAura && !astral_gatyo::cpvpActive() && !astral_autouse::busy()) {')
     replace('if (killAura) {', 'if (killAura && !astral_gatyo::cpvpActive() && !astral_autouse::busy()) {')
     replace('    const auto result = astral::compat::forwardPlacement(old_GameMode_FastBridge, args);', '    const auto result = astral_combat_lab::placementExperiment(old_GameMode_FastBridge, args);\n    if (astral_autouse::traceUse.load()) astral_console::log.add("Use trace: useItemOn called (result %llu)", (unsigned long long)result);')
@@ -258,7 +258,7 @@ m = m.replace('    astral_hud_extras::drawHud();\n', '    astral_hud_extras::dra
 # ESP health bar and gradient tracers live in menu_utils.h; world-space
 # target marker and waypoints are queued with the ESP draw calls here.
 m = m.replace('                        if (esp) RenderESP',
-              '                        astral_hud_extras::drawWorldMarks(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        astral_target_viz::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        astral_world_render::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        if (esp) RenderESP', 1)
+              '                        astral_hud_extras::drawWorldMarks(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        astral_target_viz::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n' + ('                        astral_gatyo_aura::RenderAutoCrystal(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        astral_gatyo_aura::RenderAutoCrystalX(draw_list, CameraPos, currentFov, currentViewMatrix);\n' if combat_lab else '') + '                        astral_world_render::draw(draw_list, CameraPos, currentFov, currentViewMatrix);\n                        if (esp) RenderESP', 1)
 m = m.replace('\t          snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.2f, %.2f, %.2f"), playerPosX, playerPosY, playerPosZ);',
               '\t          if (astralCoordsDecimals) snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.2f, %.2f, %.2f"), playerPosX, playerPosY, playerPosZ); else snprintf(textBuffer, sizeof(textBuffer), OBFUSCATE("Current position: %.0f, %.0f, %.0f"), playerPosX, playerPosY, playerPosZ);', 1)
 menu.write_text(m)
@@ -312,14 +312,14 @@ shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'men
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'astral_theme_gatyo.h', jni / 'astral_theme_gatyo.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'panel_gatyo.h', jni / 'panel_gatyo.h')
 if combat_lab:
-    for file in ('combat_lab.h', 'live_console.h', 'gatyo_combat.h', 'gatyo_fake.h', 'fake_simulation.h', 'steve_skin.h', 'combat_modes.h'):
+    for file in ('combat_lab.h', 'live_console.h', 'gatyo_combat.h', 'gatyo_fake.h', 'fake_simulation.h', 'steve_skin.h', 'combat_modes.h', 'crystal_support.h', 'crystal_common.h', 'autocrystal.h', 'autocrystalx.h'):
         shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'combat-lab' / file, jni / file)
     path = jni / 'module_menu.h'
     menu_source = path.read_text()
     for old, new in (
-        ('INFO, ', 'INFO, CRYSTAL_AURA, AUTO_TOTEM, FAKE_PLAYER, AUTO_USE, '),
-        ('static Module combat[] = {{"Gatyo KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA},{"Auto Use",nullptr,AUTO_USE},{"Auto Totem",nullptr,AUTO_TOTEM},{"Fake player",nullptr,FAKE_PLAYER},{"Gatyo KillAura",'),
-        ('    else if (m.settings == SCHEMATIC_PREVIEW)', '    else if (m.settings == CRYSTAL_AURA) astral_gatyo::crystalUI();\n    else if (m.settings == AUTO_USE) astral_autouse::ui();\n    else if (m.settings == AUTO_TOTEM) astral_gatyo::totemUI();\n    else if (m.settings == FAKE_PLAYER) astral_fake::ui();\n    else if (m.settings == SCHEMATIC_PREVIEW)'),
+        ('INFO, ', 'INFO, CRYSTAL_AURA, CRYSTAL_AURA_X, AUTO_TOTEM, FAKE_PLAYER, AUTO_USE, '),
+        ('static Module combat[] = {{"Gatyo KillAura",', 'static Module combat[] = {{"Crystal Aura",nullptr,CRYSTAL_AURA},{"Crystal Aura X",nullptr,CRYSTAL_AURA_X},{"Auto Use",nullptr,AUTO_USE},{"Auto Totem",nullptr,AUTO_TOTEM},{"Fake player",nullptr,FAKE_PLAYER},{"Gatyo KillAura",'),
+        ('    else if (m.settings == SCHEMATIC_PREVIEW)', '    else if (m.settings == CRYSTAL_AURA) astral_gatyo_aura::crystalUI();\n    else if (m.settings == CRYSTAL_AURA_X) astral_gatyo_aura::crystalXUI();\n    else if (m.settings == AUTO_USE) astral_autouse::ui();\n    else if (m.settings == AUTO_TOTEM) astral_gatyo::totemUI();\n    else if (m.settings == FAKE_PLAYER) astral_fake::ui();\n    else if (m.settings == SCHEMATIC_PREVIEW)'),
     ):
         if menu_source.count(old) != 1: raise ValueError('unexpected combat lab menu source')
         menu_source = menu_source.replace(old, new, 1)
@@ -515,6 +515,105 @@ float astralUiBgImageOpacity = 0.5f;
     if v.count(save_anchor2) != 1:
         raise ValueError('saveConfig anchor not found')
     v = v.replace(save_anchor2, globals_block + '\n' + save_anchor2, 1)
+    vg.write_text(v)
+
+# autoCrystal/autoCrystalX suite (ported from the Nibiru client): globals with
+# the same defaults, persisted in the Astral JSON config like every other
+# module. Keys are the source names so the suite stays recognizable.
+crystal_keys = [
+    # name, type, default, clamp lo, clamp hi (None = no clamp)
+    ('autoCrystal', 'bool', 'false', None, None),
+    ('acPriority', 'int', '0', 0, 1), ('acWhileEating', 'bool', 'true', None, None),
+    ('acBreak', 'bool', 'true', None, None), ('acInhibit', 'bool', 'true', None, None),
+    ('acBreakDelay', 'int', '0', 0, 20), ('acBreakRange', 'float', '4.5f', '0.5f', '12.0f'),
+    ('acMultitask', 'bool', 'false', None, None), ('acBuildSpeed', 'int', '1', 1, 3),
+    ('acPlace', 'bool', 'true', None, None), ('acPlaceDelay', 'int', '0', 0, 20),
+    ('acPlaceRange', 'float', '4.5f', '0.5f', '12.0f'),
+    ('acPacketPlace', 'bool', 'false', None, None), ('acPacketAttack', 'bool', 'false', None, None),
+    ('acProximity', 'float', '0.0f', '0.0f', '12.0f'), ('acEnemyDamage', 'float', '3.0f', '0.0f', '20.0f'),
+    ('acSelfDamage', 'float', '8.0f', '0.0f', '20.0f'), ('acSwitch', 'int', '2', 0, 3),
+    ('acAlternate', 'bool', 'false', None, None), ('acMultiPlace', 'int', '1', 1, 5),
+    ('acIDPredict', 'bool', 'false', None, None), ('acIDDelay', 'int', '0', 0, 20),
+    ('acKASync', 'bool', 'false', None, None), ('acPostDelay', 'int', '4', 0, 20),
+    ('acRotate', 'bool', 'true', None, None), ('acSelf', 'bool', 'false', None, None),
+    ('acRender', 'bool', 'true', None, None), ('acDamageText', 'bool', 'true', None, None),
+    ('acFade', 'bool', 'true', None, None), ('acFlat', 'bool', 'false', None, None),
+    ('acSlide', 'bool', 'true', None, None), ('acSlideSpeed', 'float', '3.0f', '1.0f', '8.0f'),
+    ('acFadeDuration', 'int', '8', 1, 40),
+    ('acFillColor', 'color4', '{1.0f, 0.82f, 0.45f, 0.28f}', None, None),
+    ('acLineColor', 'color4', '{1.0f, 0.78f, 0.40f, 0.75f}', None, None),
+    ('acTextColor', 'color4', '{1.0f, 0.45f, 0.45f, 1.0f}', None, None),
+    ('autoCrystalX', 'bool', 'false', None, None),
+    ('acxPlace', 'bool', 'true', None, None), ('acxPacketPlace', 'bool', 'false', None, None),
+    ('acxBreak', 'bool', 'true', None, None),
+    ('acxPlaceDelay', 'int', '0', 0, 20), ('acxBreakDelay', 'int', '0', 0, 20),
+    ('acxEatStop', 'bool', 'true', None, None),
+    ('acxSync', 'bool', 'false', None, None), ('acxSyncDelay', 'int', '4', 0, 20),
+    ('acxTargetRange', 'float', '12.0f', '1.0f', '48.0f'),
+    ('acxPlaceRange', 'float', '4.5f', '0.5f', '12.0f'), ('acxBreakRange', 'float', '4.5f', '0.5f', '12.0f'),
+    ('acxProximity', 'float', '13.0f', '0.0f', '48.0f'), ('acxEnemyDamage', 'float', '3.0f', '0.0f', '20.0f'),
+    ('acxSelfDamage', 'float', '20.0f', '0.0f', '20.0f'), ('acxMinDamage', 'float', '3.0f', '0.0f', '20.0f'),
+    ('acxPriority', 'int', '0', 0, 1),
+    ('acxPhase', 'bool', 'false', None, None), ('acxMultitask', 'bool', 'false', None, None),
+    ('acxJava', 'bool', 'false', None, None), ('acxRotate', 'bool', 'true', None, None),
+    ('acxTerrain', 'bool', 'false', None, None), ('acxPacketTerrain', 'bool', 'false', None, None),
+    ('acxAirPlace', 'bool', 'false', None, None),
+    ('acxBlocksPerTick', 'int', '1', 1, 4), ('acxTerrainProx', 'float', '4.5f', '0.5f', '10.0f'),
+    ('acxTerrainDelay', 'int', '2', 0, 10), ('acxSwitch', 'int', '2', 0, 3),
+    ('acxAlternate', 'bool', 'false', None, None), ('acxPlaceCount', 'int', '2', 1, 6),
+    ('acxSpread', 'bool', 'false', None, None), ('acxWasteAmount', 'float', '0.0f', '0.0f', '10.0f'),
+    ('acxSelf', 'bool', 'false', None, None),
+    ('acxIDPredict', 'bool', 'false', None, None), ('acxIDDelay', 'int', '0', 0, 20),
+    ('acxIDPackets', 'int', '4', 1, 20), ('acxIDDamage', 'float', '4.0f', '0.0f', '20.0f'),
+    ('acxDynamic', 'bool', 'false', None, None), ('acxPredictTicks', 'int', '0', 0, 10),
+    ('acxVelWeight', 'float', '0.5f', '0.01f', '1.0f'), ('acxIntercept', 'float', '1.0f', '0.0f', '2.0f'),
+    ('acxRender', 'bool', 'true', None, None), ('acxDamageText', 'bool', 'true', None, None),
+    ('acxFade', 'bool', 'true', None, None), ('acxFlat', 'bool', 'false', None, None),
+    ('acxLerp', 'bool', 'true', None, None), ('acxSpeed', 'float', '12.0f', '1.0f', '30.0f'),
+    ('acxFadeDuration', 'int', '8', 1, 40),
+    ('acxFillColor', 'color4', '{1.0f, 0.82f, 0.45f, 0.28f}', None, None),
+    ('acxLineColor', 'color4', '{1.0f, 0.78f, 0.40f, 0.75f}', None, None),
+    ('acxTextColor', 'color4', '{1.0f, 0.45f, 0.45f, 1.0f}', None, None),
+]
+crystal_globals = '\n// ---- astral_adapter_crystal: AutoCrystal suite (Nibiru port) ----\n'
+for name, typ, default, lo, hi in crystal_keys:
+    if typ == 'color4':
+        crystal_globals += f'float {name}[4] = {default};\n'
+    else:
+        crystal_globals += f'{typ} {name} = {default};\n'
+crystal_globals += '// ---- end astral_adapter_crystal ----\n'
+crystal_save = ''
+for name, typ, default, lo, hi in crystal_keys:
+    if typ == 'color4':
+        crystal_save += f'\tcfg["{name}"] = json::array({{{name}[0], {name}[1], {name}[2], {name}[3]}});\n'
+    else:
+        crystal_save += f'\tcfg["{name}"] = {name};\n'
+crystal_load = ''
+for name, typ, default, lo, hi in crystal_keys:
+    if typ == 'color4':
+        crystal_load += (f'\tif (cfg.contains("{name}") && cfg["{name}"].is_array() && cfg["{name}"].size() == 4) {{\n'
+                         f'\t\tfor (int i = 0; i < 4; i++) {{\n'
+                         f'\t\t\tif (cfg["{name}"][i].is_number()) {name}[i] = ImClamp(cfg["{name}"][i].get<float>(), 0.0f, 1.0f);\n'
+                         f'\t\t}}\n\t}}\n')
+    elif lo is not None:
+        crystal_load += f'\t{name} = ImClamp(cfg.value("{name}", {name}), {lo}, {hi});\n'
+    else:
+        crystal_load += f'\t{name} = cfg.value("{name}", {name});\n'
+vg = jni / 'variables.h'
+v = vg.read_text()
+if 'astral_adapter_crystal' not in v:
+    save_anchor = '\tcfg["esp"] = esp;\n'
+    if v.count(save_anchor) != 1:
+        raise ValueError('crystal save anchor not found')
+    v = v.replace(save_anchor, save_anchor + crystal_save, 1)
+    load_anchor = '\tesp = cfg.value("esp", esp);\n'
+    if v.count(load_anchor) != 1:
+        raise ValueError('crystal load anchor not found')
+    v = v.replace(load_anchor, load_anchor + crystal_load, 1)
+    save_anchor2 = 'void saveConfig(std::string path) {'
+    if v.count(save_anchor2) != 1:
+        raise ValueError('crystal saveConfig anchor not found')
+    v = v.replace(save_anchor2, crystal_globals + '\n' + save_anchor2, 1)
     vg.write_text(v)
 
 for file in ('gatyo_aura.h', 'gatyo_rotation.h', 'flora_gatyo.h'):

@@ -80,7 +80,7 @@ static bool shortcutSupported(const Module& m) {
     if(m.toggle)return true;
     if(m.settings==FLY2 || m.settings==BYPASS_FLY || m.settings==GATYO_FLY || m.settings==CHAT_MODULE || m.settings==POP_COUNTER || m.settings==NO_RENDER || m.settings==GATYO_AURA || m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN || m.settings==ITEM_COUNTER)return true;
 #ifdef ASTRAL_COMBAT_LAB
-    if(m.settings==CRYSTAL_AURA || m.settings==AUTO_TOTEM || m.settings==FAKE_PLAYER)return true;
+    if(m.settings==CRYSTAL_AURA || m.settings==CRYSTAL_AURA_X || m.settings==AUTO_TOTEM || m.settings==FAKE_PLAYER)return true;
 #endif
     return false;
 }
@@ -95,7 +95,8 @@ static bool shortcutState(const Module& m) {
     if(m.settings==ITEM_COUNTER)return itemCounter;
     if(m.settings==GATYO_AURA)return astral_gatyo_aura::enabled.load();
 #ifdef ASTRAL_COMBAT_LAB
-    if(m.settings==CRYSTAL_AURA)return astral_gatyo::autoPlace.load();
+    if(m.settings==CRYSTAL_AURA)return autoCrystal;
+    if(m.settings==CRYSTAL_AURA_X)return autoCrystalX;
     if(m.settings==AUTO_TOTEM)return astral_gatyo::autoTotem.load();
     if(m.settings==FAKE_PLAYER)return astral_fake::status.load()!=0;
 #endif
@@ -113,7 +114,8 @@ static void shortcutToggle(const Module& m) {
     else if(m.settings==ITEM_COUNTER)itemCounter=value;
     else if(m.settings==GATYO_AURA)astral_gatyo_aura::enabled.store(value);
 #ifdef ASTRAL_COMBAT_LAB
-    else if(m.settings==CRYSTAL_AURA){astral_gatyo::autoPlace.store(value);astral_combat_lab::breakAura.store(value);}
+    else if(m.settings==CRYSTAL_AURA)autoCrystal=value;
+    else if(m.settings==CRYSTAL_AURA_X)autoCrystalX=value;
     else if(m.settings==AUTO_TOTEM)astral_gatyo::autoTotem.store(value);
     else if(m.settings==FAKE_PLAYER)astral_fake::request.store(value?1:2);
 #endif

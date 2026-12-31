@@ -40,7 +40,8 @@ with tempfile.TemporaryDirectory() as tmp:
     combat_row = generated_menu.split('static Module combat[] = {', 1)[1].split('};', 1)[0]
     assert combat_row.startswith('{"Crystal Aura",nullptr,CRYSTAL_AURA}')
     assert '{"Auto Totem",nullptr,AUTO_TOTEM}' in combat_row
-    assert 'astral_gatyo::crystalUI()' in generated_menu
+    assert 'astral_gatyo_aura::crystalUI()' in generated_menu
+    assert 'astral_gatyo_aura::crystalXUI()' in generated_menu
     assert '#define ASTRAL_COMBAT_LAB 1' in main
     assert 'Combat Console' not in generated_menu
     assert 'COMBAT_CONSOLE' not in generated_menu

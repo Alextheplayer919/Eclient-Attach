@@ -30,5 +30,5 @@ int main() {
     assert(!chooseBase(&region,me,target,result));
     LocalPlayer player;Level level;GameMode mode;tick(&player,&level,&mode,&region,&me,nullptr);
     cpvpTrack(0,me);cpvpHit(0,me);std::vector<Mob*> actors;cpvpTick(&player,&mode,&region,&me,nullptr,actors);
-    crystalUI();totemUI();leaveWorld();
+    totemUI();leaveWorld();
 }

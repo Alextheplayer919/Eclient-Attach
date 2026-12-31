@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'astral_module_menu::drawShortcuts()' in main
     assert (jni/'gatyo_rotation.h').exists() and 'Gatyo KillAura' in menu
     assert '"Combat Lab"' not in menu and '"Crystal Aura"' in menu and '"Auto Totem"' in menu
-    assert 'astral_gatyo::crystalUI()' in menu and 'astral_gatyo::totemUI()' in menu and (jni/'combat_lab.h').exists()
+    assert 'astral_gatyo_aura::crystalUI()' in menu and 'astral_gatyo_aura::crystalXUI()' in menu and 'astral_gatyo::totemUI()' in menu and (jni/'combat_lab.h').exists()
     transformed=(jni/'menu.h').read_text()
     assert 'astral_panel::draw()' in transformed
     assert 'Combat Console' not in menu and 'COMBAT_CONSOLE' not in menu
