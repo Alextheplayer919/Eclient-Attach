@@ -63,6 +63,7 @@
 ./astral-adapter/java/com/mojang/minecraftpe/platforms/Platform2.java
 ./astral-adapter/loader.smali
 ./astral-adapter/menu/astral_config.h
+./astral-adapter/menu/gl_reset.h
 ./astral-adapter/menu/astral_theme_gatyo.h
 ./astral-adapter/menu/module_menu.h
 ./astral-adapter/menu/panel_gatyo.h

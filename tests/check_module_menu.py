@@ -65,7 +65,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'ImGui::PopItemWidth();' in generated_menu
     assert generated_menu.count('Based on E-Client source code by ZEFF.') == 1
     assert 'Pop Sound' in generated_menu
-    assert 'astral_popsound::PlayPop()' in generated_menu
+    assert 'astral_popsound::PreviewPop()' in generated_menu
+    assert 'PreviewPop()' in (root / 'astral-adapter/audio/pop_sound.h').read_text()
     assert '"poof","lolz"' in generated_menu or '"poof"' in generated_menu
     variables = (jni / 'variables.h').read_text()
     assert 'bool popSound = true;' in variables

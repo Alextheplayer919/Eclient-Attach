@@ -26,6 +26,12 @@ static const int kPlayerInventory = 1392, kInventoryContainer = 184, kContainerG
 static const int kSlots = 36;
 static int g_counts[kKinds] = {};
 static int g_tick = 0;
+static GLint g_textures[kKinds] = {};
+
+// Forget texture names after Android destroys/recreates the overlay GL context.
+static void astral_gl_reset_item_counter() {
+	for (int i = 0; i < kKinds; i++) g_textures[i] = 0;
+}
 
 #if defined(__aarch64__)
 static uintptr_t Base() {
@@ -92,7 +98,6 @@ inline void draw() {
 	float icon = 34.0f * s;
 	float gap = 8.0f * s;
 	float pad = 8.0f * s;
-	static GLint s_textures[kKinds] = {};
 	static const unsigned char* s_data[kKinds] = {ItemTotemIcon, ItemGappleIcon, ItemGappleIcon, ItemCrystalIcon, ItemPearlIcon, ItemXpBottleIcon};
 	static const int s_sizes[kKinds] = {sizeof(ItemTotemIcon), sizeof(ItemGappleIcon), sizeof(ItemGappleIcon), sizeof(ItemCrystalIcon), sizeof(ItemPearlIcon), sizeof(ItemXpBottleIcon)};
 	int shown[kKinds];
@@ -100,8 +105,8 @@ inline void draw() {
 	for (int kind = 0; kind < kKinds; kind++) {
 		int count = g_counts[kind];
 		if (itemCounterHideZero && count <= 0) continue;
-		if (!s_textures[kind]) s_textures[kind] = (GLint)CreateTextureFromMemoryPNG(const_cast<std::uint8_t*>(s_data[kind]), s_sizes[kind]);
-		if (!s_textures[kind]) continue;
+		if (!g_textures[kind]) g_textures[kind] = (GLint)CreateTextureFromMemoryPNG(const_cast<std::uint8_t*>(s_data[kind]), s_sizes[kind]);
+		if (!g_textures[kind]) continue;
 		shown[n++] = kind;
 	}
 	if (n == 0) return;
@@ -116,7 +121,7 @@ inline void draw() {
 		ImVec2 min(x + pad + (itemCounterVertical ? 0.0f : off), y + pad + (itemCounterVertical ? off : 0.0f));
 		ImVec2 max(min.x + icon, min.y + icon);
 		int count = g_counts[kind];
-		draw_list->AddImage((ImTextureID)(uintptr_t)s_textures[kind], min, max);
+		draw_list->AddImage((ImTextureID)(uintptr_t)g_textures[kind], min, max);
 		char text[16];
 		snprintf(text, sizeof(text), "%d", count);
 		ImVec2 textSize = ImGui::CalcTextSize(text);

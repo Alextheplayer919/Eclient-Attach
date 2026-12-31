@@ -388,7 +388,7 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
         const char* kVariants[] = {"poof", "lolz"};
         ImGui::TextWrapped("Plays your chosen totem-pop sound instead of the vanilla one while enabled. All other vanilla sounds are left untouched.");
         ImGui::Combo("Sound", &popSoundVariant, kVariants, IM_ARRAYSIZE(kVariants));
-        if (ImGui::Button("Preview")) astral_popsound::PlayPop();
+        if (ImGui::Button("Preview")) astral_popsound::PreviewPop();
     }
     else if (m.settings == GATYO_AURA) astral_gatyo_aura::ui();
     else if (m.settings == WIHK_AURA) astral_wihk_aura::ui();

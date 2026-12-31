@@ -55,6 +55,11 @@ static double g_pageSwitchTime = -10.0;
 static float g_indicatorRow = 0.0f;
 static bool g_indicatorInit = false;
 static double g_panelShownTime = -1.0;
+// The panel can be collapsed to its title strip (the "minimize" affordance).
+// While collapsed the overlay is treated as closed: no backdrop dim and the
+// touch-passthrough rect covers only the strip, so the game is clickable.
+static bool g_collapsed = false;
+static int g_stripX = 0, g_stripY = 0, g_stripW = 0, g_stripH = 0;
 
 static std::string trSearch() {
     std::lock_guard<std::mutex> lock(g_searchMutex);
@@ -775,6 +780,17 @@ static void loadUiBgImage() {
 	if (!data.empty()) g_bgImageTexture = CreateTextureFromMemoryPNG((const unsigned char*)data.data(), (int)data.size());
 }
 
+// Android destroys and recreates the overlay GL context on pause/resume
+// without killing the process. Old texture names are meaningless in the new
+// context; forget them so lazy-loading re-uploads. Do not glDeleteTextures
+// here — the old context is already gone.
+static void resetGlObjects() {
+	for (int page = 0; page < PAGE_COUNT; page++) g_pageIconTex[page] = 0;
+	g_pageIconsReady = false;
+	g_bgImageTexture = 0;
+	g_bgImageTried = false;
+}
+
 static void drawBubble() {
 	float size = std::clamp(screenHeight * 0.13f, 84.0f, 150.0f);
 	if (!g_bubbleInit) {
@@ -817,7 +833,8 @@ static void drawBubble() {
 // panel is open, the bubble while it is closed.
 static void bounds(int& x, int& y, int& w, int& h) {
     if (panic) { x = y = w = h = 0; return; }
-    if (g_open) { x = 0; y = 0; w = screenWidth; h = screenHeight; return; }
+    if (g_open && !g_collapsed) { x = 0; y = 0; w = screenWidth; h = screenHeight; return; }
+    if (g_open) { x = g_stripX; y = g_stripY; w = g_stripW; h = g_stripH; return; }
     float size = std::clamp(screenHeight * 0.13f, 84.0f, 150.0f);
     x = (int)g_bubblePos.x; y = (int)g_bubblePos.y; w = (int)size; h = (int)size;
 }
@@ -829,6 +846,7 @@ static void draw() {
     if (panic || !g_open) {
         g_wasOpen = false;
         g_panelShownTime = -1.0;
+        g_collapsed = false;
         if (!panic && !g_open) drawBubble();
         return;
     }
@@ -841,18 +859,20 @@ static void draw() {
     ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
     ImGuiWindowFlags backdropFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNav;
-    if (ImGui::Begin("##astral_backdrop", nullptr, backdropFlags)) {
-        ImDrawList* backdrop = ImGui::GetWindowDrawList();
-        backdrop->AddRectFilled(ImVec2(0, 0), io.DisplaySize, IM_COL32(4, 3, 8, 150));
-        if (astralUiBgImage) {
-            if (!g_bgImageTried) loadUiBgImage();
-            if (g_bgImageTexture) {
-                float alpha = std::clamp(astralUiBgImageOpacity, 0.0f, 1.0f);
-                backdrop->AddImage((ImTextureID)(intptr_t)g_bgImageTexture, ImVec2(0, 0), io.DisplaySize, ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, (ImU32)(alpha * 255.0f)));
+    if (!g_collapsed) {
+        if (ImGui::Begin("##astral_backdrop", nullptr, backdropFlags)) {
+            ImDrawList* backdrop = ImGui::GetWindowDrawList();
+            backdrop->AddRectFilled(ImVec2(0, 0), io.DisplaySize, IM_COL32(4, 3, 8, 150));
+            if (astralUiBgImage) {
+                if (!g_bgImageTried) loadUiBgImage();
+                if (g_bgImageTexture) {
+                    float alpha = std::clamp(astralUiBgImageOpacity, 0.0f, 1.0f);
+                    backdrop->AddImage((ImTextureID)(intptr_t)g_bgImageTexture, ImVec2(0, 0), io.DisplaySize, ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, (ImU32)(alpha * 255.0f)));
+                }
             }
         }
+        ImGui::End();
     }
-    ImGui::End();
 
     // The panel window
     ImVec2 windowSize(std::min(screenWidth / 2.2f * astralGuiScale, screenWidth * 0.96f), std::min(screenHeight / 1.3f * astralGuiScale, screenHeight * 0.94f));
@@ -863,8 +883,15 @@ static void draw() {
     snprintf(title, sizeof(title), "Astral | Minecraft 1.21.111 (%s)###AstralMain", kAstralArch);
     if (g_panelShownTime < 0.0) g_panelShownTime = ImGui::GetTime();
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, GatyoTransition(g_panelShownTime, 0.35f));
+    // Collapsing the panel to its title strip is the minimize affordance; the
+    // overlay follows it (no dim, strip-only touch rect). Tap the title bar to
+    // collapse/expand.
     bool panelOpen = ImGui::Begin(title, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    g_collapsed = !panelOpen;
     {
+        ImVec2 pos = ImGui::GetWindowPos();
+        ImVec2 size = ImGui::GetWindowSize();
+        g_stripX = (int)pos.x; g_stripY = (int)pos.y; g_stripW = (int)size.x; g_stripH = (int)size.y;
         // Tap on the title bar collapses or expands the panel
         ImGuiContext& g = *GImGui;
         ImGuiWindow* panel = ImGui::GetCurrentWindow();
@@ -873,7 +900,7 @@ static void draw() {
             float slop = 14.0f * scaleGlobal;
             bool tapped = ImGui::IsMouseReleased(ImGuiMouseButton_Left) && g.ActiveIdPreviousFrame == panel->MoveId &&
                           bar.Contains(g.IO.MouseClickedPos[ImGuiMouseButton_Left]) && g.IO.MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] < slop * slop;
-            if (tapped && g.IO.MouseClickedLastCount[ImGuiMouseButton_Left] < 2) panel->WantCollapseToggle = true;
+            if (tapped) panel->WantCollapseToggle = true;
         }
     }
     if (panelOpen) {
