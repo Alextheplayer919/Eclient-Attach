@@ -34,5 +34,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: astral-native-staging-not-injectable
-          path: build/astral-native-staging/libastral_host.so
+          path: build/astral-native-staging/libeclient_host.so
           if-no-files-found: error

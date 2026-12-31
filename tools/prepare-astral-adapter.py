@@ -332,7 +332,13 @@ for file in ('preview_adapter.h', 'anchor.h', 'mcstructure.h', 'cube_mesh.h', 'c
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'schematic' / file, jni / file)
 for file in ('fly2.h', 'fly2.cpp', 'fly2_adapter.h', 'fly2_limits.h', 'fly2_calculated.h', 'fly2_probe.h', 'gatyo_bypass_fly.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'fly' / file, jni / file)
-m = mk.read_text().replace('LOCAL_SRC_FILES := main.cpp \\', 'LOCAL_SRC_FILES := main.cpp \\\n    cube_mesh.cpp \\\n    texture_catalog.cpp \\\n    fly2.cpp \\').replace('LOCAL_MODULE    := astral_host', 'LOCAL_MODULE    := astral_host').replace('include $(BUILD_SHARED_LIBRARY)', 'LOCAL_LDFLAGS += -Wl,-z,max-page-size=16384\ninclude $(BUILD_SHARED_LIBRARY)')
+# The pinned E-Client archive ships Android.mk with `LOCAL_MODULE    := eclient_host`.
+# Rewrite it so ndk-build emits libastral_host.so, which is the library name the
+# smali loader, patch-minecraft-apk.sh and the CI lib checks all expect.
+m = mk.read_text()
+if 'LOCAL_MODULE    := eclient_host' not in m:
+    raise ValueError('unexpected Android.mk LOCAL_MODULE (expected eclient_host from the pinned archive)')
+m = m.replace('LOCAL_SRC_FILES := main.cpp \\', 'LOCAL_SRC_FILES := main.cpp \\\n    cube_mesh.cpp \\\n    texture_catalog.cpp \\\n    fly2.cpp \\').replace('LOCAL_MODULE    := eclient_host', 'LOCAL_MODULE    := astral_host').replace('include $(BUILD_SHARED_LIBRARY)', 'LOCAL_LDFLAGS += -Wl,-z,max-page-size=16384\ninclude $(BUILD_SHARED_LIBRARY)')
 mk.write_text(m)
 
 # variables.h: declare the Gatyo world-render globals (before saveConfig, so the

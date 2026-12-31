@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Compile the supplied Astral native source in isolation. This is NOT an
-# injectable Astral library: its JNI bootstrap and UI need an adapter first.
+# Compile the pinned unadapted native source in isolation. This is the E-Client
+# archive the adapter is built from, NOT an injectable Astral library: its JNI
+# bootstrap and UI need the adapter and the Android.mk module rename from
+# prepare-astral-adapter.py first. The artifact keeps the upstream name.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ZIP="$ROOT/EClient_ImGui_1.21.111.zip"
@@ -29,10 +31,12 @@ sed -i '/^include $(BUILD_SHARED_LIBRARY)/i LOCAL_LDFLAGS += -Wl,-z,max-page-siz
     APP_ABI=arm64-v8a \
     NDK_LIBS_OUT="$WORK/libs" NDK_OUT="$WORK/obj" \
     -j"$(getconf _NPROCESSORS_ONLN)"
-LIB="$WORK/libs/arm64-v8a/libastral_host.so"
+# The pinned archive is unadapted E-Client source: its Android.mk keeps
+# `LOCAL_MODULE := eclient_host`, so ndk-build emits libeclient_host.so here.
+LIB="$WORK/libs/arm64-v8a/libeclient_host.so"
 test -s "$LIB"
 OUT="$ROOT/build/astral-native-staging"
 mkdir -p "$OUT"
-cp "$LIB" "$OUT/libastral_host.so"
-echo "Native compile output: $OUT/libastral_host.so"
+cp "$LIB" "$OUT/libeclient_host.so"
+echo "Native compile output: $OUT/libeclient_host.so"
 echo 'Staging only: do not inject this unadapted library into Minecraft.'
