@@ -100,9 +100,8 @@ replace('        BeginDraw();', '''        BeginDraw();
 # Queue touch transitions on the GL thread for ImGui's event processing: directly
 # changing MouseDown can collapse a fast DOWN+UP into a single invisible tap.
 replace("\tio.MousePos = ImVec2(PosX, PosY);\n\tio.MouseDown[0] = down;", "\tio.AddMousePosEvent(PosX, PosY);\n\tio.AddMouseButtonEvent(0, down);")
-replace('JNI_OnLoad(JavaVM *vm, void *reserved) {\n    JNIEnv *env;\n    vm->GetEnv((void **) &env, JNI_VERSION_1_6);', 'JNI_OnLoad(JavaVM *vm, void *reserved) {\n    JNIEnv *env;\n    vm->GetEnv((void **) &env, JNI_VERSION_1_6);\n    astral_popsound::OnJNIOnLoad(vm, env);')
-# astral_popsound: cache Java handles for pop sound playback
-replace('#include "menu_utils.h"', '#include "menu_utils.h"\n#include "fly2_adapter.h"\n#include "gatyo_bypass_fly.h"\n#include "placement_forward.h"\n#include "gatyo_aura.h"\n#include "wihk_aura.h"\n#include "gatyo_chat.h"\n#include "pop_sound.h"\n#include "custom_sounds.h"\n#include "gatyo_pop.h"\n#include "gatyo_norender.h"\n#include "module_menu.h"')
+# astral_custom_sounds plays embedded PCM natively through AAudio; no Java cache needed anymore.
+replace('#include "menu_utils.h"', '#include "menu_utils.h"\n#include "fly2_adapter.h"\n#include "gatyo_bypass_fly.h"\n#include "placement_forward.h"\n#include "gatyo_aura.h"\n#include "wihk_aura.h"\n#include "gatyo_chat.h"\n#include "custom_sounds.h"\n#include "gatyo_pop.h"\n#include "gatyo_norender.h"\n#include "module_menu.h"')
 replace('#include "gatyo_norender.h"\n#include "module_menu.h"', '#include "gatyo_norender.h"\n#include "item_counter.h"\n#include "module_menu.h"')
 replace('#include "gatyo_aura.h"', '#include "gatyo_aura.h"\n#include "target_viz.h"')
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_setFly2LogPath(JNIEnv* env, jclass, jstring path) { if (!path) return; const char* chars = env->GetStringUTFChars(path, nullptr); if (chars) { astral_fly2_adapter::setLogPath(chars); env->ReleaseStringUTFChars(path, chars); } }')
@@ -342,13 +341,33 @@ for file in ('preview_adapter.h', 'anchor.h', 'mcstructure.h', 'cube_mesh.h', 'c
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'schematic' / file, jni / file)
 for file in ('fly2.h', 'fly2.cpp', 'fly2_adapter.h', 'fly2_limits.h', 'fly2_calculated.h', 'fly2_probe.h', 'gatyo_bypass_fly.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'fly' / file, jni / file)
+# Vendored decoders (dr_wav/dr_mp3/stb_vorbis) for the embedded combat-sound
+# engine; copied verbatim into the jni tree so ndk-build can see them.
+import shutil
+import subprocess
+tp_src = Path(__file__).resolve().parent.parent / 'astral-adapter' / 'third_party'
+tp_dst = jni / 'third_party'
+if tp_dst.exists():
+    shutil.rmtree(tp_dst)
+shutil.copytree(tp_src, tp_dst)
+# Embedded combat sounds: bundle the 4 shipped clips as byte arrays. The
+# generator wants numbered slots matching kSoundNames (1 = poof .. 4 = use_totem).
+staging = jni / '_sounds_staging'
+if staging.exists():
+    shutil.rmtree(staging)
+staging.mkdir()
+for _slot, _src in zip(('1.ogg', '2.wav', '3.ogg', '4.ogg'), ('poof.ogg', 'lolz.wav', 'totem_pop.ogg', 'use_totem.ogg')):
+    shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'sounds' / _src, staging / _slot)
+subprocess.run([sys.executable, str(Path(__file__).resolve().parent.parent / 'tools' / 'gen-embedded-sounds.py'),
+                str(jni / 'EmbeddedSounds.h'), str(staging)], check=True)
+shutil.rmtree(staging)
 # The pinned E-Client archive ships Android.mk with `LOCAL_MODULE    := eclient_host`.
 # Rewrite it so ndk-build emits libastral_host.so, which is the library name the
 # smali loader, patch-minecraft-apk.sh and the CI lib checks all expect.
 m = mk.read_text()
 if 'LOCAL_MODULE    := eclient_host' not in m:
     raise ValueError('unexpected Android.mk LOCAL_MODULE (expected eclient_host from the pinned archive)')
-m = m.replace('LOCAL_SRC_FILES := main.cpp \\', 'LOCAL_SRC_FILES := main.cpp \\\n    cube_mesh.cpp \\\n    texture_catalog.cpp \\\n    fly2.cpp \\').replace('LOCAL_MODULE    := eclient_host', 'LOCAL_MODULE    := astral_host').replace('include $(BUILD_SHARED_LIBRARY)', 'LOCAL_LDFLAGS += -Wl,-z,max-page-size=16384\ninclude $(BUILD_SHARED_LIBRARY)')
+m = m.replace('LOCAL_SRC_FILES := main.cpp \\', 'LOCAL_SRC_FILES := main.cpp \\\n    cube_mesh.cpp \\\n    texture_catalog.cpp \\\n    fly2.cpp \\\n    third_party/stb/stb_vorbis.c \\').replace('LOCAL_MODULE    := eclient_host', 'LOCAL_MODULE    := astral_host').replace('LOCAL_LDLIBS := -lz -landroid -lEGL -lGLESv2', 'LOCAL_LDLIBS := -lz -landroid -lEGL -lGLESv2 -laaudio', 1).replace('LOCAL_C_INCLUDES += $(LOCAL_PATH)/Includes', 'LOCAL_C_INCLUDES += $(LOCAL_PATH)/third_party/dr_libs\nLOCAL_C_INCLUDES += $(LOCAL_PATH)/third_party/stb\nLOCAL_C_INCLUDES += $(LOCAL_PATH)/Includes', 1).replace('include $(BUILD_SHARED_LIBRARY)', 'LOCAL_LDFLAGS += -Wl,-z,max-page-size=16384\ninclude $(BUILD_SHARED_LIBRARY)')
 mk.write_text(m)
 
 # variables.h: declare the Gatyo world-render globals (before saveConfig, so the
@@ -616,12 +635,12 @@ if 'astral_adapter_popsound' not in v:
     # popSoundTotem / popSoundHit: 0 = None, 1..4 = pool order
     # (1 poof, 2 lolz, 3 totem_pop, 4 use_totem). Legacy popSoundVariant (0/1)
     # is migrated once on load: popSoundTotem = popSound ? variant + 1 : 0.
-    popsound_globals = '\n// ---- astral_adapter_popsound ----\nbool popSound = true;\nint popSoundTotem = 1;\nint popSoundHit = 0;\n// ---- end astral_adapter_popsound ----\n'
+    popsound_globals = '\n// ---- astral_adapter_popsound ----\nbool popSound = true;\nint popSoundTotem = 1;\nint popSoundCrystals = 0;\nint popSoundHit = 0;\nint popSoundKill = 0;\n// ---- end astral_adapter_popsound ----\n'
     popsound_anchor = 'void saveConfig(std::string path) {'
     if v.count(popsound_anchor) != 1:
         raise ValueError('popsound saveConfig anchor not found')
     v = v.replace(popsound_anchor, popsound_globals + '\n' + popsound_anchor, 1)
-    popsound_save = '\tcfg["popSound"] = popSound;\n\tcfg["popSoundTotem"] = popSoundTotem;\n\tcfg["popSoundHit"] = popSoundHit;\n'
+    popsound_save = '\tcfg["popSound"] = popSound;\n\tcfg["popSoundTotem"] = popSoundTotem;\n\tcfg["popSoundCrystals"] = popSoundCrystals;\n\tcfg["popSoundHit"] = popSoundHit;\n\tcfg["popSoundKill"] = popSoundKill;\n'
     psound_save_anchor = '\tcfg["esp"] = esp;\n'
     if v.count(psound_save_anchor) != 1:
         raise ValueError('popsound save anchor not found')
@@ -632,7 +651,9 @@ if 'astral_adapter_popsound' not in v:
                      '\t} else if (cfg.contains("popSoundVariant")) {\n'
                      '\t\tpopSoundTotem = popSound ? ImClamp(cfg.value("popSoundVariant", 0) + 1, 0, 4) : 0;\n'
                      '\t}\n'
-                     '\tpopSoundHit = ImClamp(cfg.value("popSoundHit", popSoundHit), 0, 4);\n')
+                     '\tpopSoundHit = ImClamp(cfg.value("popSoundHit", popSoundHit), 0, 4);\n'
+                     '\tpopSoundCrystals = ImClamp(cfg.value("popSoundCrystals", popSoundCrystals), 0, 4);\n'
+                     '\tpopSoundKill = ImClamp(cfg.value("popSoundKill", popSoundKill), 0, 4);\n')
     psound_load_anchor = '\tesp = cfg.value("esp", esp);\n'
     if v.count(psound_load_anchor) != 1:
         raise ValueError('popsound load anchor not found')
@@ -659,6 +680,5 @@ for file in ('gatyo_aura.h', 'gatyo_rotation.h', 'flora_gatyo.h'):
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'wihk-aura' / 'wihk_aura.h', jni / 'wihk_aura.h')
 for file in ('gatyo_chat.h', 'gatyo_pop.h', 'gatyo_norender.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'gatyo-modules' / file, jni / file)
-shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'audio' / 'pop_sound.h', jni / 'pop_sound.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'audio' / 'custom_sounds.h', jni / 'custom_sounds.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'blockactor-guard' / 'blockactor_crash_guard.h', jni / 'blockactor_crash_guard.h')

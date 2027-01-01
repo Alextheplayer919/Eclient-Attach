@@ -63,18 +63,18 @@ static float heldDamage(LocalPlayer* player) {
     return std::max(1,damage)*(fall<-.1f?1.5f:1.f);
 }
 static bool attack(GameMode* gm,Actor* target,bool arg) {
-    // Custom combat sounds: record the target for hit-sound correlation. The
-    // combat-lab build owns this hook, so it forwards here instead of the
-    // module installing its own.
-    if(target)astral_custom_sounds::NoteAttackActor(target);
     if(target && target==npcActor.load(std::memory_order_acquire)) {
         std::lock_guard<std::mutex> guard(mutex);
         if(enabled && target==npcActor.load()) {
             LocalPlayer* lp=localPlayer;vec3_t* p=lp?lp->getPosition():nullptr;
             if(p)notify(sim.damage(heldDamage(lp),{p->x,p->y,p->z},settings()));
-            return true; // Never send the NPC attack to the server.
+            return true; // Never send the NPC attack to the server. Cancelled: don't track it (matches onAttack's cancel semantics).
         }
     }
+    // Custom combat sounds: record the target for hit/kill correlation. The
+    // combat-lab build owns this hook, so it forwards here instead of the
+    // module installing its own.
+    if(target)astral_custom_sounds::NoteAttackActor(target);
     return oldAttack?oldAttack(gm,target,arg):false;
 }
 static bool solid(BlockSource* region,float x,float y,float z) {

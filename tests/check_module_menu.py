@@ -65,19 +65,40 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'ImGui::PopItemWidth();' in generated_menu
     assert generated_menu.count('Based on E-Client source code by ZEFF.') == 1
     assert 'Pop Sound' in generated_menu
-    assert 'astral_popsound::PreviewPop()' in generated_menu
-    assert 'astral_popsound::PreviewHit()' in generated_menu
-    assert 'PreviewPop()' in (root / 'astral-adapter/audio/pop_sound.h').read_text()
+    for preview in ('PreviewTotem()', 'PreviewCrystals()', 'PreviewHit()', 'PreviewKill()'):
+        assert f'astral_custom_sounds::{preview}' in generated_menu
+    custom_sounds_src = (root / 'astral-adapter/audio/custom_sounds.h').read_text()
+    for fn in ('PreviewTotem()', 'PreviewCrystals()', 'PreviewHit()', 'PreviewKill()'):
+        assert fn in custom_sounds_src
     assert '"totem_pop"' in generated_menu and '"use_totem"' in generated_menu
+    for label in ('Totem pop sound', 'Crystal sound', 'Hit sound', 'Kill sound'):
+        assert label in generated_menu
     variables = (jni / 'variables.h').read_text()
     assert 'bool popSound = true;' in variables
     assert 'int popSoundTotem = 1;' in variables
+    assert 'int popSoundCrystals = 0;' in variables
     assert 'int popSoundHit = 0;' in variables
+    assert 'int popSoundKill = 0;' in variables
     assert 'cfg["popSound"] = popSound;' in variables
     assert 'popSoundTotem = ImClamp(cfg.value("popSoundTotem", popSoundTotem), 0, 4);' in variables
-    assert 'astral_popsound::OnJNIOnLoad(vm, env);' in main
-    assert '#include "pop_sound.h"' in main
-    assert (jni / 'pop_sound.h').exists()
+    assert 'popSoundCrystals = ImClamp(cfg.value("popSoundCrystals", popSoundCrystals), 0, 4);' in variables
+    assert 'popSoundKill = ImClamp(cfg.value("popSoundKill", popSoundKill), 0, 4);' in variables
+    assert '#include "custom_sounds.h"' in main
+    assert (jni / 'custom_sounds.h').exists()
+    assert not (jni / 'pop_sound.h').exists()
+    assert (jni / 'EmbeddedSounds.h').exists()
+    embedded = (jni / 'EmbeddedSounds.h').read_text()
+    assert 'kEmbeddedSounds' in embedded and 'kEmbeddedSizes' in embedded
+    for i in ('1', '2', '3', '4'):
+        assert f'kSound{i}[]' in embedded
+    android_mk = (jni / 'Android.mk').read_text()
+    assert 'stb_vorbis.c' in android_mk
+    assert '-laaudio' in android_mk
+    assert (jni / 'third_party' / 'dr_libs' / 'dr_wav.h').exists()
+    assert (jni / 'third_party' / 'dr_libs' / 'dr_mp3.h').exists()
+    assert (jni / 'third_party' / 'stb' / 'stb_vorbis.c').exists()
+    assert 'EmbeddedSounds.h' in custom_sounds_src
+    assert 'ASTRAL_CUSTOM_SOUNDS_ENGINE' in custom_sounds_src
     pop_hook = (root / 'astral-adapter/gatyo-modules/gatyo_pop.h').read_text()
     assert 'WIHK KillAura' in menu and 'WIHK_AURA' in menu
     assert 'wihk_aura.h' in main or 'wihk_aura.h' in transformed
@@ -87,16 +108,18 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'astral_wihk_aura::drawRing(' in transformed
     assert (jni / 'wihk_aura.h').exists()
     assert 'AcNoteItemUse((void*)a1);' in main
-    swallow = 'if (totemSound && astral_popsound::Enabled())'
+    swallow = 'if (totemSound && astral_custom_sounds::Enabled())'
     assert pop_hook.count(swallow) == 1
     # The vanilla handler must only run as the fallback, after the swallow branch.
     assert pop_hook.index(swallow) < pop_hook.rindex('old_HandleLevelEvent(handler, source, packet);')
-    assert 'false' not in pop_hook.split(swallow, 1)[1].split('old_HandleLevelEvent', 1)[0]  # no bypass inside the swallow branch
+    assert 'astral_custom_sounds::TotemSound(false)' in pop_hook
+    assert 'astral_custom_sounds::NoteDeath(runtimeId)' in pop_hook
+    swallow_body = pop_hook.split(swallow, 1)[1].split('old_HandleLevelEvent', 1)[0]
+    assert 'return;' in swallow_body  # the swallow branch exits only by returning
+    assert 'old_HandleLevelEvent' not in swallow_body  # the vanilla handler never runs inside the swallow branch
     overlay = (root / 'astral-adapter/java/com/astral/host/AstralOverlay.java').read_text()
-    assert 'AstralSound.init(app)' in overlay
-    astral_sound = (root / 'astral-adapter/java/com/astral/host/AstralSound.java').read_text()
-    for name in ('astral_sounds/poof.ogg', 'astral_sounds/lolz.wav', 'astral_sounds/totem_pop.ogg', 'astral_sounds/use_totem.ogg'):
-        assert name in astral_sound
+    assert 'AstralSound' not in overlay
+    assert not (root / 'astral-adapter/java/com/astral/host/AstralSound.java').exists()
     injector = (root / 'tools/inject-astral-sounds.py').read_text()
     for name in ('poof.ogg', 'lolz.wav', 'totem_pop.ogg', 'use_totem.ogg', 'astral_sounds'):
         assert name in injector

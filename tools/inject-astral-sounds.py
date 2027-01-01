@@ -112,7 +112,8 @@ def main() -> int:
     else:
         print('no sound_definitions.json found anywhere under the decoded APK')
 
-    # --- runtime pop-sound pool assets (played by AstralSound via SoundPool) ---
+    # --- pool assets (kept just in case: mirrors of the embedded clips the
+    # --- native AAudio engine plays; requested to always ship in the APK) ---
     # Required, always copied: the Pop Sound module must never ship silent.
     pool_map = ('poof.ogg', 'lolz.wav', 'totem_pop.ogg', 'use_totem.ogg')
     pool_missing = [name for name in pool_map if not (sounds_dir / name).is_file()]

@@ -21,7 +21,6 @@
 namespace astral_pop {
 
 static std::unordered_map<std::string, int> g_popCounts;  // name -> totems since their last death
-static std::chrono::steady_clock::time_point g_popLastSoundAt{};  // shared with the level-event suppression path
 static std::unordered_map<std::string, std::chrono::steady_clock::time_point> g_popLastSignal;
 static const auto kPopSignalMerge = std::chrono::milliseconds(200);
 static bool g_popOthersByActorEvent = false;
@@ -156,30 +155,15 @@ namespace GatyoPop {
 	static const float kPlayerEyeHeight = 1.62f;       // getPosition() de un jugador esta a la altura de los ojos
 }
 
-// Shared timer so the attribution path and the level-event suppression path
-// each play the custom clip exactly once per totem activation. The SoundPool
-// clip plays at full volume, so it cannot be distance-faded like the vanilla one.
-static bool PopSoundFresh() {
-	auto now = std::chrono::steady_clock::now();
-	if (now - g_popLastSoundAt < kPopSignalMerge) return false;
-	g_popLastSoundAt = now;
-	return true;
-}
-static void PopSoundPlay() {
-	if (astral_popsound::Enabled() && PopSoundFresh()) astral_popsound::PlayPop();
-}
-
-// A pop that arrived from the server (sound or ActorEvent).
+// A pop that arrived from the server (sound or ActorEvent). The totem sound
+// itself is queued by the hooks (ActorEvent 65 / SoundTotemUsed 1052) via
+// astral_custom_sounds::TotemSound, which already merges the two channels
+// within 200 ms — this function is the counter attribution only.
 static void PopCounterOnNetPop(const std::string& name, bool self, bool allowPublic) {
 	auto now = std::chrono::steady_clock::now();
 	auto last = g_popLastSignal.find(name);
-	if (last != g_popLastSignal.end() && now - last->second < kPopSignalMerge) {
-		// Same pop already attributed: still take the sound slot if the custom sound is on.
-		PopSoundPlay();
-		return;
-	}
+	if (last != g_popLastSignal.end() && now - last->second < kPopSignalMerge) return;
 	g_popLastSignal[name] = now;
-	PopSoundPlay();
 	PopCounterOnPop(name, self, allowPublic);
 }
 
@@ -195,9 +179,12 @@ static bool PopHandlerReady(char* handler) {
 static void PopCounterOnActorEvent(char* handler, char* packet) {
 	uint8_t event = *(uint8_t*)(packet + GatyoPop::kPacketEvent);
 	uint64_t runtimeId = *(uint64_t*)(packet + GatyoPop::kPacketRuntimeId);
-	// Custom combat sounds: 2 = entity hurt. The actor event is the same channel
-	// the counter uses for totems/deaths, so it inherits the same deduped hook.
+	// Custom combat sounds: 2 = entity hurt, 3 = death, 65 = totem. The actor
+	// event is the same channel the counter uses, so it inherits the same
+	// deduped hook. Hurt/death correlate with attacked targets by runtime id.
 	if (event == 2) { astral_custom_sounds::NoteHurt(runtimeId); return; }
+	if (event == 3) astral_custom_sounds::NoteDeath(runtimeId);  // fall through: the counter also tracks deaths
+	if (event == GatyoPop::kEventTotem) astral_custom_sounds::TotemSound(true);
 	if (event != GatyoPop::kEventTotem && event != GatyoPop::kEventDeath) return;
 	if (!PopHandlerReady(handler)) return;
 	void* level = *(void**)(handler + GatyoPop::kHandlerLevel);
@@ -246,20 +233,20 @@ static void PopCounterOnLevelEvent(char* handler, char* packet) {
 void (*old_HandleActorEvent)(void* handler, void* source, void* packet);
 void HandleActorEvent(void* handler, void* source, void* packet) {
 	// Before the original: the actor still exists and its death is unprocessed.
-	if (!panic && (PopTracking() || astral_popsound::Enabled())) PopCounterOnActorEvent((char*)handler, (char*)packet);
+	if (!panic && (PopTracking() || astral_custom_sounds::Enabled())) PopCounterOnActorEvent((char*)handler, (char*)packet);
 	old_HandleActorEvent(handler, source, packet);
 }
 
 void (*old_HandleLevelEvent)(void* handler, void* source, void* packet);
 void HandleLevelEvent(void* handler, void* source, void* packet) {
 	bool totemSound = !panic && *(int*)((char*)packet + GatyoPop::kLevelPacketEvent) == GatyoPop::kLevelEventTotemSound;
-	if (!panic && (PopTracking() || astral_popsound::Enabled())) PopCounterOnLevelEvent((char*)handler, (char*)packet);
-	if (totemSound && astral_popsound::Enabled()) {
+	if (!panic && (PopTracking() || astral_custom_sounds::Enabled())) PopCounterOnLevelEvent((char*)handler, (char*)packet);
+	if (totemSound && astral_custom_sounds::Enabled()) {
 		// The Pop Sound module replaces the vanilla totem pop; swallow the level event so
 		// the original sound is never heard while the module is enabled. Every other
-		// level event is passed on to the game untouched.
-		PopSoundPlay();
-		return;
+		// level event is passed on to the game untouched. If the custom clip cannot be
+		// queued (e.g. decode failed), TotemSound returns false and the vanilla pop plays.
+		if (astral_custom_sounds::TotemSound(false)) return;
 	}
 	old_HandleLevelEvent(handler, source, packet);
 }

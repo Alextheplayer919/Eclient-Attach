@@ -186,7 +186,6 @@ public final class AstralOverlay implements Application.ActivityLifecycleCallbac
         Context app = context.getApplicationContext();
         if (!(app instanceof Application)) { Log.e(TAG, "Application unavailable"); return; }
         registered = true;
-        AstralSound.init(app);
         ((Application)app).registerActivityLifecycleCallbacks(new AstralOverlay());
     }
     private WindowManager.LayoutParams params(int w, int h, int flags) {
