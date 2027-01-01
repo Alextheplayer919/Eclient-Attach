@@ -102,7 +102,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'E-Client source code by ZEFF' not in overlay
     assert 'switch (pageId)' not in transformed
     assert 'case 8:' not in transformed
-    assert (jni / 'astral_config.h').exists() and (jni / 'astral_theme_gatyo.h').exists() and (jni / 'panel_gatyo.h').exists() and (jni / 'arraylist.h').exists() and (jni / 'hud_extras.h').exists()
+    assert (jni / 'astral_config.h').exists() and (jni / 'astral_theme_gatyo.h').exists() and (jni / 'panel_gatyo.h').exists() and (jni / 'setting_desc.h').exists() and (jni / 'arraylist.h').exists() and (jni / 'hud_extras.h').exists()
     assert 'astral_panel::draw()' in transformed and 'hud_extras.h' in (jni / 'menu_utils.h').read_text()
     assert 'astral_hud_extras::drawHud()' in transformed
     assert 'astral_hud_extras::drawWorldMarks' in transformed

@@ -300,6 +300,7 @@ struct PhraseListEditor {
 			list = def;
 			load(list);
 		}
+		astral_desc("Restore the default phrase list.");
 	}
 };
 
@@ -308,6 +309,7 @@ static bool g_chatUiInit = false;
 static char g_chatClientBuf[64] = {0};
 static char g_chatFakeNameBuf[64] = {0};
 static PhraseListEditor g_chatBeforeEditor, g_chatAfterEditor;
+#include "setting_desc.h"
 static void ui() {
 	if (!g_chatUiInit) {
 		snprintf(g_chatClientBuf, sizeof(g_chatClientBuf), "%s", chatClientName.c_str());
@@ -316,33 +318,48 @@ static void ui() {
 	}
 	bool on = chatModule;
 	if (ImGui::Checkbox("Chat Module", &on)) chatModule = on;
+	astral_desc("Rewrites outgoing chat (not commands).");
 	ImGui::TextWrapped("Rewrites your outgoing chat messages (green > prefix, small caps, decoration tags, suffix and custom phrases). Commands starting with / are never rewritten.");
 	ImGui::Checkbox("Green text (> )", &chatGreenText); ImGui::SameLine();
 	ImGui::Checkbox("Fancy letters", &chatFancy);
+	astral_desc("Green > prefix / small-caps fancy text.");
 	ImGui::Checkbox("Client suffix", &chatClientSuffix); ImGui::SameLine();
 	ImGui::Checkbox("Fake author name", &chatFakeName);
+	astral_desc("Append client name / replace your name.");
 	if (chatClientSuffix) { if (ImGui::InputText("Client name##chatclient", g_chatClientBuf, sizeof(g_chatClientBuf))) chatClientName = g_chatClientBuf; }
+	if (chatClientSuffix) astral_desc("Client name to append.");
 	if (chatFakeName) { if (ImGui::InputText("Author name##fake", g_chatFakeNameBuf, sizeof(g_chatFakeNameBuf))) chatFakeNameValue = g_chatFakeNameBuf; }
+	if (chatFakeName) astral_desc("Fake author name to show.");
 	ImGui::Separator();
 	ImGui::Checkbox("Prefix tag", &chatPrefixTag);
+	astral_desc("Insert a random tag before your message.");
 	if (chatPrefixTag) {
 		ImGui::SliderInt("Prefix length", &chatPrefixLength, 1, 32);
+		astral_desc("Character count of the prefix tag.");
 		ImGui::Checkbox("A-Z##prefixupper", &chatPrefixUpper); ImGui::SameLine();
 		ImGui::Checkbox("a-z##prefixlower", &chatPrefixLower); ImGui::SameLine();
 		ImGui::Checkbox("0-9##prefixnums", &chatPrefixNums);
+		astral_desc("Character sets the tag is drawn from.");
 	}
 	ImGui::Checkbox("Suffix tag", &chatSuffixTag);
+	astral_desc("Insert a random tag after your message.");
 	if (chatSuffixTag) {
 		ImGui::SliderInt("Suffix length", &chatSuffixLength, 1, 32);
+		astral_desc("Character count of the suffix tag.");
 		ImGui::Checkbox("A-Z##suffixupper", &chatSuffixUpper); ImGui::SameLine();
 		ImGui::Checkbox("a-z##suffixlower", &chatSuffixLower); ImGui::SameLine();
 		ImGui::Checkbox("0-9##suffixnums", &chatSuffixNums);
+		astral_desc("Character sets the tag is drawn from.");
 	}
 	ImGui::Separator();
 	ImGui::Checkbox("Custom before phrase", &chatCustomBefore); ImGui::SameLine();
 	ImGui::Checkbox("Custom after phrase", &chatCustomAfter);
+	astral_desc("Prepend / append your phrase list to messages.");
 	if (chatCustomBefore || chatCustomAfter) ImGui::Checkbox("Random phrase (otherwise in order)", &chatCustomRandom);
+	if (chatCustomBefore || chatCustomAfter) astral_desc("Pick phrases randomly instead of in order.");
 	if (chatCustomBefore) g_chatBeforeEditor.draw("Before phrases##chatbefore", chatBeforePhrases, "Reset before phrases", {"★"});
+	if (chatCustomBefore) astral_desc("Edit the phrases added before your message.");
 	if (chatCustomAfter) g_chatAfterEditor.draw("After phrases##chatafter", chatAfterPhrases, "Reset after phrases", {"⚔"});
+	if (chatCustomAfter) astral_desc("Edit the phrases added after your message.");
 }
 }

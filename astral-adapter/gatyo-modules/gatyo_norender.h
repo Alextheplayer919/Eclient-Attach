@@ -113,13 +113,17 @@ inline void NoRenderOnClientTick(ClientInstance*) {}
 
 namespace astral_norender {
 // Settings panel for No Render.
+#include "setting_desc.h"
 static void ui() {
 	bool on = noRender;
 	if (ImGui::Checkbox("No Render", &on)) noRender = on;
+	astral_desc("Hide selected things the game draws.");
 	ImGui::TextWrapped("Stops the game drawing the selected things via its own developer options. Restored on panic, menu or module disable.");
 	ImGui::Checkbox("Entities", &noRenderEntities); ImGui::SameLine();
 	ImGui::Checkbox("Block entities", &noRenderBlockEntities);
+	astral_desc("Hide entities / block entities.");
 	ImGui::Checkbox("Particles", &noRenderParticles); ImGui::SameLine();
 	ImGui::Checkbox("Weather", &noRenderWeather);
+	astral_desc("Hide particles / weather.");
 }
 }  // namespace astral_norender

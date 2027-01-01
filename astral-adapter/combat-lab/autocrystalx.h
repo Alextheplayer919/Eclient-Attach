@@ -803,85 +803,136 @@ static void RenderAutoCrystalX(ImDrawList*, vec3_t, glm::vec2, glm::mat4) {}
 // ---------------------------------------------------------------------------
 // Settings UI (module page). Mirrors the Nibiru AutoCrystalX page.
 // ---------------------------------------------------------------------------
+#include "setting_desc.h"
 static void crystalXUI() {
 	if (autoCrystalX) ImGui::TextDisabled("Status: %s", AcxStatusText().c_str());
 	ImGui::SeparatorText("Targets");
 	ImGui::SliderFloat("Target range", &acxTargetRange, 1.0f, 48.0f, "%.1f");
+	astral_desc("Max distance a target counts as.");
 	ImGui::SliderFloat("Proximity", &acxProximity, 0.0f, 48.0f, "%.1f");
+	astral_desc("Only fight near you.");
 	{
 		const char* priorities[] = {"Damage", "Distance"};
 		ImGui::Combo("Priority", &acxPriority, priorities, 2);
+		astral_desc("Best-damage first, or closest first.");
 	}
 	ImGui::SliderFloat("Minimum damage", &acxMinDamage, 0.0f, 20.0f, "%.1f");
+	astral_desc("Skip if damage would be below this.");
 	ImGui::SliderFloat("Enemy damage", &acxEnemyDamage, 0.0f, 20.0f, "%.1f");
+	astral_desc("Minimum damage to the enemy to bother.");
 	ImGui::SliderFloat("Self damage cap", &acxSelfDamage, 0.0f, 20.0f, "%.1f");
+	astral_desc("Skip if you would take more than this.");
 	ImGui::SliderFloat("Waste", &acxWasteAmount, 0.0f, 10.0f, "%.1f");
+	astral_desc("Slack added to your self-damage cap.");
 	ImGui::Checkbox("Target self", &acxSelf);
+	astral_desc("Also aim crystals at yourself.");
 	ImGui::Checkbox("Java mode", &acxJava);
+	astral_desc("Also place into non-caged positions (Java-style).");
 	ImGui::Checkbox("Phase", &acxPhase);
+	astral_desc("Target caged players phased inside blocks.");
 	ImGui::SeparatorText("Break");
 	ImGui::Checkbox("Break", &acxBreak);
+	astral_desc("Breaks existing crystals.");
 	if (acxBreak) {
 		ImGui::SliderInt("Break delay (ticks)", &acxBreakDelay, 0, 20);
+		astral_desc("Ticks between crystal breaks.");
 		ImGui::SliderFloat("Break range", &acxBreakRange, 0.5f, 12.0f, "%.1f");
+		astral_desc("Max distance to break crystals.");
 	}
 	ImGui::Checkbox("Pause while eating", &acxEatStop);
+	astral_desc("Pause breaking/placing while you eat.");
 	if (!acxEatStop) ImGui::Checkbox("Multitask", &acxMultitask);
+	if (!acxEatStop) astral_desc("Keeps running while eating.");
 	ImGui::Checkbox("KillAuraX sync", &acxSync);
+	astral_desc("Attack with KillAuraX in the same tick.");
 	if (acxSync) ImGui::SliderInt("Post-hit window (ticks)", &acxSyncDelay, 0, 20);
+	if (acxSync) astral_desc("Ticks after the hit where crystals keep firing.");
 	ImGui::Checkbox("ID predict", &acxIDPredict);
+	astral_desc("Attack the IDs the crystal will get.");
 	if (acxIDPredict) {
 		ImGui::SliderInt("ID predict delay (ticks)", &acxIDDelay, 0, 20);
+		astral_desc("Ticks to wait for the prediction.");
 		ImGui::SliderInt("Packets", &acxIDPackets, 1, 20);
+		astral_desc("Packet attacks sent per prediction.");
 		ImGui::SliderFloat("ID predict damage", &acxIDDamage, 0.0f, 20.0f, "%.1f");
+		astral_desc("Minimum damage needed to predict.");
 		ImGui::TextWrapped("When placing, attacks by packet the IDs the server is about to give the crystal (last seen + 1, + 2...): it breaks as soon as it exists, without waiting for it to reach your client.");
 		ImGui::TextWrapped("If another entity spawns first the ID isn't the crystal's. Some anticheats flag attacks on IDs that don't exist.");
 	}
 	ImGui::SeparatorText("Place");
 	ImGui::Checkbox("Place", &acxPlace);
+	astral_desc("Places new crystals.");
 	if (acxPlace) {
 		ImGui::SliderInt("Place delay (ticks)", &acxPlaceDelay, 0, 20);
+		astral_desc("Ticks between placements.");
 		ImGui::SliderFloat("Place range", &acxPlaceRange, 0.5f, 12.0f, "%.1f");
+		astral_desc("Max distance to place crystals.");
 		ImGui::SliderInt("Crystals at once", &acxPlaceCount, 1, 6);
+		astral_desc("Crystals placed per tick.");
 		if (acxPlaceCount > 1) ImGui::Checkbox("Spread", &acxSpread);
+		if (acxPlaceCount > 1) astral_desc("Spread crystals over different spots.");
 		ImGui::Checkbox("Alternate", &acxAlternate);
+		astral_desc("Skip placing on the same tick you broke.");
 	}
 	ImGui::Checkbox("Packet place", &acxPacketPlace);
+	astral_desc("Send placements as raw packets.");
 	ImGui::SeparatorText("Terrain");
 	ImGui::Checkbox("Terrain", &acxTerrain);
+	astral_desc("Place obsidian supports when you have no crystals.");
 	if (acxTerrain) {
 		ImGui::Checkbox("Air place", &acxAirPlace);
+		astral_desc("Place supports without a block to place against.");
 		if (acxAirPlace) ImGui::TextWrapped("Places the obsidian support without a neighbour to place against; some servers flag this.");
 		ImGui::Checkbox("Packet terrain", &acxPacketTerrain);
+		astral_desc("Send supports as raw packets.");
 		ImGui::SliderInt("Supports per tick", &acxBlocksPerTick, 1, 4);
+		astral_desc("Supports placed per tick.");
 		ImGui::SliderFloat("Terrain proximity", &acxTerrainProx, 0.5f, 10.0f, "%.1f");
+		astral_desc("Only build supports near you.");
 		ImGui::SliderInt("Terrain delay (ticks)", &acxTerrainDelay, 0, 10);
+		astral_desc("Ticks between support placements.");
 		ImGui::TextWrapped("With no crystal in the inventory, places obsidian supports next to the target; the crystal goes out the next tick.");
 	}
 	{
 		const char* slots[] = {"None", "Normal", "Silent", "Packet"};
 		ImGui::Combo("Slot switching", &acxSwitch, slots, 4);
+		astral_desc("How crystals reach your hand.");
 	}
 	ImGui::Checkbox("Rotate", &acxRotate);
+	astral_desc("Aim at the target before breaking/placing.");
 	ImGui::SeparatorText("Dynamic");
 	ImGui::Checkbox("Dynamic", &acxDynamic);
+	astral_desc("Predict target movement with velocity.");
 	if (acxDynamic) {
 		ImGui::SliderInt("Predict ticks", &acxPredictTicks, 0, 10);
+		astral_desc("How far ahead to predict, in ticks.");
 		ImGui::SliderFloat("Velocity weight", &acxVelWeight, 0.01f, 1.0f, "%.2f");
+		astral_desc("How much velocity counts.");
 		ImGui::SliderFloat("Intercept", &acxIntercept, 0.0f, 2.0f, "%.2f");
+		astral_desc("How strongly prediction leads the target.");
 	}
 	ImGui::SeparatorText("Render");
 	ImGui::Checkbox("Renders", &acxRender);
+	astral_desc("Draw the damage markers.");
 	if (acxRender) {
 		ImGui::Checkbox("Damage text", &acxDamageText);
+		astral_desc("Show predicted damage as text.");
 		ImGui::Checkbox("Fade", &acxFade);
+		astral_desc("Fade markers in/out.");
 		if (acxFade) ImGui::SliderInt("Fade duration (ticks)", &acxFadeDuration, 1, 40);
+		if (acxFade) astral_desc("How long the fade lasts.");
 		ImGui::Checkbox("Flat", &acxFlat);
+		astral_desc("Draw markers flat on the ground.");
 		ImGui::Checkbox("Lerp", &acxLerp);
+		astral_desc("Interpolate marker positions.");
 		if (acxLerp) ImGui::SliderFloat("Lerp speed", &acxSpeed, 1.0f, 30.0f, "%.1f");
+		if (acxLerp) astral_desc("How fast markers glide.");
 		ImGui::ColorEdit4("Fill", acxFillColor, ImGuiColorEditFlags_NoInputs);
+		astral_desc("Marker fill color.");
 		ImGui::ColorEdit4("Line", acxLineColor, ImGuiColorEditFlags_NoInputs);
+		astral_desc("Marker outline color.");
 		if (acxDamageText) ImGui::ColorEdit4("Text", acxTextColor, ImGuiColorEditFlags_NoInputs);
+		if (acxDamageText) astral_desc("Damage text color.");
 	}
 }
 

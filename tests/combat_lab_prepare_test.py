@@ -40,5 +40,5 @@ with tempfile.TemporaryDirectory() as tmp:
     transformed=(jni/'menu.h').read_text()
     assert 'astral_panel::draw()' in transformed
     assert 'Combat Console' not in menu and 'COMBAT_CONSOLE' not in menu
-    assert (jni/'astral_config.h').exists() and (jni/'panel_gatyo.h').exists() and (jni/'live_console.h').exists()
+    assert (jni/'astral_config.h').exists() and (jni/'panel_gatyo.h').exists() and (jni/'live_console.h').exists() and (jni/'setting_desc.h').exists()
 print('Combat lab opt-in preparation passed')

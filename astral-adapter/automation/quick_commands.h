@@ -36,6 +36,7 @@ static void flush(){
     if(fn)fn(model,command);
 #endif
 }
+#include "setting_desc.h"
 static void ui(){
     std::lock_guard<std::mutex> lock(mutex);load();
     ImGui::TextWrapped("Saved slash commands. Send while in a world; the server decides whether it accepts them.");
@@ -45,8 +46,10 @@ static void ui(){
         ImGui::SameLine();if(ImGui::Button("Edit"))editRequest.store(i);
         ImGui::SameLine();if(ImGui::Button("Remove"))remove=i;
         ImGui::SameLine();ImGui::TextUnformatted(commands[i].c_str());ImGui::PopID();}
+    astral_desc("Send runs the command; Edit changes it; Remove deletes the line.");
     if(remove>=0){commands.erase(commands.begin()+remove);save();}
     if(commands.size()<24 && ImGui::Button("Add command"))editRequest.store(24);
+    astral_desc("Add a new slash command to the list.");
 }
 static std::string editText(int index){std::lock_guard<std::mutex> lock(mutex);load();return index>=0 && index<(int)commands.size()?commands[index]:"/";}
 }

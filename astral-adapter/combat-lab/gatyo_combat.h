@@ -256,14 +256,21 @@ static void tick(LocalPlayer* player,Level* level,GameMode* game,BlockSource* re
     tryTotem(player);
     if(crystalMode.load()==0) {cpvp.reset();tryPlace(player,level,game,region,pos,ci,fakeTarget);}
 }
+#include "setting_desc.h"
 static void totemUI() {
     bool enabled=autoTotem.load();if(ImGui::Checkbox("Auto Totem",&enabled)){autoTotem.store(enabled);astral_console::log.add("Auto Totem %s",enabled?"enabled":"disabled");}
+    astral_desc("Moves a totem to your offhand when it empties.");
     int delay=totemDelayMs.load();if(ImGui::SliderInt("Delay (ms)##totem",&delay,250,3000))totemDelayMs.store(delay);
+    astral_desc("Delay between offhand swaps.");
     bool smart=smartTotem.load();if(ImGui::Checkbox("Smart shield / totem",&smart))smartTotem.store(smart);
+    astral_desc("Balances totem and shield by your health.");
     if(smart){
         float low=totemHealth.load();if(ImGui::SliderFloat("Totem at or below (HP)",&low,0.f,20.f,"%.0f")){totemHealth.store(low);if(low>shieldHealth.load())shieldHealth.store(low);}
+        astral_desc("At or below this HP, pop a totem.");
         float high=shieldHealth.load();if(ImGui::SliderFloat("Shield at or above (HP)",&high,0.f,20.f,"%.0f")){shieldHealth.store(high);if(high<totemHealth.load())totemHealth.store(high);}
+        astral_desc("At or above this HP, prefer a shield.");
         bool safe=surroundOnly.load();if(ImGui::Checkbox("Shield only when surrounded",&safe))surroundOnly.store(safe);
+        astral_desc("Shield only while caged/surrounded.");
         ImGui::TextWrapped("Keeps a totem at low health; switches to a shield above the upper threshold if available.");
     }
 }

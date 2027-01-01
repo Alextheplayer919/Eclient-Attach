@@ -315,6 +315,7 @@ shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'hud
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'astral_config.h', jni / 'astral_config.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'astral_theme_gatyo.h', jni / 'astral_theme_gatyo.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'panel_gatyo.h', jni / 'panel_gatyo.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'setting_desc.h', jni / 'setting_desc.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'gl_reset.h', jni / 'gl_reset.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'menu' / 'astral_icons.h', jni / 'astral_icons.h')
 if combat_lab:

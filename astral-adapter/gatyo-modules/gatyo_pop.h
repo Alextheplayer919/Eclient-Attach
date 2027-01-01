@@ -279,17 +279,25 @@ static void InstallHooks() {
 namespace astral_pop {
 // Settings panel for the PopCounter.
 static astral_chat::PhraseListEditor g_popMessagesEditor, g_popDeathMessagesEditor;
+#include "setting_desc.h"
 static void ui() {
 	bool on = popCounter;
 	if (ImGui::Checkbox("Pop Counter", &on)) popCounter = on;
+	astral_desc("Count totem pops on nearby players.");
 	ImGui::TextWrapped("Counts how many totems each nearby player pops and tells you in chat; a message with the remaining totems is shown when they die.");
 	ImGui::Checkbox("Count your own pops", &popCountSelf);
+	astral_desc("Track your own pops too.");
 	ImGui::Checkbox("Count friends", &popCountFriends);
+	astral_desc("Track friends too.");
 	ImGui::Checkbox("Send message on pop", &popSendPop); ImGui::SameLine();
 	ImGui::Checkbox("Send message on death", &popSendDeath);
+	astral_desc("Announce pops / deaths in chat.");
 	if (popSendPop || popSendDeath) ImGui::Checkbox("Random message (otherwise in order)", &popRandomMessage);
+	if (popSendPop || popSendDeath) astral_desc("Pick announcements randomly.");
 	ImGui::TextDisabled("Keywords: $ for the section sign, !player!, !pops!, !totem!, !clientname!. One message per line.");
 	if (popSendPop) g_popMessagesEditor.draw("Pop messages##popmsg", popMessages, "Reset pop messages", {"@!player! just popped !pops! !totem!"});
+	if (popSendPop) astral_desc("Messages sent on each pop.");
 	if (popSendDeath) g_popDeathMessagesEditor.draw("Death messages##popdeath", popDeathMessages, "Reset death messages", {"@!player! just died after popping !pops! !totem!"});
+	if (popSendDeath) astral_desc("Messages sent on death.");
 }
 }

@@ -23,6 +23,7 @@ unsigned char* stbi_load_from_memory(const unsigned char* buffer, int len, int* 
 void stbi_image_free(void* retval_from_stbi_load);
 }
 #include "astral_icons.h"
+#include "setting_desc.h"
 
 namespace astral_panel {
 // Dense page ids. 6 is the Appearance page: no modules, only the Astral
@@ -657,6 +658,7 @@ static void DrawAppearancePage() {
 	GatyoPalette p = GatyoGetPalette();
 
 	AstralSectionTitle("Theme");
+	ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.75f);
 	if (ImGui::BeginCombo("Theme##astral", kThemeNames[uiTheme])) {
 		for (int i = 0; i < IM_ARRAYSIZE(kThemeNames); i++) {
 			if (ImGui::Selectable(kThemeNames[i], uiTheme == i)) {
@@ -666,21 +668,32 @@ static void DrawAppearancePage() {
 		}
 		ImGui::EndCombo();
 	}
+	ImGui::PopItemWidth();
+	astral_desc("Base theme of the whole menu.");
 
 	if (uiTheme == 3) {  // Manual palette, from the reference
 		AstralSectionTitle("Manual palette");
 		if (ImGui::ColorEdit3("Background", uiManualBg, ImGuiColorEditFlags_NoInputs)) astralConfigSave();
+		astral_desc("Window backdrop color.");
 		if (ImGui::ColorEdit3("Panel", uiManualPanel, ImGuiColorEditFlags_NoInputs)) astralConfigSave();
+		astral_desc("Panel inner color.");
 		if (ImGui::ColorEdit3("Border", uiManualBorder, ImGuiColorEditFlags_NoInputs)) astralConfigSave();
+		astral_desc("Panel border color.");
 		if (ImGui::ColorEdit3("Text", uiManualText, ImGuiColorEditFlags_NoInputs)) astralConfigSave();
+		astral_desc("Main text color.");
 		if (ImGui::ColorEdit3("Muted", uiManualMuted, ImGuiColorEditFlags_NoInputs)) astralConfigSave();
+		astral_desc("Faded text color.");
 		if (ImGui::ColorEdit3("Secondary", uiManualSecondary, ImGuiColorEditFlags_NoInputs)) astralConfigSave();
+		astral_desc("Secondary text color.");
 		if (ImGui::ColorEdit3("Off", uiManualOff, ImGuiColorEditFlags_NoInputs)) astralConfigSave();
+		astral_desc("Disabled item color.");
 	}
 
 	AstralSectionTitle("Accent");
 	DrawAccentSwatches();
+	astral_desc("Tap a preset to recolor the accent.");
 	if (ImGui::ColorEdit3("Custom accent", uiAccent, ImGuiColorEditFlags_NoInputs)) astralConfigSave();
+	astral_desc("Your accent override.");
 
 	AstralSectionTitle("Color combination");
 	const char* modes[] = { "Accent (fixed)", "Flow (A -> B)", "Rainbow" };
@@ -694,25 +707,34 @@ static void DrawAppearancePage() {
 		}
 		ImGui::EndCombo();
 	}
+	ImGui::PopItemWidth();
+	astral_desc("Accent, flowing A-to-B, or rainbow.");
 	if (visualColorMode == 1) {
 		if (ImGui::ColorEdit3("Flow A", flowColorA, ImGuiColorEditFlags_NoInputs)) astralConfigSave();
+		astral_desc("Flow start color.");
 		if (ImGui::ColorEdit3("Flow B", flowColorB, ImGuiColorEditFlags_NoInputs)) astralConfigSave();
+		astral_desc("Flow end color.");
 	}
 	if (visualColorMode != 0) {
 		if (ImGui::SliderFloat("Flow speed", &flowSpeed, 0.1f, 5.0f, "%.2fx")) astralConfigSave();
+		astral_desc("How fast colors flow.");
 	}
 	DrawColorPreview();
-	ImGui::PopItemWidth();
 
 	AstralSectionTitle("Panel");
 	if (ImGui::SliderFloat("Background opacity", &uiGlassOpacity, 0.2f, 1.0f, "%.2f")) astralConfigSave();
+	astral_desc("Menu glass opacity.");
 	if (ImGui::SliderFloat("Corner rounding", &uiRounding, 0.0f, 32.0f, "%.0f px")) astralConfigSave();
+	astral_desc("Panel corner radius.");
 	if (ImGui::Checkbox("Panel shadow", &uiHudShadow)) astralConfigSave();
+	astral_desc("Draw a shadow behind the panel.");
 
 	AstralSectionTitle("Motion");
 	if (ImGui::Checkbox("Animations", &uiAnimations)) astralConfigSave();
+	astral_desc("Enable panel animations.");
 	ImGui::BeginDisabled(!uiAnimations);
 	if (ImGui::SliderFloat("Animation speed", &uiAnimSpeed, 0.25f, 3.0f, "%.2fx")) astralConfigSave();
+	astral_desc("How fast panel animations play.");
 	ImGui::EndDisabled();
 
 	ImGui::Separator();
@@ -723,6 +745,7 @@ static void DrawAppearancePage() {
 	if (ImGui::Button("Reset GUI scale")) astralGuiScale = 1.0f;
 	ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x);
 	if (ImGui::SliderFloat("GUI scale", &astralGuiScale, 0.70f, 1.40f, "%.2fx")) { /* applied by the frame loop */ }
+	astral_desc("Menu size multiplier.");
 	ImGui::PopItemWidth();
 	ImGui::TextWrapped("Appearance is saved to xal/astral-config.json automatically.");
 }

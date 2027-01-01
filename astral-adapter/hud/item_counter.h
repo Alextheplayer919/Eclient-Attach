@@ -131,11 +131,15 @@ inline void draw() {
 	}
 }
 
+#include "setting_desc.h"
 static void ui() {
 	bool on = itemCounter;
 	if (ImGui::Checkbox("Item Counter", &on)) itemCounter = on;
+	astral_desc("Counts key items in inventory and offhand.");
 	ImGui::TextWrapped("Shows how many of each key item you carry (totems, golden apples, end crystals, ender pearls, XP bottles) in the inventory and offhand.");
 	ImGui::Checkbox("Vertical layout", &itemCounterVertical);
+	astral_desc("Stack counters vertically instead of in a row.");
 	ImGui::Checkbox("Hide zero counts", &itemCounterHideZero);
+	astral_desc("Don't show items you have none of.");
 }
 }  // namespace astral_item_counter

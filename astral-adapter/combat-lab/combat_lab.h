@@ -27,8 +27,10 @@ static void install() {astral_console::log.add("Combat modules ready");}
 static std::uint64_t placementExperiment(astral::compat::PlacementFn original,const astral::compat::PlacementArgs& args) {
     return astral::compat::forwardPlacement(original,args);
 }
+#include "setting_desc.h"
 static void drawConsole() {
     if(ImGui::Button("Clear console")) astral_console::log.clear();
+    astral_desc("Wipe the log lines.");
     ImGui::TextWrapped("Recent instrumented events (not every game event).");
     unsigned long long generation=0;
     for(const auto& line:astral_console::log.snapshot(generation)) ImGui::TextWrapped("%s",line.c_str());

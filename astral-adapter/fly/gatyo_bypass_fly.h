@@ -2,6 +2,7 @@
 // Adapted from Gatyo's fly_gatyo.h; all speeds are blocks per tick.
 // The algorithm writes local velocity and filters outgoing sneak bits. It is
 // experimental and does not guarantee bypass of any server's checks.
+#include "setting_desc.h"
 namespace astral_bypass_fly {
 static std::atomic<bool> bypassFly{false};
 static bool gatoFly=false, flyDynamic=false, flyAntiKick=true;
@@ -402,26 +403,32 @@ static void FlyOnNormalTick(LocalPlayer* player) {
 
 static void ui() {
     bool gato=gatoFly;if(ImGui::Checkbox("Gatyo Fly",&gato))gatoFly=gato;
+    astral_desc("Fly ported from Gatyo; rewrites velocity each tick.");
     if(gatoFly){
         ImGui::Indent();
         ImGui::SliderFloat("Horizontal speed",&flyHSpeed,.2f,3.0f,"%.2f");
+        astral_desc("Forward speed in blocks per tick.");
         ImGui::SliderFloat("Vertical speed",&flyVSpeed,.2f,3.0f,"%.2f");
+        astral_desc("Up/down speed in blocks per tick.");
         ImGui::Checkbox("Fly Dynamic",&flyDynamic);ImGui::SameLine();ImGui::Checkbox("Fly Anti-Kick",&flyAntiKick);
-        if(flyAntiKick){ImGui::SliderFloat("Anti-kick interval (s)",&flyKickInterval,.5f,3.0f,"%.2f");ImGui::SliderFloat("Anti-kick amount",&flyKickAmount,.01f,.3f,"%.2f");}
-        else ImGui::SliderFloat("Glide",&flyGlide,-.15f,.0f,"%.3f");
-        if(flyDynamic){ImGui::SliderFloat("Dynamic horizontal",&flyHDynamic,.5f,2.0f,"%.2f");ImGui::SliderFloat("Dynamic vertical",&flyVDynamic,.5f,2.0f,"%.2f");}
+        astral_desc("Dynamic ramps speed; Anti-Kick dodges flags.");
+        if(flyAntiKick){ImGui::SliderFloat("Anti-kick interval (s)",&flyKickInterval,.5f,3.0f,"%.2f");astral_desc("Seconds between anti-kick pulses.");ImGui::SliderFloat("Anti-kick amount",&flyKickAmount,.01f,.3f,"%.2f");astral_desc("Strength of each anti-kick pulse.");}
+        else {ImGui::SliderFloat("Glide",&flyGlide,-.15f,.0f,"%.3f");astral_desc("Gentle downward drift while flying.");}
+        if(flyDynamic){ImGui::SliderFloat("Dynamic horizontal",&flyHDynamic,.5f,2.0f,"%.2f");astral_desc("How hard horizontal speed ramps.");ImGui::SliderFloat("Dynamic vertical",&flyVDynamic,.5f,2.0f,"%.2f");astral_desc("How hard vertical speed ramps.");}
         ImGui::Unindent();
     }
     bool on=bypassFly.load();if(ImGui::Checkbox("Bypass Fly",&on))bypassFly.store(on);
+    astral_desc("Legacy fly bypass; outdated servers.");
     bool look=flyLookControl.load();if(ImGui::Checkbox("Look up/down as vertical control",&look))flyLookControl.store(look);
+    astral_desc("Pitch controls vertical flight.");
     auto slider=[](const char* label,std::atomic<float>& setting,float lo,float hi,const char* fmt){float v=setting.load();if(ImGui::SliderFloat(label,&v,lo,hi,fmt))setting.store(v);};
     ImGui::TextWrapped("Speeds are blocks per tick; initial values apply near the origin, final values at 5.5 million blocks.");
-    slider("Initial horizontal",bfInitialH,.1f,3.f,"%.4f");slider("Initial vertical",bfInitialV,.1f,3.f,"%.4f");
-    slider("Initial bypass horizontal",bfInitBypH,.1f,3.f,"%.4f");slider("Initial bypass vertical",bfInitBypV,.1f,3.f,"%.4f");
-    slider("Final horizontal",bfFinalH,.1f,3.f,"%.4f");slider("Final vertical",bfFinalV,.1f,3.f,"%.4f");
-    slider("Final bypass horizontal",bfFinalBypH,.1f,3.f,"%.4f");slider("Final bypass vertical",bfFinalBypV,.1f,3.f,"%.4f");
-    slider("Glide",bfGlide,-.2f,.2f,"%.4f");slider("Release delay (seconds)",bfReleaseDelay,0.f,.5f,"%.2f");
-    slider("Descent speed",bfDescentSpeed,.1f,5.f,"%.4f");slider("Descent horizontal",bfDescentHorizontal,0.f,3.f,"%.2f");slider("Down only speed",bfOnlyShift,0.f,5.f,"%.2f");
+    slider("Initial horizontal",bfInitialH,.1f,3.f,"%.4f");astral_desc("Horizontal speed near the origin.");slider("Initial vertical",bfInitialV,.1f,3.f,"%.4f");astral_desc("Vertical speed near the origin.");
+    slider("Initial bypass horizontal",bfInitBypH,.1f,3.f,"%.4f");astral_desc("Bypass horizontal near the origin.");slider("Initial bypass vertical",bfInitBypV,.1f,3.f,"%.4f");astral_desc("Bypass vertical near the origin.");
+    slider("Final horizontal",bfFinalH,.1f,3.f,"%.4f");astral_desc("Horizontal speed at 5.5M blocks.");slider("Final vertical",bfFinalV,.1f,3.f,"%.4f");astral_desc("Vertical speed at 5.5M blocks.");
+    slider("Final bypass horizontal",bfFinalBypH,.1f,3.f,"%.4f");astral_desc("Bypass horizontal at 5.5M blocks.");slider("Final bypass vertical",bfFinalBypV,.1f,3.f,"%.4f");astral_desc("Bypass vertical at 5.5M blocks.");
+    slider("Glide",bfGlide,-.2f,.2f,"%.4f");astral_desc("Slow downward drift while flying.");slider("Release delay (seconds)",bfReleaseDelay,0.f,.5f,"%.2f");astral_desc("Delay before bypass speed applies.");
+    slider("Descent speed",bfDescentSpeed,.1f,5.f,"%.4f");astral_desc("Sink speed when descending.");slider("Descent horizontal",bfDescentHorizontal,0.f,3.f,"%.2f");astral_desc("Horizontal speed while descending.");slider("Down only speed",bfOnlyShift,0.f,5.f,"%.2f");astral_desc("Speed while holding crouch-descend only.");
     ImGui::TextWrapped("Disable Fly2 and other flight modules first. Server corrections or flags remain possible.");
 }
 static void reset() {g_moveHasRef=false;g_moveGravityPending=false;g_moveGravitySeen=false;g_authInputAge=1000;g_authInputBits[0]=g_authInputBits[1]=0;g_bypassPhase=false;FlyAuthReset();}

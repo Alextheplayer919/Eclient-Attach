@@ -388,61 +388,97 @@ static void RenderAutoCrystal(ImDrawList*, vec3_t, glm::vec2, glm::mat4) {}
 // ---------------------------------------------------------------------------
 // Settings UI (module page). Mirrors the Nibiru AutoCrystal page.
 // ---------------------------------------------------------------------------
+#include "setting_desc.h"
 static void crystalUI() {
 	ImGui::SeparatorText("Break");
 	ImGui::Checkbox("Break", &acBreak);
+	astral_desc("Breaks existing crystals.");
 	if (acBreak) {
 		ImGui::SliderInt("Break delay (ticks)", &acBreakDelay, 0, 20);
+		astral_desc("Ticks between crystal breaks.");
 		ImGui::SliderFloat("Break range", &acBreakRange, 0.5f, 12.0f, "%.1f");
+		astral_desc("Max distance to break crystals.");
 		ImGui::Checkbox("Inhibit repeats", &acInhibit);
+		astral_desc("Skips a cell while its own break is pending.");
 		ImGui::Checkbox("Active while eating", &acWhileEating);
+		astral_desc("Keeps breaking while you eat.");
 	}
 	ImGui::SeparatorText("Place");
 	ImGui::Checkbox("Place", &acPlace);
+	astral_desc("Places new crystals.");
 	if (acPlace) {
 		ImGui::SliderInt("Place delay (ticks)", &acPlaceDelay, 0, 20);
+		astral_desc("Ticks between placements.");
 		ImGui::SliderFloat("Place range", &acPlaceRange, 0.5f, 12.0f, "%.1f");
+		astral_desc("Max distance to place crystals.");
 		ImGui::SliderInt("Places per tick", &acMultiPlace, 1, 5);
+		astral_desc("Crystals placed per tick.");
 		ImGui::SliderInt("Blocks per tick", &acBuildSpeed, 1, 3);
+		astral_desc("Obstacle blocks placed per tick.");
 		ImGui::Checkbox("Multitask", &acMultitask);
+		astral_desc("Break and place in the same tick.");
 		ImGui::Checkbox("Alternate", &acAlternate);
+		astral_desc("Skip placing on the same tick you broke.");
 	}
 	{
 		const char* priorities[] = {"Damage", "Distance"};
 		ImGui::Combo("Priority", &acPriority, priorities, 2);
+		astral_desc("Best-damage first, or closest first.");
 	}
 	ImGui::SliderFloat("Enemy damage", &acEnemyDamage, 0.0f, 20.0f, "%.1f");
+	astral_desc("Minimum damage to the enemy to bother.");
 	ImGui::SliderFloat("Self damage cap", &acSelfDamage, 0.0f, 20.0f, "%.1f");
+	astral_desc("Skip if you would take more than this.");
 	ImGui::SliderFloat("Proximity", &acProximity, 0.0f, 12.0f, "%.1f");
+	astral_desc("Only fight near you; crystal guess range.");
 	ImGui::Checkbox("Target self", &acSelf);
+	astral_desc("Also target yourself.");
 	ImGui::SeparatorText("Other");
 	{
 		const char* slots[] = {"None", "Normal", "Silent", "Packet"};
 		ImGui::Combo("Slot switching", &acSwitch, slots, 4);
+		astral_desc("How crystals reach your hand.");
 	}
 	ImGui::Checkbox("Rotate", &acRotate);
+	astral_desc("Aim at the target before breaking/placing.");
 	ImGui::Checkbox("KillAuraX sync", &acKASync);
+	astral_desc("Attack with KillAuraX in the same tick.");
 	if (acKASync) ImGui::SliderInt("Post-hit window (ticks)", &acPostDelay, 0, 20);
+	if (acKASync) astral_desc("Ticks after the hit where crystals keep firing.");
 	ImGui::Checkbox("ID predict", &acIDPredict);
+	astral_desc("Predict crystal sessions from transactions.");
 	if (acIDPredict) {
 		ImGui::SliderInt("ID predict delay (ticks)", &acIDDelay, 0, 20);
+		astral_desc("Ticks to wait for the prediction.");
 		ImGui::TextWrapped("ID predict relies on transaction packets that are still unverified on 1.21.111; it stays inert for now.");
 	}
 	if (acPacketPlace || acPacketAttack) ImGui::TextWrapped("Transaction packets are still unverified on 1.21.111: the action goes through the game's own calls (buildBlock or attack).");
 	ImGui::Checkbox("Packet place", &acPacketPlace);
+	astral_desc("Send placements as raw packets.");
 	ImGui::Checkbox("Packet attack", &acPacketAttack);
+	astral_desc("Send breaks as raw packets.");
 	ImGui::SeparatorText("Render");
 	ImGui::Checkbox("Renders", &acRender);
+	astral_desc("Draw the damage markers.");
 	if (acRender) {
 		ImGui::Checkbox("Damage text", &acDamageText);
+		astral_desc("Show predicted damage as text.");
 		ImGui::Checkbox("Fade", &acFade);
+		astral_desc("Fade markers in/out.");
 		if (acFade) ImGui::SliderInt("Fade duration (ticks)", &acFadeDuration, 1, 40);
+		if (acFade) astral_desc("How long the fade lasts.");
 		ImGui::Checkbox("Slide", &acSlide);
+		astral_desc("Slide markers upward.");
 		if (acSlide) ImGui::SliderFloat("Slide speed", &acSlideSpeed, 1.0f, 8.0f, "%.1f");
+		if (acSlide) astral_desc("Rise speed of the slide.");
 		ImGui::Checkbox("Flat", &acFlat);
+		astral_desc("Draw markers flat on the ground.");
 		ImGui::ColorEdit4("Fill", acFillColor, ImGuiColorEditFlags_NoInputs);
+		astral_desc("Marker fill color.");
 		ImGui::ColorEdit4("Line", acLineColor, ImGuiColorEditFlags_NoInputs);
+		astral_desc("Marker outline color.");
 		if (acDamageText) ImGui::ColorEdit4("Text", acTextColor, ImGuiColorEditFlags_NoInputs);
+		if (acDamageText) astral_desc("Damage text color.");
 	}
 	// Gatyo CPVP (experimental): coordinates Gatyo KillAura with an obsidian
 	// base and a 3-crystal burst. Standard mode is covered by the ported
@@ -452,6 +488,7 @@ static void crystalUI() {
 	ImGui::SeparatorText("Gatyo CPVP (experimental)");
 	bool cpvp = astral_gatyo::autoPlace.load();
 	if (ImGui::Checkbox("Enable CPVP cycle", &cpvp)) {
+	astral_desc("Gatyo KillAura + obsidian base + 3-crystal burst.");
 		astral_gatyo::autoPlace.store(cpvp);
 		astral_gatyo::crystalMode.store(1);
 		astral_combat_lab::breakAura.store(cpvp);
@@ -460,11 +497,14 @@ static void crystalUI() {
 	if (cpvp) {
 		bool targetMobs = astral_gatyo::cpvpMobs.load();
 		if (ImGui::Checkbox("Target mobs in CPVP", &targetMobs)) astral_gatyo::cpvpMobs.store(targetMobs);
+		astral_desc("Mobs are CPVP targets too.");
 		ImGui::TextWrapped("Enable Gatyo KillAura. Mob targeting uses its existing mob filters; players remain targets. Base first, then hit, then crystals. Explosions can damage you.");
 		int delay = astral_gatyo::delayMs.load();
 		if (ImGui::SliderInt("Delay (ms)##cpvp", &delay, 100, 3000)) { astral_gatyo::delayMs.store(delay); astral_combat_lab::breakDelay.store(delay); }
+		astral_desc("Ticks between CPVP crystal actions.");
 		float range = astral_gatyo::rangeBlocks.load();
 		if (ImGui::SliderFloat("Range (blocks)##cpvp", &range, 2.0f, 10.0f, "%.1f")) { astral_gatyo::rangeBlocks.store(range); astral_combat_lab::breakRange.store(range); }
+		astral_desc("Max range of the CPVP cycle.");
 	}
 }
 }  // namespace astral_gatyo_aura

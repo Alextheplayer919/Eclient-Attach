@@ -24,6 +24,7 @@
 //   list are never targeted, and Anti Bot filtering applies when enabled.
 // - Target visibility for >wallRange targets is geometry-only; there is no
 //   server-side occlusion oracle here, same limitation as GaxSkyOpen.
+#include "setting_desc.h"
 #include <atomic>
 #include <algorithm>
 #include <chrono>
@@ -569,95 +570,131 @@ inline void drawRing(ImDrawList* draw_list, vec3_t cameraPos, glm::vec2 axisFov,
 static void ui() {
     bool b = enabled.load();
     if (ImGui::Checkbox("WIHK KillAura", &b)) enabled.store(b);
+    astral_desc("Separate aura from NIBIRU. Never runs with the Gatyo aura.");
     int mode = rotations.load();
     if (ImGui::Combo("Rotations", &mode, kWihkRotNames, WIHK_ROT_COUNT)) rotations.store(std::clamp(mode, 0, WIHK_ROT_COUNT - 1));
+    astral_desc("Rotation engine (Normal, Smooth, Edge, Snap, pitch...).");
     int meta = metaRots.load();
     if (ImGui::Combo("MetaRots", &meta, kWihkMetaRotNames, WIHK_META_COUNT)) metaRots.store(std::clamp(meta, 0, WIHK_META_COUNT - 1));
+    astral_desc("Rotation style modifier layered on top.");
     float r = range.load();
     if (ImGui::SliderFloat("Range##wihk", &r, 3.0f, 100.0f, "%.1f blocks")) range.store(r);
+    astral_desc("Max distance to acquire targets.");
     float wallR = wallRange.load();
     if (ImGui::SliderFloat("WallRange", &wallR, 0.0f, 40.0f, "%.1f blocks")) wallRange.store(wallR);
+    astral_desc("Attack through walls up to this range.");
     int a = aps.load();
     if (ImGui::SliderInt("APS", &a, 1, 50)) aps.store(std::clamp(a, 1, 50));
+    astral_desc("Attacks per second.");
     int yoff = yOffset.load();
     if (ImGui::SliderInt("Y Offset", &yoff, 0, 30)) yOffset.store(std::clamp(yoff, 0, 30));
+    astral_desc("Aims this many tenths above the feet.");
     int ap = aimPos.load();
     if (ImGui::Combo("AimPos", &ap, kWihkAimNames, WIHK_AIM_COUNT)) aimPos.store(std::clamp(ap, 0, WIHK_AIM_COUNT - 1));
+    astral_desc("Body part to aim at.");
     b = bodyYawOn.load();
     if (ImGui::Checkbox("Body Yaw", &b)) bodyYawOn.store(b);
+    astral_desc("Swing your body with the aim.");
 
     b = randomize.load();
     if (ImGui::Checkbox("Randomize", &b)) randomize.store(b);
+    astral_desc("Jitter the aim by a random offset.");
     if (randomize.load()) {
         float v = minX.load();
         if (ImGui::SliderFloat("Min X", &v, -20.0f, 30.0f, "%.1f")) minX.store(v);
+        astral_desc("Smallest sideways aim offset.");
         v = maxX.load();
         if (ImGui::SliderFloat("Max X", &v, -20.0f, 30.0f, "%.1f")) maxX.store(v);
+        astral_desc("Biggest sideways aim offset.");
         v = minY.load();
         if (ImGui::SliderFloat("Min Y", &v, -20.0f, 30.0f, "%.1f")) minY.store(v);
+        astral_desc("Smallest vertical aim offset.");
         v = maxY.load();
         if (ImGui::SliderFloat("Max Y", &v, -20.0f, 30.0f, "%.1f")) maxY.store(v);
+        astral_desc("Biggest vertical aim offset.");
     }
 
     int ht = hitType.load();
     if (ImGui::Combo("HitType", &ht, kWihkHitTypeNames, 2)) hitType.store(std::clamp(ht, 0, 1));
+    astral_desc("Attack one target or several at once.");
     int pk = packets.load();
     if (ImGui::SliderInt("Packets", &pk, 1, 20)) packets.store(std::clamp(pk, 1, 20));
+    astral_desc("Attack packets per swing.");
     int hc = hitChance.load();
     if (ImGui::SliderInt("HitChance", &hc, 0, 100)) hitChance.store(std::clamp(hc, 0, 100));
+    astral_desc("Percent chance a swing is sent.");
     int ha = hitAttempts.load();
     if (ImGui::SliderInt("Hit Attempts", &ha, 1, 20)) hitAttempts.store(std::clamp(ha, 1, 20));
+    astral_desc("Swings per target per attack cycle.");
     int wp = weapon.load();
     if (ImGui::Combo("Weapon", &wp, kWihkWeaponNames, 3)) weapon.store(std::clamp(wp, 0, 2));
+    astral_desc("Off / switch to best weapon / spoof.");
 #ifdef ASTRAL_COMBAT_LAB
     {
         bool es = eatStop.load();
         if (ImGui::Checkbox("EatStop", &es)) eatStop.store(es);
+        astral_desc("Pause swings while eating golden apples.");
     }
 #endif
     b = mobs.load();
     if (ImGui::Checkbox("Mobs", &b)) mobs.store(b);
+    astral_desc("Also attack mobs (crystals excluded).");
 
     b = ring.load();
     if (ImGui::Checkbox("Render", &b)) ring.store(b);
+    astral_desc("Draw a range ring around you.");
     if (ring.load()) ImGui::ColorEdit4("Ring Color", ringColor, ImGuiColorEditFlags_NoInputs);
+    if (ring.load()) astral_desc("Range ring color.");
 
     b = orbit.load();
     if (ImGui::Checkbox("RotationRange", &b)) orbit.store(b);
+    astral_desc("Aim at an orbit point behind the target instead.");
     if (orbit.load()) {
         float v = orbitRange.load();
         if (ImGui::SliderFloat("Rotation Range", &v, 0.5f, 10.0f, "%.1f")) orbitRange.store(v);
+        astral_desc("Distance where the orbit aim takes over.");
     }
     int wr = wihkRots.load();
     if (ImGui::Combo("WIHK Rots", &wr, kWihkModeNames, 4)) wihkRots.store(std::clamp(wr, 0, 3));
+    astral_desc("Evasive rotations to dodge counter-strafe.");
     if (wihkRots.load() != 0) {
         float v = intensity.load();
         if (ImGui::SliderFloat("Intensity", &v, 0.5f, 5.0f, "%.1f")) intensity.store(v);
+        astral_desc("Strength of the evasive rotations.");
     }
     int d = delay.load();
     if (ImGui::SliderInt("Delay", &d, 5, 20)) delay.store(std::clamp(d, 5, 20));
+    astral_desc("Ticks between attacks.");
     float sm = smoot.load();
     if (ImGui::SliderFloat("Smoot", &sm, 0.0f, 100.0f, "%.0f%%")) smoot.store(sm);
+    astral_desc("How smoothly the aim moves.");
     if (rotations.load() == WIHK_ROT_SMOOTH) {
         int smMode = smoothMode.load();
         const char* kSmoothModes[4] = {"Linear", "Bezier", "Exponential", "Sine"};
         if (ImGui::Combo("Smooth Mode", &smMode, kSmoothModes, 4)) smoothMode.store(std::clamp(smMode, 0, 3));
+        astral_desc("Smoothing curve used.");
         float v = smoothSpeed.load();
         if (ImGui::SliderFloat("Smooth Speed", &v, 1.0f, 20.0f, "%.1f")) smoothSpeed.store(v);
+        astral_desc("Smoothing speed.");
         if (smoothMode.load() == 1) { float t = bezierTension.load(); if (ImGui::SliderFloat("Bezier Tension", &t, 0.1f, 1.0f, "%.2f")) bezierTension.store(t); }
+        if (smoothMode.load() == 1) astral_desc("How tight the Bezier curve is.");
     }
     if (rotations.load() == WIHK_ROT_SNAP) {
         float v = snapThreshold.load();
         if (ImGui::SliderFloat("Snap Threshold", &v, 5.0f, 40.0f, "%.0f")) snapThreshold.store(v);
+        astral_desc("Error that triggers a snap.");
         v = snapSpeed.load();
         if (ImGui::SliderFloat("Snap Speed", &v, 50.0f, 200.0f, "%.0f")) snapSpeed.store(v);
+        astral_desc("Speed of the snap correction.");
     }
 
     b = spawnDelay.load();
     if (ImGui::Checkbox("Spawn Delay", &b)) spawnDelay.store(b);
+    astral_desc("Extra delay right after spawning.");
     if (spawnDelay.load()) {
         int v = spawnDelayMs.load();
         if (ImGui::SliderInt("Spawn Delay MS", &v, 100, 2000, "%d ms")) spawnDelayMs.store(std::clamp(v, 100, 2000));
+        astral_desc("How long spawn delay lasts.");
     }
 
     ImGui::TextWrapped("WIHK KillAura: a separate aura ported from NIBIRU's KillauraWIHK. It never runs together with the Gatyo KillAura - while that module is on, WIHK stays inert. WallRange uses a coarse line check (any solid block on the line blocks the target beyond WallRange). EatStop pauses swings and rotations while you are eating (golden/enchanted golden apples, armed from the Use Item On hook). Do not stack swings on the same target as another attack module.");

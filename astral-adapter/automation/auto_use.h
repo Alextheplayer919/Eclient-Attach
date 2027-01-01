@@ -158,18 +158,29 @@ static void tick(LocalPlayer* player,GameMode* game,void* ci){
     if(chosen!=selected){*reinterpret_cast<int*>(pi+16)=chosen;astral_gatyo::sendEquipment(player,ci,container,chosen);}
     astral_console::log.add("Auto Use: attempting %s in slot %d; experimental call",kind==1?"enchanted apple":"Strength II potion",chosen);
 }
+#include "setting_desc.h"
 static void ui(){
     bool on=enabled.load();if(ImGui::Checkbox("Experimental Auto Use",&on)){enabled.store(on);if(!on)request.store(0);}
+    astral_desc("Automatically use consumables.");
     ImGui::TextWrapped("Experimental use and release hooks may crash or do nothing. Keep items in hotbar; disable other item-switch modules. No effect detection yet.");
     bool hold=holdRelease.load();if(ImGui::Checkbox("Hold use (experimental release hook)",&hold))holdRelease.store(hold);
+    astral_desc("Keep using until the release hook fires.");
     bool a=autoApple.load();if(ImGui::Checkbox("Auto enchanted apple",&a))autoApple.store(a);
+    astral_desc("Auto-eat enchanted golden apples.");
     int hp=appleAt.load();if(ImGui::SliderInt("Apple at or below HP",&hp,1,20))appleAt.store(hp);
+    astral_desc("At or below this HP, eat one.");
     bool p=autoStrength.load();if(ImGui::Checkbox("Auto Strength II potion",&p))autoStrength.store(p);
+    astral_desc("Auto-splash Strength II while fighting.");
     int sec=strengthInterval.load();if(ImGui::SliderInt("Potion interval (seconds)",&sec,30,300))strengthInterval.store(sec);
+    astral_desc("Minimum seconds between strength splashes.");
     bool trace=traceUse.load();if(ImGui::Checkbox("Trace manual and automatic use",&trace))traceUse.store(trace);
+    astral_desc("Log every use; installs a hook until restart.");
     if(ImGui::Button("Log hotbar items"))inspectHotbar.store(true);
+    astral_desc("Print the hotbar contents to the Console.");
     if(ImGui::Button("Try enchanted apple"))request.store(1);
+    astral_desc("Test one enchanted apple now.");
     if(ImGui::Button("Try Strength II potion"))request.store(2);
+    astral_desc("Test one strength potion now.");
     ImGui::TextWrapped("Trace installs an experimental hook until restart. Enable first. Timeout stops retries until disabled and re-enabled; see Console.");
 }
 }

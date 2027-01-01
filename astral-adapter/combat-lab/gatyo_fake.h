@@ -257,21 +257,34 @@ static void draw(ImDrawList* list,vec3_t camera,glm::vec2 fov,glm::mat4 matrix) 
     ImVec2 head;float depth=0;if(project(glm::vec3(feet.x,feet.y+2.1f,feet.z),head,depth)){
         char label[80];std::snprintf(label,sizeof(label),"Steve  %d HP  %d totems",hp,tot);auto size=ImGui::CalcTextSize(label);list->AddText(ImVec2(head.x-size.x*.5f,head.y-size.y),IM_COL32_WHITE,label);}
 }
+#include "setting_desc.h"
 static void ui() {
     if(ImGui::Button("Spawn / move here"))request.store(1);ImGui::SameLine();if(ImGui::Button("Remove"))request.store(2);ImGui::SameLine();if(ImGui::Button("Hit test"))request.store(3);
+    astral_desc("Spawn the fake player here / move / check the hit.");
     if(ImGui::Button("Throw pearl toward me"))request.store(4);
+    astral_desc("Throw a pearl aimed at your own position.");
     const char* labels[]={"off","waiting for NPC","NPC","virtual fallback","dead / respawning","logged out"};int st=status.load();ImGui::Text("%s | %d HP | %d totems",labels[std::clamp(st,0,5)],shownHp.load(),shownTotems.load());
     int a=armor.load();const char* sets[]={"None","Iron","Diamond","Netherite"};if(ImGui::Combo("Armor",&a,sets,4))armor.store(a);
+    astral_desc("Armor set the fake player wears.");
     int p=protection.load();if(ImGui::SliderInt("Protection",&p,0,4))protection.store(p);
+    astral_desc("Protection level on the armor.");
     int t=totemCount.load();if(ImGui::SliderInt("Totems on spawn",&t,0,20))totemCount.store(t);
+    astral_desc("Totems the fake player spawns with.");
     bool b=forceVirtual.load();if(ImGui::Checkbox("Force virtual model on next spawn",&b))forceVirtual.store(b);
+    astral_desc("Skip the NPC; use the overlay dummy.");
     b=moving.load();if(ImGui::Checkbox("Walk around",&b))moving.store(b);
+    astral_desc("Make the fake player wander.");
     b=infinite.load();if(ImGui::Checkbox("Infinite totems",&b))infinite.store(b);
+    astral_desc("It never runs out of totems.");
     b=gapples.load();if(ImGui::Checkbox("Golden apples",&b))gapples.store(b);
+    astral_desc("It eats gapples when hurt.");
     b=noKnock.load();if(ImGui::Checkbox("No knockback",&b))noKnock.store(b);
+    astral_desc("Ignore knockback on the fake player.");
     b=combat.load();if(ImGui::Checkbox("Auto hits (held weapon every 0.7s)",&b))combat.store(b);
+    astral_desc("It swings back at you automatically.");
     bool lo=loggedOut.load();
     if(ImGui::Button(lo?"Reconnect":"Log out"))request.store(8);
+    astral_desc("Simulate the bot leaving / rejoining.");
     ImGui::TextWrapped("Log out simulates the bot leaving the game (nothing is sent). NPC uses Minecraft's model. If creation fails, a world-anchored overlay dummy appears; aim and attack it. Crystal damage is simulated when a nearby crystal disappears.");
 }
 }

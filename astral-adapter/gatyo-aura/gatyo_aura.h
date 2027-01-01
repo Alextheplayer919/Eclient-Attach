@@ -1,6 +1,7 @@
 #pragma once
 // GatoAuraX target/attack adapter and Gatyo's source rotation algorithms.
 #include "gatyo_rotation.h"
+#include "setting_desc.h"
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -438,51 +439,97 @@ static void applyPacket(void* packet){
 }
 static void ui(){
     bool b=enabled.load();if(ImGui::Checkbox("Gatyo KillAura",&b))enabled.store(b);
+    astral_desc("The aura. Use this instead of the original KillAura.");
     int mode=rotationMode.load();if(ImGui::Combo("Rotation mode",&mode,kGaxRotNames,GAX_ROT_COUNT))rotationMode.store(mode);
+    astral_desc("How the aura aims at the target.");
     float pl=predictLead.load();if(ImGui::SliderFloat("Predict distance##gax",&pl,0.f,0.5f,"%.3f"))predictLead.store(pl);
+    astral_desc("Leads the target by this fraction.");
     float ps=predictSpeed.load();if(ImGui::SliderFloat("Predict speed##gax",&ps,0.f,2.f,"%.2f"))predictSpeed.store(ps);
+    astral_desc("How strong the predict lead is.");
     float pm=predictSmooth.load();if(ImGui::SliderFloat("Predict smoothing##gax",&pm,0.1f,1.f,"%.2f"))predictSmooth.store(pm);
+    astral_desc("Smoothing of the predict aim.");
     float pb=predictBlend.load();if(ImGui::SliderFloat("Predict amount##gax",&pb,0.f,1.f,"%.2f"))predictBlend.store(pb);
+    astral_desc("How much the predict aim blends in.");
     float bs=backshot.load();if(ImGui::SliderFloat("Backshot##gax",&bs,0.f,2.f,"%.2f"))backshot.store(bs);
+    astral_desc("Allows aiming behind you.");
     float r=range.load();if(ImGui::SliderFloat("Range##gax",&r,1.f,32.f,"%.1f blocks"))range.store(r);
+    astral_desc("Max distance to acquire targets.");
     float rr=rotRange.load();if(ImGui::SliderFloat("Rot range##gax",&rr,0.f,32.f,"%.1f blocks"))rotRange.store(rr);
+    astral_desc("How far rotations still lock on.");
     float rh=reach.load();if(ImGui::SliderFloat("Reach##gax",&rh,1.f,6.f,"%.2f blocks"))reach.store(rh);
+    astral_desc("How far a swing is thrown.");
     float rs=rotScale.load();if(ImGui::SliderFloat("Orbit size##gax",&rs,0.25f,4.0f,"%.2fx"))rotScale.store(rs);
+    astral_desc("Width of the aim sweep around the target.");
     float rspeed=rotSpeed.load();if(ImGui::SliderFloat("Rotation speed##gax",&rspeed,0.25f,4.0f,"%.2fx"))rotSpeed.store(rspeed);
+    astral_desc("Rotation speed multiplier.");
     int as=aimSpot.load();if(ImGui::Combo("Aim spot##gax",&as,kGaxAimSpotNames,kGaxAimSpotCount))aimSpot.store(as);
+    astral_desc("Which body part to aim at.");
     bool rnd=randomizeHit.load();if(ImGui::Checkbox("Randomize hit##gax",&rnd))randomizeHit.store(rnd);
+    astral_desc("Randomly skip swings (uses hit chance).");
     int hc=hitChance.load();if(ImGui::SliderInt("Hit chance",&hc,1,100))hitChance.store(hc);
+    astral_desc("Percent chance a swing is sent.");
     b=weaponSwitch.load();if(ImGui::Checkbox("Weapon switch (best weapon)##gax",&b))weaponSwitch.store(b);
+    astral_desc("Auto-switch to your best weapon.");
     b=rainMode.load();if(ImGui::Checkbox("Rain Mode (trident in rain)##gax",&b))rainMode.store(b);
+    astral_desc("Switch to a trident in rain.");
     b=autoTrident.load();if(ImGui::Checkbox("Auto Trident (trident in water)##gax",&b))autoTrident.store(b);
+    astral_desc("Switch to a trident in water.");
     int n=interval.load();if(ImGui::SliderInt("Attack interval (ticks)",&n,1,40))interval.store(n);
+    astral_desc("Ticks between attacks.");
     n=multiplier.load();if(ImGui::SliderInt("Hits per attack",&n,1,5))multiplier.store(n);
+    astral_desc("Attack packets sent per swing.");
     int m=targetMode.load();const char* targets[]={"Nearest","Multiple"};if(ImGui::Combo("Targets",&m,targets,2))targetMode.store(m);
+    astral_desc("Single nearest target or several at once.");
     b=moveCamera.load();if(ImGui::Checkbox("Move camera / target lock",&b))moveCamera.store(b);
+    astral_desc("Camera follows the target.");
     b=swingEnabled.load();if(ImGui::Checkbox("Swing##gax",&b))swingEnabled.store(b);
+    astral_desc("Play the swing animation.");
     b=hurtCheck.load();if(ImGui::Checkbox("Hurt check##gax",&b))hurtCheck.store(b);
+    astral_desc("Skip swinging while mid-swing.");
     b=mobs.load();if(ImGui::Checkbox("Attack mobs##gax",&b))mobs.store(b);
+    astral_desc("Also attack mobs (crystals excluded).");
     b=gaxTargetVisualize.load();if(ImGui::Checkbox("Target Visualize",&b))gaxTargetVisualize.store(b);
+    astral_desc("Draw a marker on the current target.");
     if(gaxTargetVisualize.load())ImGui::ColorEdit4("Target Visualize color",gaxTvColor,ImGuiColorEditFlags_NoInputs);
+    if(gaxTargetVisualize.load())astral_desc("Marker color.");
     float h2s=hf2Smooth.load();if(ImGui::SliderFloat("HeadFirst V2 smoothing",&h2s,0.05f,0.95f,"%.2f"))hf2Smooth.store(h2s);
+    astral_desc("HeadFirst V2 rotation smoothing.");
     float h2c=hf2Speed.load();if(ImGui::SliderFloat("HeadFirst V2 speed (deg/tick)",&h2c,1.f,45.f,"%.1f"))hf2Speed.store(h2c);
+    astral_desc("HeadFirst V2 rotation speed.");
     float h2d=hf2Delay.load();if(ImGui::SliderFloat("HeadFirst V2 body delay (ticks)",&h2d,0.f,10.f,"%.0f"))hf2Delay.store(h2d);
+    astral_desc("Delay before the body follows.");
     float h3s=hf3Smooth.load();if(ImGui::SliderFloat("HeadFirst V3 smoothing",&h3s,0.05f,0.95f,"%.2f"))hf3Smooth.store(h3s);
+    astral_desc("HeadFirst V3 rotation smoothing.");
     float h3c=hf3Speed.load();if(ImGui::SliderFloat("HeadFirst V3 speed (deg/tick)",&h3c,1.f,45.f,"%.1f"))hf3Speed.store(h3c);
+    astral_desc("HeadFirst V3 rotation speed.");
     float h3d=hf3Delay.load();if(ImGui::SliderFloat("HeadFirst V3 body delay (ticks)",&h3d,0.f,10.f,"%.0f"))hf3Delay.store(h3d);
+    astral_desc("Delay before the body follows.");
     float h4s=hf4Smooth.load();if(ImGui::SliderFloat("HeadFirst V4 smoothing",&h4s,0.05f,0.95f,"%.2f"))hf4Smooth.store(h4s);
+    astral_desc("HeadFirst V4 rotation smoothing.");
     float h4c=hf4Speed.load();if(ImGui::SliderFloat("HeadFirst V4 speed (deg/tick)",&h4c,1.f,45.f,"%.1f"))hf4Speed.store(h4c);
+    astral_desc("HeadFirst V4 rotation speed.");
     float h4d=hf4Delay.load();if(ImGui::SliderFloat("HeadFirst V4 body delay (ticks)",&h4d,0.f,10.f,"%.0f"))hf4Delay.store(h4d);
+    astral_desc("Delay before the body follows.");
     float fsk=floraSunK.load();if(ImGui::SliderFloat("Flora Sunflower petals",&fsk,1.f,16.f,"%.0f"))floraSunK.store(fsk);
+    astral_desc("Sunflower rotation petal count.");
     float fsc=floraSunC.load();if(ImGui::SliderFloat("Flora Sunflower offset",&fsc,-0.5f,0.99f,"%.2f"))floraSunC.store(fsc);
+    astral_desc("Sunflower rotation center offset.");
     float fsr=floraSunRho.load();if(ImGui::SliderFloat("Flora Sunflower radius",&fsr,0.01f,1.0f,"%.2f"))floraSunRho.store(fsr);
+    astral_desc("Sunflower rotation radius.");
     float fmm=floraMimM.load();if(ImGui::SliderFloat("Flora Mimosa folds",&fmm,1.f,8.f,"%.0f"))floraMimM.store(fmm);
+    astral_desc("Mimosa rotation fold count.");
     float fms=floraMimS.load();if(ImGui::SliderFloat("Flora Mimosa sharpness",&fms,0.05f,5.0f,"%.2f"))floraMimS.store(fms);
+    astral_desc("Mimosa rotation sharpness.");
     float flk=floraLotK.load();if(ImGui::SliderFloat("Flora Lotus waves",&flk,1.f,16.f,"%.0f"))floraLotK.store(flk);
+    astral_desc("Lotus rotation wave count.");
     float fls=floraLotS.load();if(ImGui::SliderFloat("Flora Lotus shape",&fls,0.05f,5.0f,"%.2f"))floraLotS.store(fls);
+    astral_desc("Lotus rotation wave shape.");
     float fon=floraOrcN.load();if(ImGui::SliderFloat("Flora Orchid waves A",&fon,2.f,16.f,"%.0f"))floraOrcN.store(fon);
+    astral_desc("Orchid rotation wave set A.");
     float fom=floraOrcM.load();if(ImGui::SliderFloat("Flora Orchid waves B",&fom,1.f,15.f,"%.0f"))floraOrcM.store(fom);
+    astral_desc("Orchid rotation wave set B.");
     float fol=floraOrcLam.load();if(ImGui::SliderFloat("Flora Orchid damping",&fol,0.01f,1.0f,"%.2f"))floraOrcLam.store(fol);
+    astral_desc("Orchid rotation wave damping.");
     ImGui::TextWrapped("Range acquires targets, Rot range is how far the rotations still lock on, Reach is how far a swing is thrown. Bedrock's entity interaction range is about 2.9 blocks in survival (5.6 in creative), so Reach defaults to 3.0: past it a swing is a whiff that only hands the opponent a punish. Orbit size scales how wide every rotation's aim sweeps around the target (1.0x is the original, it never changes the rotation speed); combine a big Orbit size with a big Rot range to spin from further away. Aim spot picks which body part to hit: Reach aims at the part of the hitbox nearest your eye level, which is how reach is actually measured, so it wastes the least. Use this instead of the original KillAura. Strafe, like Gatyo's source, does not apply packet rotations. Modes may flag or be rejected.");
 }
 }

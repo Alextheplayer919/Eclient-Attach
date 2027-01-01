@@ -11,6 +11,7 @@
 #include <time.h>
 #endif
 
+#include "setting_desc.h"
 namespace astral_fly2_adapter {
 // UI thread writes the desired state, game thread alone changes abilities.
 static std::atomic<bool> enabled{false};
@@ -58,16 +59,23 @@ static void draw() {
 #ifndef ASTRAL_FLY2_TEST
     bool mode = calculated.load();
     if (ImGui::Checkbox("Calculated mode", &mode)) calculated.store(mode);
+    astral_desc("Calculated speed (vanilla fly); off caps your motion.");
     slider(mode ? "Horizontal speed##fly2" : "Horizontal limit##fly2", horizontalBps, 100.0f);
+    astral_desc("Horizontal fly speed in blocks per second.");
     slider(mode ? "Up speed##fly2" : "Up limit##fly2", upBps, 60.0f);
+    astral_desc("Upward fly speed, blocks per second.");
     slider(mode ? "Down speed##fly2" : "Down limit##fly2", downBps, 60.0f);
+    astral_desc("Downward fly speed, blocks per second.");
     if (mode) {
         auto setting = [](const char* label, std::atomic<float>& value, float lo, float hi) {
             float v = value.load(); if (ImGui::SliderFloat(label, &v, lo, hi, "%.2f")) value.store(v);
         };
         setting("Glide##fly2", glide, -0.3f, 0.0f);
+        astral_desc("Slow downward drift while flying.");
         setting("Up H factor##fly2", upFactor, 0.1f, 1.0f);
+        astral_desc("Horizontal speed kept in vanilla up-fly.");
         setting("Down H factor##fly2", downFactor, 0.1f, 1.0f);
+        astral_desc("Horizontal speed kept in vanilla down-fly.");
         ImGui::TextWrapped("Horizontal speed is capped at about 49 BPS by Fly2's original calculation.");
     } else ImGui::TextWrapped("Fallback mode limits existing motion; it does not force a speed.");
     ImGui::TextWrapped("Keep Anti Knockback off. Flight may be rejected by servers.");

@@ -92,11 +92,14 @@ static GLuint texture(const std::string& logical) {
     }
     textures.emplace(logical,id);return id;
 }
+#include "setting_desc.h"
 static void settings() {
     ImGui::Checkbox("Show test preview",&enabled);
+    astral_desc("Draw the test blocks in the world.");
     ImGui::TextWrapped("Experimental two-block preview; no schematic import yet. Separate overlay, no world depth.");
     if(!locked) {
         if(ImGui::Button("Place near camera")) {
+            astral_desc("Stage the preview north of your camera.");
             if(inHudScreen && std::isfinite(CameraPos.x) && std::isfinite(CameraPos.y) && std::isfinite(CameraPos.z) &&
                std::abs(CameraPos.x)<29999990 && std::abs(CameraPos.y)<29999990 && std::abs(CameraPos.z)<29999990) {
                 position[0]=int(std::floor(CameraPos.x)); position[1]=int(std::floor(CameraPos.y)); position[2]=int(std::floor(CameraPos.z))-4;
@@ -104,11 +107,15 @@ static void settings() {
             } else status="Camera position unavailable.";
         }
         ImGui::InputInt3("World position",position);
+        astral_desc("Anchor position of the preview.");
         ImGui::SliderInt("Quarter turns",&turns,0,3);
+        astral_desc("Rotate the preview in 90-degree steps.");
         if(ImGui::Button("Lock preview")) locked=rebuild();
+        astral_desc("Bake the preview so it renders.");
     } else {
         ImGui::Text("Locked at %d, %d, %d",position[0],position[1],position[2]);
         if(ImGui::Button("Unlock preview")) locked=false;
+        astral_desc("Unbake the preview for editing.");
     }
     ImGui::TextWrapped("%s",status.c_str());
 }

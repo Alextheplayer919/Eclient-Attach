@@ -16,6 +16,7 @@ static void astral_ui_notify(const std::string& text, float duration, ImVec4 lin
     if (astralNotifs) AddNotification(text, duration, line_color);
 }
 #define AddNotification astral_ui_notify
+#include "setting_desc.h"
 namespace astral_module_menu {
 struct Module { const char* name; bool* toggle; int settings; const char* desc = nullptr; };
 enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER, ITEM_COUNTER, ESP_HEALTH_COLOR, ESP_PALETTE_COLOR, ESP_DISTANCE_SCALE, ESP_POPS, DAMAGE_INDICATORS, PEARL_TRACKER, LOG_SPOT, CHUNK_BORDERS, SCREEN_TINT, HOLE_ESP, ALL_ESP, CUSTOM_TEXT, HUD_IMAGE, UI_TOOLTIPS, UI_BG_IMAGE, POP_SOUND, WIHK_AURA };
@@ -145,16 +146,22 @@ static void loadShortcuts(){
 static void shortcutSettings(){
     loadShortcuts();static int category=1,pick=0;const char* names[]={"Movement","Combat","Building","Unused","Visuals","Unused","Other","Actions"};
     if(ImGui::Combo("Category##shortcut",&category,names,8))pick=0;
+    astral_desc("Which module group the shortcut acts on.");
     int actualCategory=category==7?99:category;int count=0;auto modules=shortcutList(actualCategory,count);
     if(modules && count){pick=std::clamp(pick,0,count-1);if(ImGui::BeginCombo("Module##shortcut",modules[pick].name)){
         for(int i=0;i<count;i++)if(shortcutSupported(modules[i]) && ImGui::Selectable(modules[i].name,pick==i))pick=i;
         ImGui::EndCombo();}
+        astral_desc("Which module the shortcut toggles.");
         if(shortcutSupported(modules[pick]) && shortcuts.size()<12 && ImGui::Button("Add shortcut")){
+            astral_desc("Add the button to your HUD.");
             shortcuts.push_back({actualCategory,pick,screenWidth*.72f,screenHeight*.20f+float(shortcuts.size()%8)*55.f});saveShortcuts();}
     }
     if(ImGui::Checkbox("Lock shortcut positions",&shortcutLock))saveShortcuts();
+    astral_desc("Freeze button positions; dragging is off.");
     if(ImGui::SliderFloat("Shortcut scale",&shortcutScale,.6f,2.f,"%.2fx"))saveShortcuts();
+    astral_desc("Size of the shortcut buttons.");
     if(ImGui::SliderFloat("Shortcut opacity",&shortcutOpacity,.2f,1.f,"%.2f"))saveShortcuts();
+    astral_desc("Opacity of the shortcut buttons.");
     ImGui::TextWrapped("Tap a shortcut to toggle. Drag it to move, or lock positions. Buttons appear only on the game HUD.");
     int remove=-1;for(size_t i=0;i<shortcuts.size();++i){int n=0;auto* items=shortcutList(shortcuts[i].category,n);if(!items || shortcuts[i].index<0 || shortcuts[i].index>=n)continue;
         ImGui::PushID(int(i));if(ImGui::Button("Remove"))remove=int(i);ImGui::SameLine();ImGui::TextUnformatted(items[shortcuts[i].index].name);ImGui::PopID();}
@@ -204,23 +211,35 @@ static void row(int category) {
 static void auraSettings(bool mob) {
     if (mob) {
         ImGui::SliderFloat("Mob range", &mobAuraRange, 1, 10, "%.1f");
+        astral_desc("Max distance to mobs.");
         if (!useGeyserCooldown) ImGui::SliderInt("Mob delay", &maxMobAuraTick, 1, 150);
+        if (!useGeyserCooldown) astral_desc("Ticks between mob swings.");
     } else {
         if (ImGui::SliderFloat("Kill range", &killRange, 1, 10, "%.1f") && killRange > rotationsRange) rotationsRange = killRange;
+        astral_desc("Max distance to players.");
         ImGui::SliderFloat("Rotation range", &rotationsRange, 1, 100, "%.1f");
+        astral_desc("How far rotations still lock on.");
         if (rotationsRange < killRange) rotationsRange = killRange;
         if (!useGeyserCooldown) ImGui::SliderInt("Kill delay", &maxKillTick, 1, 150);
+        if (!useGeyserCooldown) astral_desc("Ticks between player swings.");
     }
     ImGui::Checkbox("Use Geyser cooldown", &useGeyserCooldown);
+    astral_desc("Match Geyser's real attack cooldown instead of a flat delay.");
+    // Both branches draw the same control; one line of explanation covers it.
     if (!useGeyserCooldown && (mob || !emulateNativeAttack)) ImGui::Combo("Aura type", &auraType, AuraType, IM_ARRAYSIZE(AuraType));
     else { ImGui::Combo("Aura type", &auraType, AuraTypeGeyser, IM_ARRAYSIZE(AuraTypeGeyser)); if (auraType == 2) auraType = 1; }
+    astral_desc("How swings are performed (packet, raycast, Geyser modes).");
     ImGui::Checkbox("Swing", &swing);
+    astral_desc("Play the swing animation.");
     if (mob || !emulateNativeAttack) {
         ImGui::Checkbox("Rotations", &rotations); ImGui::Checkbox("Target Lock", &targetLock);
+        astral_desc("Rotations turns the aura; Target Lock keeps aiming at the same player.");
         ImGui::TextDisabled("Shared with KillAura and MobAura");
     } else ImGui::TextWrapped("Native attack forces rotations and target lock on.");
     ImGui::Checkbox("Hurt Check", &hurtCheck);
+    astral_desc("Skip swinging while mid-swing.");
     if (!mob) ImGui::Checkbox("Simulate Native Attack", &emulateNativeAttack);
+    if (!mob) astral_desc("Pretend your own hit instead of packets.");
     if (mob && ImGui::CollapsingHeader("Excluded mobs")) {
         ImGui::TextWrapped("Checked mobs are not attacked.");
         struct Filter { const char* name; bool* value; };
@@ -246,6 +265,7 @@ static void auraSettings(bool mob) {
 // Relocated upstream panels (the old switch menu is gone). Kept functional and
 // reachable from the "Other" category.
 static void hotkeySettings() {
+    astral_desc("Assign actions to hardware buttons / keycodes.");
     ImGui::BeginChild("##hotkeys-panel", ImVec2(0, 0), true);
     ImGui::PushItemWidth(calcResX * 175 * astralGuiScale);
     ImGui::Text("Replace Android Buttons:");
@@ -360,11 +380,14 @@ static void playerListSettings() {
     ImGui::EndChild();
 }
 static void infoSettings() {
+    astral_desc("About this client.");
     ImGui::Text("Astral | Minecraft 1.21.111");
     ImGui::TextWrapped("Based on E-Client source code by ZEFF.");
     ImGui::Separator();
     ImGui::SliderFloat("GUI scale", &astralGuiScale, 0.70f, 1.40f, "%.2fx");
+    astral_desc("Panel size multiplier (this session).");
     if (ImGui::Button("Reset GUI scale")) astralGuiScale = 1.0f;
+    astral_desc("Back to 1.00x.");
     ImGui::TextWrapped("Scale lasts for this session.");
 }
 // titleColor defaults to the stock Astral violet; the panel passes the live accent.
@@ -388,7 +411,9 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
         const char* kVariants[] = {"poof", "lolz"};
         ImGui::TextWrapped("Plays your chosen totem-pop sound instead of the vanilla one while enabled. All other vanilla sounds are left untouched.");
         ImGui::Combo("Sound", &popSoundVariant, kVariants, IM_ARRAYSIZE(kVariants));
+        astral_desc("Which sound plays when a totem pops.");
         if (ImGui::Button("Preview")) astral_popsound::PreviewPop();
+        astral_desc("Play it right now.");
     }
     else if (m.settings == GATYO_AURA) astral_gatyo_aura::ui();
     else if (m.settings == WIHK_AURA) astral_wihk_aura::ui();
@@ -400,10 +425,13 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
         ImGui::TextWrapped("Unavailable in LAN games.");
     } else if (m.settings == FOG) {
         ImGui::Combo("Fog mode", &fogState, FogStatement, IM_ARRAYSIZE(FogStatement));
+        astral_desc("Off, fog visuals only, or fog removed.");
     } else if (m.settings == FONT) {
         ImGui::SliderInt("Font size", &fontSize, 0, 10);
+        astral_desc("Overlay font scale step.");
     } else if (m.settings == LAN) {
         ImGui::DragInt("Host max players", &myMaxPlayers, 0.05f, 1, 1000);
+        astral_desc("Max players your world will show to friends.");
         ImGui::TextWrapped("Re-enter the world to apply.");
     } else if (m.settings == CONFIG) {
         const std::string path = oxorany("/sdcard/Download/Astral.json");
@@ -421,23 +449,29 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
         if (ImGui::Button(active ? "Disable" : "Enable")) *v = active ? 1 : 2;
         ImGui::SameLine(); ImGui::TextUnformatted(active ? "Enabled" : "Disabled");
         ImGui::SliderInt("Multiplier", v, 1, 50);
+        astral_desc("Speed multiplier in water/lava/land.");
     } else if (m.settings == JUMP) {
         bool active = jumpValue != 1.0f;
         if (ImGui::Button(active ? "Disable" : "Enable")) jumpValue = active ? 1.0f : 2.0f;
         ImGui::SameLine(); ImGui::TextUnformatted(active ? "Enabled" : "Disabled");
         ImGui::SliderFloat("Multiplier", &jumpValue, 1, 50, "%.1f");
+        astral_desc("Jump boost multiplier.");
     } else if (m.settings == GRAVITY) {
         bool active = gravityValue != -0.08f;
         if (ImGui::Button(active ? "Disable" : "Enable")) gravityValue = active ? -0.08f : 0.0f;
         ImGui::SameLine(); ImGui::TextUnformatted(active ? "Enabled" : "Disabled");
         ImGui::SliderFloat("Gravity", &gravityValue, -0.08f, 0.08f, "%.2f");
+        astral_desc("Downward pull. 0.00 floats.");
     } else if (m.settings == CHAMS) {
         bool active = chamsint != 0;
         if (ImGui::Button(active ? "Disable" : "Enable")) chamsint = active ? 0 : 1;
         ImGui::SameLine(); ImGui::TextUnformatted(active ? "Enabled" : "Disabled");
         ImGui::Combo("Mode", &chamsint, Chams, IM_ARRAYSIZE(Chams));
+        astral_desc("Which chams style to draw through walls.");
         if (chamsint > 1) { ImGui::ColorEdit3("Visible color", (float*)&visibleColor); ImGui::Checkbox("Rainbow", &enableRainbow); }
+        if (chamsint > 1) astral_desc("Color for visible entities; Rainbow animates it.");
         if (chamsint == 6 || chamsint == 7) { ImGui::ColorEdit3("Wall color", (float*)&inWallColor); ImGui::Checkbox("Wall rainbow", &enableRainbowWall); }
+        if (chamsint == 6 || chamsint == 7) astral_desc("Color for entities behind walls; Rainbow animates it.");
     } else {
         bool active = *m.toggle;
         if (ImGui::Button(active ? "Disable" : "Enable")) {
@@ -447,42 +481,69 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
         }
         ImGui::SameLine(); ImGui::TextUnformatted(active ? "Enabled" : "Disabled");
         switch (m.settings) {
-        case SCREEN_TINT: ImGui::ColorEdit4("Tint color", astralScreenTintColor, ImGuiColorEditFlags_AlphaBar); break;
+        case SCREEN_TINT: ImGui::ColorEdit4("Tint color", astralScreenTintColor, ImGuiColorEditFlags_AlphaBar);
+            astral_desc("Screen tint drawn over the game."); break;
         case DAMAGE_INDICATORS:
             ImGui::SliderFloat("Number size", &astralDmgSize, 0.5f, 2.5f, "%.2fx");
+            astral_desc("Size of the damage numbers.");
             ImGui::SliderFloat("Duration", &astralDmgDuration, 0.3f, 4.0f, "%.1fs");
+            astral_desc("How long the numbers stay.");
             ImGui::Combo("Color", &astralDmgColorMode, "Classic\0Palette\0Custom\0");
+            astral_desc("Red/green, palette, or your own color.");
             if (astralDmgColorMode == 2) ImGui::ColorEdit3("Custom color", astralDmgColor);
+            if (astralDmgColorMode == 2) astral_desc("Your custom damage number color.");
             ImGui::TextWrapped("Damage shows red numbers, healing shows green +n."); break;
         case PEARL_TRACKER:
             ImGui::Checkbox("Predict landing spot", &astralPearlPredict);
             ImGui::SameLine();
             ImGui::Checkbox("Show thrower", &astralPearlOwner);
-            ImGui::ColorEdit3("Pearl color", astralPearlColor); break;
+            astral_desc("Predict draws the landing spot; Show thrower labels who threw it.");
+            ImGui::ColorEdit3("Pearl color", astralPearlColor);
+            astral_desc("Pearl marker color."); break;
         case LOG_SPOT:
             ImGui::Checkbox("Announce in chat", &astralLogSpotNotify);
+            astral_desc("Announce the spot in chat.");
             ImGui::ColorEdit3("Marker color", astralLogSpotColor);
-            ImGui::SliderInt("Keep for (minutes)", &astralLogSpotMinutes, 1, 60); break;
+            astral_desc("Color of the logout marker.");
+            ImGui::SliderInt("Keep for (minutes)", &astralLogSpotMinutes, 1, 60);
+            astral_desc("Minutes the marker stays on the map."); break;
         case HOLE_ESP:
             ImGui::Checkbox("Fill", &astralHoleEspFill);
+            astral_desc("Fill the hole area.");
             ImGui::SameLine();
             ImGui::Checkbox("Outline", &astralHoleEspOutline);
+            astral_desc("Draw the hole outline.");
             ImGui::SliderInt("Horizontal radius", &astralHoleEspRadiusH, 3, 12);
+            astral_desc("Scan width around you.");
             ImGui::SliderInt("Vertical radius", &astralHoleEspRadiusV, 2, 10);
+            astral_desc("Scan height around you.");
             ImGui::SliderInt("Render distance", &astralHoleEspDistance, 8, 64);
+            astral_desc("Max distance holes are drawn at.");
             ImGui::SliderFloat("Box height", &astralHoleEspHeight, 0.25f, 1.0f, "%.2f");
+            astral_desc("Height of the marker box.");
             ImGui::SliderFloat("Opacity", &astralHoleEspOpacity, 0.05f, 1.0f, "%.2f");
+            astral_desc("Marker opacity.");
             ImGui::ColorEdit3("Bedrock holes", astralHoleBedrockColor);
+            astral_desc("Color for fully-bedrock holes.");
             ImGui::ColorEdit3("Obsidian holes", astralHoleObsidianColor);
+            astral_desc("Color for fully-obsidian holes.");
             ImGui::ColorEdit3("Mixed holes", astralHoleMixedColor);
+            astral_desc("Color for mixed holes.");
             ImGui::TextWrapped("Marks safe holes at your height. Fully bedrock holes are green, fully obsidian are red, mixed are yellow."); break;
         case ALL_ESP: {
             ImGui::Combo("Mode", &astralAllEspMode, "Box + tracer\0Tracer only\0Box only\0");
+            astral_desc("How marked blocks are drawn.");
             ImGui::SliderInt("Radius", &astralAllEspRadius, 16, 96);
+            astral_desc("Scan radius around you.");
             ImGui::SliderInt("Vertical range", &astralAllEspYRange, 8, 64);
+            astral_desc("Vertical scan range.");
             ImGui::SliderInt("Scan budget", &astralAllEspBudget, 1024, 16384);
+            astral_desc("Blocks scanned per frame.");
             ImGui::SliderInt("Max boxes", &astralAllEspMaxBoxes, 50, 1000);
+            astral_desc("Max markers drawn at once.");
             ImGui::SliderFloat("Fill opacity", &astralAllEspOpacity, 0.05f, 1.0f, "%.2f");
+            astral_desc("Marker fill opacity.");
+            astral_desc("Which entity types to mark.");
             ImGui::TextUnformatted("Entities:");
             ImGui::Checkbox("Players", &astralAllEspPlayers);
             ImGui::SameLine();
@@ -501,6 +562,7 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
             ImGui::TextUnformatted("Blocks to mark:");
             static char filterBuf[64] = {};
             ImGui::InputText("Search", filterBuf, sizeof(filterBuf));
+            astral_desc("Filter the block list by name.");
             std::string filter(filterBuf);
             for (char& c : filter) c = (char)tolower((unsigned char)c);
             for (int cat = 0; cat < astral_world_render::AE_CATEGORIES; cat++) {
@@ -533,6 +595,7 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
             static bool customInit = false;
             if (!customInit) { snprintf(customBuf, sizeof(customBuf), "%s", astralAllEspCustom.c_str()); customInit = true; }
             if (ImGui::InputText("Custom blocks", customBuf, sizeof(customBuf))) astralAllEspCustom = customBuf;
+            astral_desc("Extra block ids to mark, comma separated.");
             ImGui::TextWrapped("Comma-separated ids matched inside block names, e.g. 'dark oak, sign'.");
             break; }
         case CUSTOM_TEXT: {
@@ -540,35 +603,50 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
             static bool textInit = false;
             if (!textInit) { snprintf(textBuf, sizeof(textBuf), "%s", astralCustomTextValue.c_str()); textInit = true; }
             if (ImGui::InputText("Text", textBuf, sizeof(textBuf))) astralCustomTextValue = textBuf;
+            astral_desc("The text drawn on screen.");
             ImGui::SliderFloat("Size", &astralCustomTextSize, 0.5f, 3.0f, "%.2fx");
+            astral_desc("Text size.");
             break; }
         case HUD_IMAGE:
             ImGui::SliderFloat("Scale", &astralHudImageScale, 0.1f, 4.0f, "%.2fx");
+            astral_desc("Overlay image scale.");
             ImGui::SliderFloat("Opacity", &astralHudImageOpacity, 0.05f, 1.0f, "%.2f");
+            astral_desc("Overlay image opacity.");
             if (ImGui::Button("Reload image")) astral_world_render::loadHudImage();
             ImGui::SameLine();
             ImGui::TextUnformatted(astral_world_render::hudImageLoaded() ? "Loaded" : "No image found");
             ImGui::TextWrapped("Drop hud.png or hud.jpg into the Astral xal folder. Anchored top-right."); break;
         case UI_BG_IMAGE:
             ImGui::SliderFloat("Opacity", &astralUiBgImageOpacity, 0.05f, 1.0f, "%.2f");
+            astral_desc("Menu background image opacity.");
             ImGui::TextWrapped("Drop menu_bg.png or menu_bg.jpg into the Astral xal folder. Drawn behind the Astral panel."); break;
         case AURA: auraSettings(false); break;
         case MOBAURA: auraSettings(true); break;
-        case HITBOX: ImGui::SliderFloat("Size", &hitBoxValue, 0.6f, 10.0f, "%.1f"); break;
-        case AUTOCLICK: ImGui::SliderInt("Delay", &maxAutoClickTick, 1, 150); break;
-        case FOV: ImGui::SliderFloat("FOV", &fov, astralCustomFov ? -180.0f : -90.0f, astralCustomFov ? 180.0f : 90.0f, "%.0f"); break;
+        case HITBOX: ImGui::SliderFloat("Size", &hitBoxValue, 0.6f, 10.0f, "%.1f");
+            astral_desc("Hitbox scale."); break;
+        case AUTOCLICK: ImGui::SliderInt("Delay", &maxAutoClickTick, 1, 150);
+            astral_desc("Ticks between autoclicks."); break;
+        case FOV: ImGui::SliderFloat("FOV", &fov, astralCustomFov ? -180.0f : -90.0f, astralCustomFov ? 180.0f : 90.0f, "%.0f");
+            astral_desc("Field of view override."); break;
         case WATERMARK:
             ImGui::Checkbox("Show FPS", &astralWmFps); ImGui::Checkbox("Show TPS", &astralWmTps);
-            ImGui::Checkbox("Show coordinates", &astralWmCoords); break;
+            astral_desc("FPS/TPS in the watermark.");
+            ImGui::Checkbox("Show coordinates", &astralWmCoords);
+            astral_desc("Your coordinates in the watermark."); break;
         case TARGET_HUD:
             ImGui::Checkbox("Marker above the target", &astralTargetHudFollow);
+            astral_desc("Arrow/marker drawn above the target.");
             ImGui::Checkbox("Compare health", &astralTargetHudCompare);
+            astral_desc("Show your health vs the target's.");
             ImGui::Checkbox("Target totems and pops", &astralTargetHudTotems);
+            astral_desc("Show the target's totems/pops.");
             ImGui::TextWrapped("Shows the nearest attackable player in range with health and distance."); break;
         case INFO_PANEL:
-            ImGui::Checkbox("Speed (m/s)", &astralInfoBps); ImGui::Checkbox("Movement direction", &astralInfoDirection); break;
+            ImGui::Checkbox("Speed (m/s)", &astralInfoBps); ImGui::Checkbox("Movement direction", &astralInfoDirection);
+            astral_desc("Your horizontal speed and heading."); break;
         case WAYPOINTS: {
             ImGui::Checkbox("Show waypoint distance", &astralWaypointDistance);
+            astral_desc("Distance next to each waypoint.");
             if (ImGui::Button("Add waypoint at my position")) astral_hud_extras::addWaypoint();
             ImGui::SameLine();
             if (ImGui::Button("Clear all")) astral_hud_extras::clearWaypoints();
@@ -584,17 +662,22 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
             }
             break;
         }
-        case POSITION: ImGui::SliderFloat("X", &offsetTextPosX,-1500,1500,"%.0f"); ImGui::SliderFloat("Y", &offsetTextPosY,-1000,1000,"%.0f"); break;
-        case PLAYERS: ImGui::SliderFloat("X", &offsetTextPlayerNearPosX,-1500,1500,"%.0f"); ImGui::SliderFloat("Y", &offsetTextPlayerNearPosY,-1000,1000,"%.0f"); break;
-        case ESP: ImGui::Checkbox("Box",&espBox); ImGui::Checkbox("Line",&espLine); ImGui::Checkbox("Distance",&espDistance); ImGui::Checkbox("Nametag",&espNametag); ImGui::Checkbox("Health",&espHealth); ImGui::Checkbox("Platform",&espPlatform); break;
+        case POSITION: ImGui::SliderFloat("X", &offsetTextPosX,-1500,1500,"%.0f"); ImGui::SliderFloat("Y", &offsetTextPosY,-1000,1000,"%.0f");
+            astral_desc("HUD anchor offset."); break;
+        case PLAYERS: ImGui::SliderFloat("X", &offsetTextPlayerNearPosX,-1500,1500,"%.0f"); ImGui::SliderFloat("Y", &offsetTextPlayerNearPosY,-1000,1000,"%.0f");
+            astral_desc("Players list anchor offset."); break;
+        case ESP: ImGui::Checkbox("Box",&espBox); ImGui::Checkbox("Line",&espLine); ImGui::Checkbox("Distance",&espDistance); ImGui::Checkbox("Nametag",&espNametag); ImGui::Checkbox("Health",&espHealth); ImGui::Checkbox("Platform",&espPlatform);
+            astral_desc("Box/outline, tracer, distance, nametag, HP bar, platform pillar."); break;
         case XRAY: {
             ImGui::Checkbox("Xray Caves", &xrayCaves);
             ImGui::Checkbox("Xray Camera (Third Person)", &xrayCam);
+            astral_desc("Caves only shows cave ores; Camera pulls the camera out in third person.");
             struct Filter { const char* name; bool* value; };
             Filter filters[] = {{"Diamond",&xrayDiamond},{"Iron",&xrayIron},{"Gold",&xrayGold},
                 {"Coal",&xrayCoal},{"Copper",&xrayCopper},{"Lapis",&xrayLapis},{"Emerald",&xrayEmerald},
                 {"Redstone",&xrayRedstone},{"Amethyst",&xrayAmethyst},{"Netherite",&xrayNetherite},
                 {"Quartz",&xrayQuartz},{"Obsidian",&xrayObsidian},{"Barrel",&xrayBarrel}};
+            astral_desc("Which ores glow visible through stone.");
             ImGui::TextUnformatted("Visible ores and blocks:");
             for (auto& filter : filters) if (ImGui::Checkbox(filter.name, filter.value) && *filter.value) rebuildChunkGeometry = true;
             break;
