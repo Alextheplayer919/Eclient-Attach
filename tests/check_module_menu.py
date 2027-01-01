@@ -137,6 +137,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'switch (pageId)' not in transformed
     assert 'case 8:' not in transformed
     assert (jni / 'astral_config.h').exists() and (jni / 'astral_theme_gatyo.h').exists() and (jni / 'panel_gatyo.h').exists() and (jni / 'setting_desc.h').exists() and (jni / 'arraylist.h').exists() and (jni / 'hud_extras.h').exists()
+    # Classic Board alternative layout: floating dark-blue windows selected from
+    # Appearance -> ClickGUI layout; the Astral panel remains the default.
+    panel = (jni / 'panel_gatyo.h').read_text()
+    config = (jni / 'astral_config.h').read_text()
+    assert 'DrawClassicBoard()' in panel and 'DrawClassicWindow(' in panel
+    assert 'kClassicAccent' in panel and 'uiClassicLayout' in panel
+    assert 'Astral panel' in panel and 'Classic board' in panel
+    assert 'settingsPanel(module, kClassicAccent)' in panel
+    assert 'ClickGUI layout' in panel
+    assert 'uiClassicLayout = false;' in config and 'astralCfg["uiClassicLayout"]' in config
+    assert 'uiClassicLayout = astralCfg.value("uiClassicLayout", uiClassicLayout);' in config
     assert 'astral_panel::draw()' in transformed and 'hud_extras.h' in (jni / 'menu_utils.h').read_text()
     assert 'astral_hud_extras::drawHud()' in transformed
     assert 'astral_hud_extras::drawWorldMarks' in transformed

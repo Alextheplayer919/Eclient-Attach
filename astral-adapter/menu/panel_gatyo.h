@@ -657,6 +657,29 @@ static void DrawColorPreview() {
 static void DrawAppearancePage() {
 	GatyoPalette p = GatyoGetPalette();
 
+	AstralSectionTitle("ClickGUI layout");
+	{
+		const float btnW = ImGui::GetFontSize() * 7.2f;
+		ImGui::PushStyleColor(ImGuiCol_Button, uiClassicLayout ? GatyoAlpha(p.off, 0.9f) : p.accent);
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, uiClassicLayout ? GatyoAlpha(p.off, 0.9f) : GatyoAlpha(p.accent, 0.85f));
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, p.accent);
+		if (ImGui::Button("Astral panel", ImVec2(btnW, 0.0f)) && uiClassicLayout) {
+			uiClassicLayout = false;
+			astralConfigSave();
+		}
+		ImGui::PopStyleColor(3);
+		ImGui::SameLine();
+		ImGui::PushStyleColor(ImGuiCol_Button, uiClassicLayout ? p.accent : GatyoAlpha(p.off, 0.9f));
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, uiClassicLayout ? GatyoAlpha(p.accent, 0.85f) : GatyoAlpha(p.off, 0.9f));
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, p.accent);
+		if (ImGui::Button("Classic board", ImVec2(btnW, 0.0f)) && !uiClassicLayout) {
+			uiClassicLayout = true;
+			astralConfigSave();
+		}
+		ImGui::PopStyleColor(3);
+	}
+	astral_desc("Astral panel is the sidebar layout; Classic board shows all categories as floating dark-blue windows.");
+
 	AstralSectionTitle("Theme");
 	ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.75f);
 	if (ImGui::BeginCombo("Theme##astral", kThemeNames[uiTheme])) {
@@ -787,6 +810,208 @@ static void TouchScroll(bool stealActive = false) {
 }
 
 // ---------------------------------------------------------------------------
+// Classic Board: the alternative ClickGUI, selected under Appearance -> ClickGUI layout.
+// Floating dark-blue windows, one per category (Appearance gets its own), all
+// shown at once and freely draggable; the native title-bar arrow collapses
+// each window to its header, and the "+" button next to a module expands its
+// settings inline (the same accordion as the Astral panel). Deliberately
+// square, dark blue, minimal — no rainbow flow, no sidebar, no pills.
+// The Astral panel is untouched and stays the default.
+// ---------------------------------------------------------------------------
+static constexpr ImVec4 kClassicPanelBg(0.063f, 0.114f, 0.204f, 0.97f);     // dark navy panel body
+static constexpr ImVec4 kClassicHeaderBg(0.086f, 0.157f, 0.278f, 1.0f);     // dark blue title bar
+static constexpr ImVec4 kClassicHeaderActive(0.110f, 0.200f, 0.345f, 1.0f); // focused/hovered title bar
+static constexpr ImVec4 kClassicBorder(0.180f, 0.310f, 0.510f, 1.0f);       // thin blue border
+static constexpr ImVec4 kClassicText(0.878f, 0.918f, 1.0f, 1.0f);           // cold white text
+static constexpr ImVec4 kClassicMuted(0.522f, 0.612f, 0.780f, 1.0f);        // faded steel-blue text
+static constexpr ImVec4 kClassicAccent(0.357f, 0.612f, 0.973f, 1.0f);       // classic blue accent
+static constexpr ImVec4 kClassicDeepBg(0.039f, 0.071f, 0.125f, 1.0f);       // scrollbar trough
+
+static void ClassicPushFrameStyle() {
+	ImGui::PushStyleColor(ImGuiCol_WindowBg, kClassicPanelBg);
+	ImGui::PushStyleColor(ImGuiCol_TitleBg, kClassicHeaderBg);
+	ImGui::PushStyleColor(ImGuiCol_TitleBgActive, kClassicHeaderActive);
+	ImGui::PushStyleColor(ImGuiCol_TitleBgCollapsed, kClassicHeaderBg);
+	ImGui::PushStyleColor(ImGuiCol_Border, kClassicBorder);
+	ImGui::PushStyleColor(ImGuiCol_Text, kClassicText);
+	ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, kClassicDeepBg);
+	ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, kClassicBorder);
+	ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, kClassicHeaderActive);
+	ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, kClassicAccent);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, ImMax(1.0f, scaleGlobal));
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f * scaleGlobal, 6.0f * scaleGlobal));
+}
+static void ClassicPopFrameStyle() {
+	ImGui::PopStyleVar(3);
+	ImGui::PopStyleColor(10);
+}
+
+// One module row: name (tap toggles) + "+" expander. Inline accordion reuses
+// settingsPanel() and shares g_expanded with the Astral panel under a
+// distinct key prefix, so both layouts keep their own expand state.
+static void ClassicModuleRow(int page, int index, const astral_module_menu::Module& module) {
+	const float width = ImGui::GetContentRegionAvail().x;
+	const float rowH = 32.0f * scaleGlobal;
+	const float plus = 20.0f * scaleGlobal;
+	bool enabled = astral_module_menu::shortcutState(module);
+	char key[48];
+	snprintf(key, sizeof(key), "c%d:%d", page, index);
+	auto it = g_expanded.find(key);
+	bool expanded = it != g_expanded.end() ? it->second : false;
+
+	ImGui::PushID(key);
+	ImVec2 start = ImGui::GetCursorScreenPos();
+	ImVec2 end(start.x + width, start.y + rowH);
+	ImDrawList* dl = ImGui::GetWindowDrawList();
+	if (enabled) dl->AddRectFilled(start, end, GatyoU32(GatyoAlpha(kClassicAccent, 0.16f)));
+
+	const float plusX = end.x - plus - scaleGlobal;
+	ImGui::SetCursorScreenPos(start);
+	ImGui::InvisibleButton("##toggle", ImVec2(std::max(1.0f, plusX - start.x), rowH));
+	bool hovered = ImGui::IsItemHovered();
+	if (hovered) dl->AddRectFilled(start, ImVec2(plusX, end.y), GatyoU32(GatyoAlpha(kClassicAccent, 0.10f)));
+	if (ImGui::IsItemClicked()) {
+		astral_module_menu::shortcutToggle(module);
+		enabled = astral_module_menu::shortcutState(module);
+		expanded = enabled;   // toggling a module shows its settings right away, like the panel
+		g_expanded[key] = enabled;
+	}
+	if (hovered && astralUiTooltips && module.desc) ImGui::SetTooltip("%s", module.desc);
+
+	const float nameSize = ImGui::GetFontSize() * 0.92f;
+	dl->PushClipRect(start, ImVec2(plusX, end.y), true);
+	dl->AddText(nullptr, nameSize, ImVec2(start.x + 5.0f * scaleGlobal, start.y + (rowH - nameSize) * 0.5f),
+	            GatyoU32(enabled ? kClassicText : kClassicMuted), module.name);
+	dl->PopClipRect();
+	// hairline separator, classic list look
+	dl->AddLine(ImVec2(start.x, end.y), end, GatyoU32(GatyoAlpha(kClassicBorder, 0.55f)), ImMax(1.0f, scaleGlobal * 0.6f));
+
+	ImGui::SetCursorScreenPos(ImVec2(plusX, start.y + (rowH - plus) * 0.5f));
+	ImGui::PushStyleColor(ImGuiCol_Button, kClassicHeaderBg);
+	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kClassicHeaderActive);
+	ImGui::PushStyleColor(ImGuiCol_ButtonActive, GatyoAlpha(kClassicAccent, 0.9f));
+	ImGui::PushStyleColor(ImGuiCol_Border, kClassicBorder);
+	ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, ImMax(1.0f, scaleGlobal * 0.75f));
+	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
+	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, 0.0f));
+	if (ImGui::Button(expanded ? "-##plus" : "+##plus", ImVec2(plus, plus))) {
+		expanded = !expanded;
+		g_expanded[key] = expanded;
+	}
+	ImGui::PopStyleVar(3);
+	ImGui::PopStyleColor(4);
+	ImGui::PopID();
+
+	if (expanded) {
+		ImGui::Dummy(ImVec2(0, 1.0f * scaleGlobal));
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f * scaleGlobal, 5.0f * scaleGlobal));
+		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(7.0f * scaleGlobal, 4.0f * scaleGlobal));
+		astral_module_menu::settingsPanel(module, kClassicAccent);
+		ImGui::PopStyleVar(2);
+		ImGui::Dummy(ImVec2(0, 2.0f * scaleGlobal));
+	}
+}
+
+static void DrawClassicWindow(int page, float panelW, float panelH, ImVec2 defaultPos) {
+	char title[64];
+	snprintf(title, sizeof(title), "%s###classic_%d", kPageNames[page], page);
+	ImGui::SetNextWindowPos(defaultPos, ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowSize(ImVec2(panelW, panelH), ImGuiCond_FirstUseEver);
+	ClassicPushFrameStyle();
+	ImGui::Begin(title, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoFocusOnAppearing /* collapse arrow stays */);
+	ImGui::BeginChild("##classic_child", ImVec2(0, 0), false);
+	if (page == PAGE_APPEARANCE) {
+		DrawAppearancePage();
+	} else {
+		int count = 0;
+		astral_module_menu::Module* modules = astral_module_menu::list(kPageCategory[page], count);
+		for (int i = 0; i < count; i++) ClassicModuleRow(page, i, modules[i]);
+	}
+	TouchScroll();
+	ImGui::EndChild();
+	ImGui::End();
+	ClassicPopFrameStyle();
+}
+
+// Search mode: all matching modules in one centered window, same rows.
+static void DrawClassicSearchResults() {
+	std::string query = trSearch();
+	ImVec2 size(std::min(screenWidth * 0.88f, 620.0f * scaleGlobal * astralGuiScale),
+	            std::min(screenHeight * 0.60f, 470.0f * scaleGlobal));
+	ImGui::SetNextWindowPos(ImVec2(screenWidth * 0.5f, screenHeight * 0.14f), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.0f));
+	ImGui::SetNextWindowSize(size, ImGuiCond_FirstUseEver);
+	ClassicPushFrameStyle();
+	ImGui::Begin("Search results###classic_search_results", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoFocusOnAppearing);
+	ImGui::BeginChild("##classic_search_child", ImVec2(0, 0), false);
+	int shown = 0;
+	for (auto& ref : allModules()) {
+		if (!matches(query, ref.module->name)) continue;
+		int count = 0;
+		astral_module_menu::Module* modules = astral_module_menu::list(kPageCategory[ref.page], count);
+		ClassicModuleRow(ref.page, modules ? (int)(ref.module - modules) : 0, *ref.module);
+		shown++;
+	}
+	if (shown == 0) {
+		ImGui::PushStyleColor(ImGuiCol_Text, kClassicMuted);
+		ImGui::TextUnformatted("No matching modules");
+		ImGui::PopStyleColor();
+	}
+	TouchScroll();
+	ImGui::EndChild();
+	ImGui::End();
+	ClassicPopFrameStyle();
+}
+
+// Bottom bar: the search field (shared component) plus an explicit Close
+// button, since the classic layout has no sidebar for one.
+static void DrawClassicBottomBar() {
+	const float barW = std::min(screenWidth * 0.72f, 560.0f * scaleGlobal * astralGuiScale);
+	const float height = ImGui::GetFrameHeight() + ImGui::GetStyle().FramePadding.y * 2.0f;
+	ImGui::SetNextWindowPos(ImVec2(screenWidth * 0.5f, screenHeight - 12.0f * scaleGlobal), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+	ImGui::SetNextWindowSize(ImVec2(barW, height), ImGuiCond_Always);
+	ImGui::SetNextWindowBgAlpha(0.0f);
+	ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+	                          ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoNav;
+	if (ImGui::Begin("##classic_bottom_bar", nullptr, flags)) {
+		const float closeW = ImGui::GetFontSize() * 3.4f;
+		const float gap = ImGui::GetStyle().ItemSpacing.x;
+		ImGui::BeginChild("##classic_search_host", ImVec2(ImMax(1.0f, barW - closeW - gap), ImGui::GetFrameHeight()), false, ImGuiWindowFlags_NoScrollbar);
+		DrawSearchField(ImGui::GetContentRegionAvail().x);
+		ImGui::EndChild();
+		ImGui::SameLine(0, gap);
+		ImGui::PushStyleColor(ImGuiCol_Button, kClassicHeaderBg);
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kClassicHeaderActive);
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, GatyoAlpha(kClassicAccent, 0.9f));
+		ImGui::PushStyleColor(ImGuiCol_Border, kClassicBorder);
+		ImGui::PushStyleColor(ImGuiCol_Text, kClassicText);
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, ImMax(1.0f, scaleGlobal * 0.75f));
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
+		if (ImGui::Button("Close", ImVec2(closeW, ImGui::GetFrameHeight()))) g_open = false;
+		ImGui::PopStyleVar(2);
+		ImGui::PopStyleColor(5);
+	}
+	ImGui::End();
+}
+
+static void DrawClassicBoard() {
+	const float gap = 8.0f * scaleGlobal;
+	const float margin = 10.0f * scaleGlobal;
+	const float panelW = std::clamp(150.0f * scaleGlobal * astralGuiScale, 172.0f, 232.0f);
+	const float panelH = std::clamp(screenHeight * 0.55f, 150.0f, screenHeight * 0.80f);
+	int cols = std::max(1, (int)((screenWidth - margin * 2.0f + gap) / (panelW + gap)));
+	if (searchActive()) {
+		DrawClassicSearchResults();
+	} else {
+		for (int page = 0, index = 0; page < PAGE_COUNT; page++, index++) {
+			int col = index % cols, row = index / cols;
+			ImVec2 defaultPos(margin + col * (panelW + gap), margin + row * (panelH + gap));
+			DrawClassicWindow(page, panelW, panelH, defaultPos);
+		}
+	}
+	DrawClassicBottomBar();
+}
+
 // Backdrop (dims the game and swallows touches) with optional custom image.
 // ---------------------------------------------------------------------------
 static GLuint g_bgImageTexture = 0;
@@ -895,6 +1120,13 @@ static void draw() {
             }
         }
         ImGui::End();
+    }
+
+    // Classic board replaces the panel window entirely (same dimmed backdrop and bubble).
+    if (uiClassicLayout) {
+        g_collapsed = false;  // classic has no global collapse; touch rect stays full-screen
+        DrawClassicBoard();
+        return;
     }
 
     // The panel window

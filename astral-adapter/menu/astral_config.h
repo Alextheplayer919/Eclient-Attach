@@ -72,6 +72,7 @@ static float uiAnimSpeed = 1.0f;
 static bool uiHudShadow = true;          // shadow under panels
 static float uiRounding = 10.0f;         // corner radius of menu panels, reference px
 static bool uiAnimations = true;
+static bool uiClassicLayout = false;    // false = Astral panel, true = Classic Board (floating dark-blue category windows)
 static int visualColorMode = 1;          // 0 fixed accent, 1 flow, 2 rainbow
 static float flowColorA[3] = {150 / 255.f, 220 / 255.f, 255 / 255.f};   // ice
 static float flowColorB[3] = {0.72f, 0.42f, 1.00f};                     // astral violet
@@ -106,6 +107,7 @@ static void astralStoreConfig() {
 	astralCfg["uiManualOff"] = colorToJson(uiManualOff);
 	astralCfg["uiGlassOpacity"] = uiGlassOpacity;
 	astralCfg["uiAnimations"] = uiAnimations;
+	astralCfg["uiClassicLayout"] = uiClassicLayout;
 	astralCfg["uiAnimSpeed"] = uiAnimSpeed;
 	astralCfg["uiHudShadow"] = uiHudShadow;
 	astralCfg["uiRounding"] = uiRounding;
@@ -129,6 +131,7 @@ static void astralApplyConfig() {
 	colorFromJson("uiManualOff", uiManualOff);
 	uiGlassOpacity = ImClamp(astralCfg.value("uiGlassOpacity", uiGlassOpacity), 0.2f, 1.0f);
 	uiAnimations = astralCfg.value("uiAnimations", uiAnimations);
+	uiClassicLayout = astralCfg.value("uiClassicLayout", uiClassicLayout);
 	uiAnimSpeed = ImClamp(astralCfg.value("uiAnimSpeed", uiAnimSpeed), 0.25f, 3.0f);
 	uiHudShadow = astralCfg.value("uiHudShadow", uiHudShadow);
 	uiRounding = ImClamp(astralCfg.value("uiRounding", uiRounding), 0.0f, 32.0f);
