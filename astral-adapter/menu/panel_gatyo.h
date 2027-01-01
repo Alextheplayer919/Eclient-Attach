@@ -67,7 +67,7 @@ static std::string trSearch() {
     return g_search;
 }
 
-// Search bridge for the Android IME (mirrors the Quick Commands flow).
+// Search bridge for the Android IME (mirrors the Keybinds quick-commands flow).
 static int takeSearchEdit() { return g_searchEditRequest.exchange(-1); }
 static std::string searchEditText() { return trSearch(); }
 static void submitSearchEdit(const std::string& text) {

@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert '"Auto Use"' in menu and 'astral_autouse::ui()' in menu
     assert (jni/'quick_commands.h').exists()
     assert 'astral_quick_commands::flush()' in main
-    assert 'Quick Commands' in menu and 'astral_quick_commands::ui()' in menu
+    assert 'Keybinds' in menu and 'astral_quick_commands::ui()' in menu
     assert 'astral_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource)' in main
     assert (jni/'item_counter.h').exists() and (jni/'item_counter_icons.h').exists()
     assert 'astral_item_counter::tick(player)' in main and 'astral_item_counter::draw()' in (jni/'menu.h').read_text()

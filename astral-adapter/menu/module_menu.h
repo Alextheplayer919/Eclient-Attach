@@ -19,7 +19,7 @@ static void astral_ui_notify(const std::string& text, float duration, ImVec4 lin
 #include "setting_desc.h"
 namespace astral_module_menu {
 struct Module { const char* name; bool* toggle; int settings; const char* desc = nullptr; };
-enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER, ITEM_COUNTER, ESP_HEALTH_COLOR, ESP_PALETTE_COLOR, ESP_DISTANCE_SCALE, ESP_POPS, DAMAGE_INDICATORS, PEARL_TRACKER, LOG_SPOT, CHUNK_BORDERS, SCREEN_TINT, HOLE_ESP, ALL_ESP, CUSTOM_TEXT, HUD_IMAGE, UI_TOOLTIPS, UI_BG_IMAGE, POP_SOUND, WIHK_AURA };
+enum { SIMPLE, FLY2, BYPASS_FLY, GATYO_FLY, GATYO_AURA, AURA, MOBAURA, HITBOX, AUTOCLICK, XRAY, ESP, FOV, POSITION, PLAYERS, SPEED, WATER, LAVA, JUMP, GRAVITY, CHAMS, FOG, FONT, LAN, CONFIG, SHORTCUTS, SHORTCUT_UP, SHORTCUT_DOWN, SCHEMATIC_PREVIEW, QUICK_COMMANDS, HOTKEYS, PLAYER_LIST, INFO, WATERMARK, TARGET_HUD, INFO_PANEL, WAYPOINTS, CHAT_MODULE, POP_COUNTER, NO_RENDER, ITEM_COUNTER, ESP_HEALTH_COLOR, ESP_PALETTE_COLOR, ESP_DISTANCE_SCALE, ESP_POPS, DAMAGE_INDICATORS, PEARL_TRACKER, LOG_SPOT, CHUNK_BORDERS, SCREEN_TINT, HOLE_ESP, ALL_ESP, CUSTOM_TEXT, HUD_IMAGE, UI_TOOLTIPS, UI_BG_IMAGE, POP_SOUND, WIHK_AURA, KEYBINDS };
 static bool arrayList = true;
 static bool shortcutLock = false;
 static Module movement[] = {
@@ -54,7 +54,7 @@ static Module visuals[] = {{"Array List",&arrayList,SIMPLE,"Shows the enabled mo
 static Module hud[] = {{"Watermark",&astralWatermark,WATERMARK,"Shows the Astral watermark."},{"FPS Graph",&astralFpsGraph,SIMPLE,"Draws a frame rate graph."},{"Target HUD",&astralTargetHud,TARGET_HUD,"Information about the player you are fighting."},{"Item Counter",nullptr,ITEM_COUNTER,"Counts totems, gapples and crystals you carry."},{"Info Panel",&astralInfoPanel,INFO_PANEL,"Speed and movement direction panel."},{"Session HUD",&astralSessionHud,SIMPLE,"Time played and session stats."},{"Decimal coords",&astralCoordsDecimals,SIMPLE,"Show coordinates with decimals instead of integers."},
     {"Custom Text",&astralCustomText,CUSTOM_TEXT,"Your own text drawn on the screen."},{"HUD Image",&astralHudImage,HUD_IMAGE,"Your own image drawn on the screen."}};
 
-static Module other[] = {{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},{"Pop Counter",nullptr,POP_COUNTER,"Counts totems popped by players and announces them."},{"Pop Sound",nullptr,POP_SOUND,"Plays the sound you pick whenever a totem pops nearby."},{"Quick Commands",nullptr,QUICK_COMMANDS,"One-tap buttons for custom chat commands."},{"Hotkeys",nullptr,HOTKEYS,"Keyboard shortcuts for the modules you choose."},{"Player List",nullptr,PLAYER_LIST,"Shows the player list the server sent you."},{"Info",nullptr,INFO,"Client and connection information."},{"Shortcuts",nullptr,SHORTCUTS,"Touch buttons for modules, movable on screen."},{"LAN",nullptr,LAN,"Host a LAN world from a server."},{"Config",nullptr,CONFIG,"Save and load your Astral configuration."},{"Notifications",&astralNotifs,SIMPLE,"Toast notifications for module changes and events."},{"UI Animations",&astralUiAnimations,SIMPLE,"Ambient animations in the menu."},{"Lock Buttons",&shortcutLock,SIMPLE,"Locks the touch shortcut buttons in place."},{"Marketplace",&unlockMarket,SIMPLE,"Unlocks the Marketplace."},{"Fast Drop",&fastDrop,SIMPLE,"Drops items from your inventory faster."},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE,"Spam emotes without a cooldown."},
+static Module other[] = {{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},{"Pop Counter",nullptr,POP_COUNTER,"Counts totems popped by players and announces them."},{"Pop Sound",nullptr,POP_SOUND,"Plays the sound you pick whenever a totem pops nearby."},{"Keybinds",nullptr,KEYBINDS,"HUD buttons that toggle modules or send quick commands."},{"Hotkeys",nullptr,HOTKEYS,"Keyboard shortcuts for the modules you choose."},{"Player List",nullptr,PLAYER_LIST,"Shows the player list the server sent you."},{"Info",nullptr,INFO,"Client and connection information."},{"LAN",nullptr,LAN,"Host a LAN world from a server."},{"Config",nullptr,CONFIG,"Save and load your Astral configuration."},{"Notifications",&astralNotifs,SIMPLE,"Toast notifications for module changes and events."},{"UI Animations",&astralUiAnimations,SIMPLE,"Ambient animations in the menu."},{"Marketplace",&unlockMarket,SIMPLE,"Unlocks the Marketplace."},{"Fast Drop",&fastDrop,SIMPLE,"Drops items from your inventory faster."},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE,"Spam emotes without a cooldown."},
     {"Tooltips",&astralUiTooltips,UI_TOOLTIPS,"Show what a module does while holding over it."},{"Background Image",&astralUiBgImage,UI_BG_IMAGE,"Your own image behind the ClickGUI windows."}};
 
 static Module actions[] = {{"Fly up (hold)",nullptr,SHORTCUT_UP,"Hold to fly upward."},{"Fly down (hold)",nullptr,SHORTCUT_DOWN,"Hold to fly downward."}};
@@ -70,8 +70,12 @@ static Module* shortcutList(int category,int& count) {
     return list(category,count);
 }
 // Touch shortcuts follow Gatyo's model: one independent touch rectangle per
-// floating ImGui button, with configurable modules, dragging and locking.
-struct Shortcut {int category,index;float x,y;};
+// floating ImGui button, with configurable modules, quick commands, dragging
+// and locking. quickCommands buttons (category 98) carry the command text in
+// Shortcut::payload instead of a registry index, like Gatyo stores "!cmd ..."
+// keys — indices into the command list would go stale when it is edited.
+struct Shortcut {int category,index;float x,y;std::string payload = {};};
+static const int kShortcutCommand = 98;  // category for quick-command buttons
 static std::vector<Shortcut> shortcuts;
 static bool shortcutLoaded=false,shortcutDragged=false;
 static float shortcutScale=1.0f,shortcutOpacity=.85f;
@@ -127,7 +131,8 @@ static void shortcutToggle(const Module& m) {
 }
 static void saveShortcuts(){
     try {json root;root["locked"]=shortcutLock;root["scale"]=shortcutScale;root["opacity"]=shortcutOpacity;root["buttons"]=json::array();
-        for(const auto& b:shortcuts){int count=0;Module* modules=shortcutList(b.category,count);if(modules && b.index>=0 && b.index<count)root["buttons"].push_back({b.category,modules[b.index].name,b.x,b.y});}
+        for(const auto& b:shortcuts){if(b.category==kShortcutCommand){if(!b.payload.empty())root["buttons"].push_back({b.category,b.payload,b.x,b.y});continue;}
+            int count=0;Module* modules=shortcutList(b.category,count);if(modules && b.index>=0 && b.index<count)root["buttons"].push_back({b.category,modules[b.index].name,b.x,b.y});}
         std::error_code ec;fs::create_directories(std::string("/data/data/")+GameName+"/xal",ec);
         std::ofstream out(shortcutsPath(),std::ios::trunc);if(out)out<<root.dump(2);
     }catch(const std::exception&){}
@@ -139,22 +144,51 @@ static void loadShortcuts(){
         if(!root.contains("buttons") || !root["buttons"].is_array())return;
         for(auto& value:root["buttons"]) {if(shortcuts.size()>=12)break;if(!value.is_array() || value.size()!=4)continue;
             int category=value[0].get<int>();std::string name=value[1].get<std::string>();float x=value[2].get<float>(),y=value[3].get<float>();
-            if(!std::isfinite(x)||!std::isfinite(y))continue;int count=0;auto modules=shortcutList(category,count);for(int i=0;modules && i<count;i++)if(name==modules[i].name && shortcutSupported(modules[i])){shortcuts.push_back({category,i,x,y});break;}
+            if(!std::isfinite(x)||!std::isfinite(y))continue;
+            if(category==kShortcutCommand){if(name.size()<2||name.size()>256||name[0]!='/')continue;shortcuts.push_back({category,0,x,y,name});continue;}
+            int count=0;auto modules=shortcutList(category,count);for(int i=0;modules && i<count;i++)if(name==modules[i].name && shortcutSupported(modules[i])){shortcuts.push_back({category,i,x,y});break;}
         }
     }catch(const std::exception&){}
 }
-static void shortcutSettings(){
-    loadShortcuts();static int category=1,pick=0;const char* names[]={"Movement","Combat","Building","Unused","Visuals","Unused","Other","Actions"};
-    if(ImGui::Combo("Category##shortcut",&category,names,8))pick=0;
-    astral_desc("Which module group the shortcut acts on.");
-    int actualCategory=category==7?99:category;int count=0;auto modules=shortcutList(actualCategory,count);
-    if(modules && count){pick=std::clamp(pick,0,count-1);if(ImGui::BeginCombo("Module##shortcut",modules[pick].name)){
-        for(int i=0;i<count;i++)if(shortcutSupported(modules[i]) && ImGui::Selectable(modules[i].name,pick==i))pick=i;
-        ImGui::EndCombo();}
-        astral_desc("Which module the shortcut toggles.");
-        if(shortcutSupported(modules[pick]) && shortcuts.size()<12 && ImGui::Button("Add shortcut")){
-            astral_desc("Add the button to your HUD.");
-            shortcuts.push_back({actualCategory,pick,screenWidth*.72f,screenHeight*.20f+float(shortcuts.size()%8)*55.f});saveShortcuts();}
+static void keybindSectionTitle(const char* text){
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextUnformatted(text);
+    ImGui::PopStyleColor();
+}
+// One section for the whole module-keybind flow, like Gatyo's on-screen
+// buttons: the quick commands list on top, then the floating HUD buttons
+// that toggle modules or send those commands (and the hold-to-fly actions).
+static void keybindSettings(){
+    astral_desc("One-tap HUD buttons for modules and quick commands.");
+    keybindSectionTitle("Quick commands");
+    astral_quick_commands::ui();
+    ImGui::Separator();
+    keybindSectionTitle("On-screen buttons");
+    loadShortcuts();static int category=1,pick=0;const char* names[]={"Movement","Combat","Building","Unused","Visuals","Unused","Other","Actions","Quick commands"};
+    if(ImGui::Combo("Category##shortcut",&category,names,IM_ARRAYSIZE(names)))pick=0;
+    astral_desc("What the button acts on.");
+    if(category==8){
+        auto commands=astral_quick_commands::commandList();
+        if(commands.empty()){ImGui::TextDisabled("No quick commands saved yet.");}
+        else{pick=std::clamp(pick,0,(int)commands.size()-1);
+            if(ImGui::BeginCombo("Command##shortcut",commands[pick].c_str())){
+                for(int i=0;i<(int)commands.size();i++)if(ImGui::Selectable(commands[i].c_str(),pick==i))pick=i;
+                ImGui::EndCombo();}
+            astral_desc("Which quick command the button sends.");
+            if(shortcuts.size()<12 && ImGui::Button("Add button")){
+                astral_desc("Add the button to your HUD.");
+                shortcuts.push_back({kShortcutCommand,0,screenWidth*.72f,screenHeight*.20f+float(shortcuts.size()%8)*55.f,commands[pick]});saveShortcuts();}
+        }
+    } else {
+        int actualCategory=category==7?99:category;int count=0;auto modules=shortcutList(actualCategory,count);
+        if(modules && count){pick=std::clamp(pick,0,count-1);if(ImGui::BeginCombo("Module##shortcut",modules[pick].name)){
+            for(int i=0;i<count;i++)if(shortcutSupported(modules[i]) && ImGui::Selectable(modules[i].name,pick==i))pick=i;
+            ImGui::EndCombo();}
+            astral_desc("Which module the button toggles.");
+            if(shortcutSupported(modules[pick]) && shortcuts.size()<12 && ImGui::Button("Add button")){
+                astral_desc("Add the button to your HUD.");
+                shortcuts.push_back({actualCategory,pick,screenWidth*.72f,screenHeight*.20f+float(shortcuts.size()%8)*55.f});saveShortcuts();}
+        }
     }
     if(ImGui::Checkbox("Lock shortcut positions",&shortcutLock))saveShortcuts();
     astral_desc("Freeze button positions; dragging is off.");
@@ -162,9 +196,12 @@ static void shortcutSettings(){
     astral_desc("Size of the shortcut buttons.");
     if(ImGui::SliderFloat("Shortcut opacity",&shortcutOpacity,.2f,1.f,"%.2f"))saveShortcuts();
     astral_desc("Opacity of the shortcut buttons.");
-    ImGui::TextWrapped("Tap a shortcut to toggle. Drag it to move, or lock positions. Buttons appear only on the game HUD.");
-    int remove=-1;for(size_t i=0;i<shortcuts.size();++i){int n=0;auto* items=shortcutList(shortcuts[i].category,n);if(!items || shortcuts[i].index<0 || shortcuts[i].index>=n)continue;
-        ImGui::PushID(int(i));if(ImGui::Button("Remove"))remove=int(i);ImGui::SameLine();ImGui::TextUnformatted(items[shortcuts[i].index].name);ImGui::PopID();}
+    ImGui::TextWrapped("Tap a button to toggle a module or send a quick command. Drag it to move, or lock positions. Buttons appear only on the game HUD.");
+    int remove=-1;for(size_t i=0;i<shortcuts.size();++i){
+        std::string label;
+        if(shortcuts[i].category==kShortcutCommand)label=shortcuts[i].payload;
+        else{int n=0;auto* items=shortcutList(shortcuts[i].category,n);if(!items || shortcuts[i].index<0 || shortcuts[i].index>=n)continue;label=items[shortcuts[i].index].name;}
+        ImGui::PushID(int(i));if(ImGui::Button("Remove"))remove=int(i);ImGui::SameLine();ImGui::TextUnformatted(label.c_str());ImGui::PopID();}
     if(remove>=0){shortcuts.erase(shortcuts.begin()+remove);saveShortcuts();}
 }
 static std::string getShortcutRects(){std::lock_guard<std::mutex> lock(shortcutRectsMutex);return shortcutRects;}
@@ -174,8 +211,12 @@ static void drawShortcuts(){
         if(ImGui::IsMouseClicked(ImGuiMouseButton_Left))shortcutDragged=false;
         auto& io=ImGui::GetIO();
         for(size_t i=0;i<shortcuts.size();i++){
-            auto& b=shortcuts[i];int count=0;auto* modules=shortcutList(b.category,count);if(!modules||b.index<0||b.index>=count)continue;auto& m=modules[b.index];
-            float h=std::max(36.f,52.f*scaleGlobal*shortcutScale),w=std::max(h*1.4f,ImGui::CalcTextSize(m.name).x+24.f*scaleGlobal*shortcutScale);
+            auto& b=shortcuts[i];
+            Module* m=nullptr;
+            if(b.category!=kShortcutCommand){int count=0;auto* modules=shortcutList(b.category,count);if(!modules||b.index<0||b.index>=count)continue;m=&modules[b.index];}
+            const std::string label=m?std::string(m->name):b.payload;
+            if(label.empty())continue;
+            float h=std::max(36.f,52.f*scaleGlobal*shortcutScale),w=std::max(h*1.4f,ImGui::CalcTextSize(label.c_str()).x+24.f*scaleGlobal*shortcutScale);
             w=std::min(w,float(screenWidth));h=std::min(h,float(screenHeight));b.x=std::clamp(b.x,0.f,float(screenWidth)-w);b.y=std::clamp(b.y,0.f,float(screenHeight)-h);
             ImVec2 pos(b.x,b.y);char title[32];snprintf(title,sizeof(title),"##shortcut_%d",int(i));
             ImGui::SetNextWindowPos(pos,ImGuiCond_Always);ImGui::SetNextWindowSize(ImVec2(w,h),ImGuiCond_Always);
@@ -184,12 +225,13 @@ static void drawShortcuts(){
             if(ImGui::Begin(title,nullptr,flags)){
                 ImGui::InvisibleButton("##tap",ImVec2(w,h));bool held=ImGui::IsItemActive();
                 if(held && !shortcutLock && ImGui::IsMouseDragging(ImGuiMouseButton_Left,std::max(10.f,14.f*scaleGlobal))){shortcutDragged=true;b.x+=io.MouseDelta.x;b.y+=io.MouseDelta.y;}
-                bool action=m.settings==SHORTCUT_UP || m.settings==SHORTCUT_DOWN;
-                if(ImGui::IsItemDeactivated()){if(shortcutDragged)saveShortcuts();else if(!action && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))shortcutToggle(m);}
-                if(action && held && !shortcutDragged){if(m.settings==SHORTCUT_UP)holdUp=true;else holdDown=true;}
-                bool on=action ? held && !shortcutDragged : shortcutState(m);ImDrawList* dl=ImGui::GetWindowDrawList();ImVec2 end(pos.x+w,pos.y+h);
+                bool action=m && (m->settings==SHORTCUT_UP || m->settings==SHORTCUT_DOWN);
+                if(ImGui::IsItemDeactivated()){if(shortcutDragged)saveShortcuts();else if(ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)){
+                    if(m){if(!action)shortcutToggle(*m);}else astral_quick_commands::send(b.payload);}}
+                if(action && held && !shortcutDragged){if(m->settings==SHORTCUT_UP)holdUp=true;else holdDown=true;}
+                bool on=m ? (action ? held && !shortcutDragged : shortcutState(*m)) : (held && !shortcutDragged);ImDrawList* dl=ImGui::GetWindowDrawList();ImVec2 end(pos.x+w,pos.y+h);
                 dl->AddRectFilled(pos,end,ImGui::GetColorU32(ImVec4(on?.31f:.09f,on?.22f:.09f,on?.52f:.12f,shortcutOpacity)),4);
-                dl->AddRect(pos,end,IM_COL32(190,160,230,220),4);auto sz=ImGui::CalcTextSize(m.name);dl->AddText(ImVec2(pos.x+(w-sz.x)*.5f,pos.y+(h-sz.y)*.5f),IM_COL32_WHITE,m.name);
+                dl->AddRect(pos,end,IM_COL32(190,160,230,220),4);auto sz=ImGui::CalcTextSize(label.c_str());dl->AddText(ImVec2(pos.x+(w-sz.x)*.5f,pos.y+(h-sz.y)*.5f),IM_COL32_WHITE,label.c_str());
             }ImGui::End();ImGui::PopStyleVar();
             char entry[80];snprintf(entry,sizeof(entry),"%s%d|%d|%d|%d",rects.empty()?"":";",int(pos.x),int(pos.y),int(w),int(h));rects+=entry;
         }
@@ -398,7 +440,7 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
     ImGui::Dummy(ImVec2(0, 2.0f * scaleGlobal));
     ImGui::Separator();
     ImGui::Dummy(ImVec2(0, 4.0f * scaleGlobal));
-    if (m.settings == QUICK_COMMANDS) astral_quick_commands::ui();
+    if (m.settings == KEYBINDS) keybindSettings();
     else if (m.settings == SCHEMATIC_PREVIEW) astral_preview::settings();
     else if (m.settings == FLY2) astral_fly2_adapter::draw();
     else if (m.settings == BYPASS_FLY) astral_bypass_fly::ui();
@@ -417,7 +459,6 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
     }
     else if (m.settings == GATYO_AURA) astral_gatyo_aura::ui();
     else if (m.settings == WIHK_AURA) astral_wihk_aura::ui();
-    else if (m.settings == SHORTCUTS) shortcutSettings();
     else if (m.settings == HOTKEYS) hotkeySettings();
     else if (m.settings == PLAYER_LIST) playerListSettings();
     else if (m.settings == INFO) infoSettings();

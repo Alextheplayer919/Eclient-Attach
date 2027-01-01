@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'astral_gatyo_aura::applyPacket(a1)' in main
     assert 'astral_module_menu::drawShortcuts()' in main
     assert 'Java_com_mojang_minecraftpe_platforms_Platform2_getShortcutRects' in main
-    assert 'Gatyo KillAura' in menu and 'Shortcuts' in menu
+    assert 'Gatyo KillAura' in menu and 'Keybinds' in menu
     # Each resize starts from the current context's base style, not a static
     # first-use flag or already scaled sizes.
     assert 'astralBaseStyle = ImGui::GetStyle();' in main
@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'astral_item_counter::draw()' in transformed
     for added in ('Watermark', 'FPS Graph', 'Target HUD', 'Item Counter', 'Info Panel', 'Session HUD', 'Decimal coords',
                   'Waypoints', 'ESP Health Bar', 'ESP Health Gradient', 'Tracer Gradient', 'Unlimited FOV',
-                  'Notifications', 'UI Animations', 'Lock Buttons'):
+                  'Notifications', 'UI Animations', 'Keybinds'):
         assert '"' + added + '"' in menu, added
     assert 'case WATERMARK' in menu and 'case WAYPOINTS' in menu and 'case TARGET_HUD' in menu and 'case INFO_PANEL' in menu
     assert '"Classic"' not in menu

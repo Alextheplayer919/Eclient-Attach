@@ -96,16 +96,24 @@ fake player when present. Real players take priority by distance and normal
 filters apply. The fake target is simulated; hitting it does not prove a
 server accepted an attack.
 
-## Touch shortcuts
+## Module keybinds (Other → Keybinds)
 
-Other → Shortcuts adds draggable floating module toggles or hold-to-fly up/down
-buttons, inspired by Gatyo's screen buttons. Android uses a separate touch
-region per shortcut; the rest of the game screen remains interactive. Buttons
-are restricted to the HUD, have scale/opacity/position-lock controls, and are
-saved by module name in the app's `xal/shortcuts.json`. This is an adaptation,
-not the entire Gatyo ClickGUI: quick-chat command buttons and physical-key
-bindings were not ported. Shortcuts and their Android touch routing need device
-testing.
+Other → Keybinds merges Gatyo's quick commands and on-screen buttons into one
+section. The **Quick commands** half lets you add, edit, remove and send saved
+slash commands (for example `/home new`). Editing uses an Android text dialog;
+commands are stored in the client configuration directory. Sending is queued
+to the game tick and uses Gatyo's pinned `MinecraftScreenModel::executeCommand`
+adapter. It is experimental: commands are subject to server permissions and the
+call is not proof that the server accepted one.
+
+The **On-screen buttons** half adds draggable floating HUD buttons, inspired by
+Gatyo's screen buttons. Buttons can toggle modules, send any saved quick command
+on tap, or hold-to-fly up/down. Android uses a separate touch region per button;
+the rest of the game screen remains interactive. Buttons are restricted to the
+HUD, have scale/opacity/position-lock controls, and are saved in the app's
+`xal/shortcuts.json` (quick-command buttons are stored by command text, like
+Gatyo stores its `!cmd ...` keys). Physical-key bindings stay under Other →
+Hotkeys. The whole section needs device testing.
 
 ### CPVP and Smart Offhand (included in the standard experimental build)
 
@@ -314,4 +322,4 @@ Note that Smooth itself is now gentler than before: its base step is
 cap (previously a fixed lerp with no cap), so at the default setting cameras
 turn slower and never snap. Raise Rotation speed to push every mode faster.
 
-Other → Quick Commands lets you add, edit, remove and send saved slash commands (for example `/home new`). Editing uses an Android text dialog; commands are stored in the client configuration directory. Sending is queued to the game tick and uses Gatyo's pinned `MinecraftScreenModel::executeCommand` adapter. It is experimental: commands are subject to server permissions and the call is not proof that the server accepted one. This first version does not yet add quick commands to the floating shortcut buttons.
+Other → Keybinds → Quick commands lets you add, edit, remove and send saved slash commands (for example `/home new`). Editing uses an Android text dialog; commands are stored in the client configuration directory. Sending is queued to the game tick and uses Gatyo's pinned `MinecraftScreenModel::executeCommand` adapter. It is experimental: commands are subject to server permissions and the call is not proof that the server accepted one. The same section's **On-screen buttons** half can bind any saved quick command to a floating HUD button, so a command is one tap away in-game.

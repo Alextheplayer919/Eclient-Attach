@@ -27,6 +27,21 @@ static void submitEdit(int index,const std::string& text){
     save();
 }
 static void clearQueue(){std::lock_guard<std::mutex> lock(mutex);queue.clear();}
+// Snapshot of the saved commands for the keybind picker (a copy, so callers
+// never hold the lock while drawing).
+static std::vector<std::string> commandList(){std::lock_guard<std::mutex> lock(mutex);load();return commands;}
+// One-tap send from anywhere on the render thread (HUD buttons): same rules
+// as the Send button in the list — never send while in the menu or without a world.
+static void send(const std::string& text){
+    load();
+    if(inMenu || !localPlayer){errorFunctionSound=true;return;}
+    std::string command=text;
+    while(!command.empty() && (command.back()==' ' || command.back()=='\n' || command.back()=='\r'))command.pop_back();
+    if(command.empty())return;
+    std::lock_guard<std::mutex> lock(mutex);
+    if(queue.size()<16)queue.push_back(command);
+    onFunctionSound=true;
+}
 static void flush(){
     std::string command;{std::lock_guard<std::mutex> lock(mutex);if(queue.empty())return;command=queue.front();queue.pop_front();}
 #if defined(__aarch64__)
