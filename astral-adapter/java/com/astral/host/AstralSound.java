@@ -7,11 +7,17 @@ import android.media.SoundPool;
 import android.util.Log;
 import java.io.IOException;
 
-/** Pop sounds played for the Pop Sound module; loaded once from APK assets. */
+/** Pop/hit sounds played for the Pop Sound module; loaded once from APK assets. */
 public final class AstralSound {
     private static final String TAG = "AstralSound";
+    private static final String[] SOUND_PATHS = {
+            "astral_sounds/poof.ogg",
+            "astral_sounds/lolz.wav",
+            "astral_sounds/totem_pop.ogg",
+            "astral_sounds/use_totem.ogg",
+    };
     private static SoundPool pool;
-    private static int poofId, lolzId;
+    private static final int[] soundIds = new int[SOUND_PATHS.length];
     private static int pending;
     private static int failed;
     private static volatile boolean ready;
@@ -30,27 +36,27 @@ public final class AstralSound {
                 .setMaxStreams(4)
                 .setAudioAttributes(attributes)
                 .build();
-        pending = 2;
+        pending = SOUND_PATHS.length;
         failed = 0;
         ready = false;
         created.setOnLoadCompleteListener((SoundPool soundPool, int sampleId, int status) -> {
             if (status != 0) {
                 failed++;
-                Log.e(TAG, "Failed to decode pop sound id=" + sampleId + " (status=" + status + ")");
+                Log.e(TAG, "Failed to decode sound id=" + sampleId + " (status=" + status + ")");
             }
             int left = --pending;
             if (left == 0) {
-                if (failed == 0) {
-                    ready = true;
-                    Log.i(TAG, "Pop sounds ready");
-                } else {
-                    Log.e(TAG, "Pop sounds unusable; drop astral_sounds/poof.ogg and lolz.wav into the APK assets");
-                }
+                ready = true;
+                if (failed == 0) Log.i(TAG, "Pop sounds ready");
+                else Log.e(TAG, failed + " pop sound(s) failed to decode; the rest still work");
             }
         });
-        poofId = load(created, context, "astral_sounds/poof.ogg");
-        lolzId = load(created, context, "astral_sounds/lolz.wav");
-        if (poofId == 0 || lolzId == 0) {
+        boolean anyLoaded = false;
+        for (int i = 0; i < SOUND_PATHS.length; i++) {
+            soundIds[i] = load(created, context, SOUND_PATHS[i]);
+            if (soundIds[i] != 0) anyLoaded = true;
+        }
+        if (!anyLoaded) {
             created.release();
             Log.e(TAG, "Pop sounds missing from APK assets; module will be silent");
             return;
@@ -67,7 +73,7 @@ public final class AstralSound {
         }
     }
 
-    /** variant 0 = poof, 1 = lolz; no-ops until both sounds are decoded. */
+    /** variant 0..3 = pool order (poof, lolz, totem_pop, use_totem); no-ops until decoded. */
     public static void play(int variant) {
         if (!ready) {
             // After a process restart soonest after the resume broadcast, the
@@ -79,7 +85,8 @@ public final class AstralSound {
         }
         SoundPool current = pool;
         if (current == null) return;
-        int id = variant == 1 ? lolzId : poofId;
+        if (variant < 0 || variant >= soundIds.length) return;
+        int id = soundIds[variant];
         if (id != 0) current.play(id, 1.0f, 1.0f, 1, 0, 1.0f);
     }
 }

@@ -63,6 +63,10 @@ static float heldDamage(LocalPlayer* player) {
     return std::max(1,damage)*(fall<-.1f?1.5f:1.f);
 }
 static bool attack(GameMode* gm,Actor* target,bool arg) {
+    // Custom combat sounds: record the target for hit-sound correlation. The
+    // combat-lab build owns this hook, so it forwards here instead of the
+    // module installing its own.
+    if(target)astral_custom_sounds::NoteAttackActor(target);
     if(target && target==npcActor.load(std::memory_order_acquire)) {
         std::lock_guard<std::mutex> guard(mutex);
         if(enabled && target==npcActor.load()) {

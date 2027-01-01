@@ -8,7 +8,13 @@ sound_definitions.json, so the swapped sounds ride the game's normal audio
 pipeline (volume slider, mute, distance, subtitles if the pack defines them).
 
 Design rules:
-- No .ogg files present -> locate-and-report only, exit 0 (no-op build step).
+- Runtime pop-sound pool assets (poof.ogg / lolz.wav / totem_pop.ogg /
+  use_totem.ogg) are REQUIRED. They are bundled in the repo at
+  astral-adapter/sounds/ and copied into assets/astral_sounds/ for every build;
+  any of the four missing -> exit 4, so a broken checkout never ships a silent
+  Pop Sound module. (Requested explicitly: the APK must always carry them.)
+- No optional hit.ogg / pop.ogg present -> locate-and-report only, exit 0
+  (no-op for the vanilla-rebind feature).
 - .ogg present but no usable sound_definitions.json -> exit 3. Never patch a
   guess: the whole point is that the APK must not half-ship a silent swap.
 - The locate step always runs so CI logs show the real in-APK pack layout.
@@ -107,16 +113,20 @@ def main() -> int:
         print('no sound_definitions.json found anywhere under the decoded APK')
 
     # --- runtime pop-sound pool assets (played by AstralSound via SoundPool) ---
-    pool_map = ('poof.ogg', 'lolz.wav')
-    pool_present = [sounds_dir / name for name in pool_map if (sounds_dir / name).is_file()]
+    # Required, always copied: the Pop Sound module must never ship silent.
+    pool_map = ('poof.ogg', 'lolz.wav', 'totem_pop.ogg', 'use_totem.ogg')
+    pool_missing = [name for name in pool_map if not (sounds_dir / name).is_file()]
+    if pool_missing:
+        print(f'error: required pop-sound pool assets missing from {sounds_dir}: {pool_missing}',
+              file=sys.stderr)
+        print('These are bundled in the repo and must ride every APK build ("just in case").',
+              file=sys.stderr)
+        return 4
     pool_dir = decoded / 'assets' / 'astral_sounds'
-    if pool_present:
-        pool_dir.mkdir(parents=True, exist_ok=True)
-        for src in pool_present:
-            shutil.copyfile(src, pool_dir / src.name)
-        print('copied pop-sound pool assets ->', pool_dir, [src.name for src in pool_present])
-    else:
-        print('no poof.ogg / lolz.wav pool assets; skipping')
+    pool_dir.mkdir(parents=True, exist_ok=True)
+    for name in pool_map:
+        shutil.copyfile(sounds_dir / name, pool_dir / name)
+    print('copied pop-sound pool assets ->', pool_dir, list(pool_map))
 
     hit = sounds_dir / 'hit.ogg'
     pop = sounds_dir / 'pop.ogg'

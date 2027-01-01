@@ -85,6 +85,18 @@ jobs:
         env:
           ASTRAL_COMBAT_LAB: '1'
         run: tools/build-astral-apk.sh "$RUNNER_TEMP/minecraft/Minecraft-1.21.111-arm64-v8a.apk" "$GITHUB_WORKSPACE/out/astral-combat-lab-arm64.apk"
+      - name: Verify pop-sound assets are present
+        run: |
+          python3 - <<'PYCODE'
+          import zipfile
+          required = ['assets/astral_sounds/poof.ogg', 'assets/astral_sounds/lolz.wav',
+                      'assets/astral_sounds/totem_pop.ogg', 'assets/astral_sounds/use_totem.ogg']
+          with zipfile.ZipFile('out/astral-combat-lab-arm64.apk') as apk:
+              names = set(apk.namelist())
+              missing = [name for name in required if name not in names]
+              if missing: raise SystemExit('APK is missing Pop Sound assets (just-in-case bundle): ' + repr(missing))
+          print('Pop-sound assets present:', ', '.join(required))
+          PYCODE
       - name: Verify special-edition assets are absent
         run: |
           python3 - <<'PYCODE'

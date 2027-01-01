@@ -54,7 +54,7 @@ static Module visuals[] = {{"Array List",&arrayList,SIMPLE,"Shows the enabled mo
 static Module hud[] = {{"Watermark",&astralWatermark,WATERMARK,"Shows the Astral watermark."},{"FPS Graph",&astralFpsGraph,SIMPLE,"Draws a frame rate graph."},{"Target HUD",&astralTargetHud,TARGET_HUD,"Information about the player you are fighting."},{"Item Counter",nullptr,ITEM_COUNTER,"Counts totems, gapples and crystals you carry."},{"Info Panel",&astralInfoPanel,INFO_PANEL,"Speed and movement direction panel."},{"Session HUD",&astralSessionHud,SIMPLE,"Time played and session stats."},{"Decimal coords",&astralCoordsDecimals,SIMPLE,"Show coordinates with decimals instead of integers."},
     {"Custom Text",&astralCustomText,CUSTOM_TEXT,"Your own text drawn on the screen."},{"HUD Image",&astralHudImage,HUD_IMAGE,"Your own image drawn on the screen."}};
 
-static Module other[] = {{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},{"Pop Counter",nullptr,POP_COUNTER,"Counts totems popped by players and announces them."},{"Pop Sound",nullptr,POP_SOUND,"Plays the sound you pick whenever a totem pops nearby."},{"Keybinds",nullptr,KEYBINDS,"HUD buttons that toggle modules or send quick commands."},{"Hotkeys",nullptr,HOTKEYS,"Keyboard shortcuts for the modules you choose."},{"Player List",nullptr,PLAYER_LIST,"Shows the player list the server sent you."},{"Info",nullptr,INFO,"Client and connection information."},{"LAN",nullptr,LAN,"Host a LAN world from a server."},{"Config",nullptr,CONFIG,"Save and load your Astral configuration."},{"Notifications",&astralNotifs,SIMPLE,"Toast notifications for module changes and events."},{"UI Animations",&astralUiAnimations,SIMPLE,"Ambient animations in the menu."},{"Marketplace",&unlockMarket,SIMPLE,"Unlocks the Marketplace."},{"Fast Drop",&fastDrop,SIMPLE,"Drops items from your inventory faster."},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE,"Spam emotes without a cooldown."},
+static Module other[] = {{"Chat",nullptr,CHAT_MODULE,"Chat module with custom commands."},{"Pop Counter",nullptr,POP_COUNTER,"Counts totems popped by players and announces them."},{"Pop Sound",nullptr,POP_SOUND,"Totem pop and hit sounds for your attacks."},{"Keybinds",nullptr,KEYBINDS,"HUD buttons that toggle modules or send quick commands."},{"Hotkeys",nullptr,HOTKEYS,"Keyboard shortcuts for the modules you choose."},{"Player List",nullptr,PLAYER_LIST,"Shows the player list the server sent you."},{"Info",nullptr,INFO,"Client and connection information."},{"LAN",nullptr,LAN,"Host a LAN world from a server."},{"Config",nullptr,CONFIG,"Save and load your Astral configuration."},{"Notifications",&astralNotifs,SIMPLE,"Toast notifications for module changes and events."},{"UI Animations",&astralUiAnimations,SIMPLE,"Ambient animations in the menu."},{"Marketplace",&unlockMarket,SIMPLE,"Unlocks the Marketplace."},{"Fast Drop",&fastDrop,SIMPLE,"Drops items from your inventory faster."},{"No Emote Cooldown",&noEmoteCooldown,SIMPLE,"Spam emotes without a cooldown."},
     {"Tooltips",&astralUiTooltips,UI_TOOLTIPS,"Show what a module does while holding over it."},{"Background Image",&astralUiBgImage,UI_BG_IMAGE,"Your own image behind the ClickGUI windows."}};
 
 static Module actions[] = {{"Fly up (hold)",nullptr,SHORTCUT_UP,"Hold to fly upward."},{"Fly down (hold)",nullptr,SHORTCUT_DOWN,"Hold to fly downward."}};
@@ -450,11 +450,15 @@ static void settingsPanel(const Module& m, ImVec4 titleColor = ImVec4(0.72f, 0.4
     else if (m.settings == CHAT_MODULE) astral_chat::ui();
     else if (m.settings == POP_COUNTER) astral_pop::ui();
     else if (m.settings == POP_SOUND) {
-        const char* kVariants[] = {"poof", "lolz"};
-        ImGui::TextWrapped("Plays your chosen totem-pop sound instead of the vanilla one while enabled. All other vanilla sounds are left untouched.");
-        ImGui::Combo("Sound", &popSoundVariant, kVariants, IM_ARRAYSIZE(kVariants));
-        astral_desc("Which sound plays when a totem pops.");
-        if (ImGui::Button("Preview")) astral_popsound::PreviewPop();
+        const char* kSounds[] = {"None", "poof", "lolz", "totem_pop", "use_totem"};
+        ImGui::TextWrapped("Plays your chosen sounds instead of the vanilla totem pop while the module is on. All other vanilla sounds are left untouched.");
+        ImGui::Combo("Totem pop sound", &popSoundTotem, kSounds, IM_ARRAYSIZE(kSounds));
+        astral_desc("Which sound plays when a totem pops (None to mute).");
+        if (ImGui::Button("Preview totem sound")) astral_popsound::PreviewPop();
+        astral_desc("Play it right now.");
+        ImGui::Combo("Hit sound", &popSoundHit, kSounds, IM_ARRAYSIZE(kSounds));
+        astral_desc("Which sound plays when your attacked target gets hurt (None to mute).");
+        if (ImGui::Button("Preview hit sound")) astral_popsound::PreviewHit();
         astral_desc("Play it right now.");
     }
     else if (m.settings == GATYO_AURA) astral_gatyo_aura::ui();

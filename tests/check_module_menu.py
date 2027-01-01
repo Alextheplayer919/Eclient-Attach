@@ -66,13 +66,15 @@ with tempfile.TemporaryDirectory() as tmp:
     assert generated_menu.count('Based on E-Client source code by ZEFF.') == 1
     assert 'Pop Sound' in generated_menu
     assert 'astral_popsound::PreviewPop()' in generated_menu
+    assert 'astral_popsound::PreviewHit()' in generated_menu
     assert 'PreviewPop()' in (root / 'astral-adapter/audio/pop_sound.h').read_text()
-    assert '"poof","lolz"' in generated_menu or '"poof"' in generated_menu
+    assert '"totem_pop"' in generated_menu and '"use_totem"' in generated_menu
     variables = (jni / 'variables.h').read_text()
     assert 'bool popSound = true;' in variables
-    assert 'int popSoundVariant = 0;' in variables
+    assert 'int popSoundTotem = 1;' in variables
+    assert 'int popSoundHit = 0;' in variables
     assert 'cfg["popSound"] = popSound;' in variables
-    assert 'popSoundVariant = ImClamp(cfg.value("popSoundVariant", popSoundVariant), 0, 1);' in variables
+    assert 'popSoundTotem = ImClamp(cfg.value("popSoundTotem", popSoundTotem), 0, 4);' in variables
     assert 'astral_popsound::OnJNIOnLoad(vm, env);' in main
     assert '#include "pop_sound.h"' in main
     assert (jni / 'pop_sound.h').exists()
@@ -93,11 +95,20 @@ with tempfile.TemporaryDirectory() as tmp:
     overlay = (root / 'astral-adapter/java/com/astral/host/AstralOverlay.java').read_text()
     assert 'AstralSound.init(app)' in overlay
     astral_sound = (root / 'astral-adapter/java/com/astral/host/AstralSound.java').read_text()
-    assert 'astral_sounds/poof.ogg' in astral_sound and 'astral_sounds/lolz.wav' in astral_sound
+    for name in ('astral_sounds/poof.ogg', 'astral_sounds/lolz.wav', 'astral_sounds/totem_pop.ogg', 'astral_sounds/use_totem.ogg'):
+        assert name in astral_sound
     injector = (root / 'tools/inject-astral-sounds.py').read_text()
-    assert 'astral_sounds' in injector and 'poof.ogg' in injector and 'lolz.wav' in injector
-    assert (root / 'astral-adapter/sounds/poof.ogg').exists()
-    assert (root / 'astral-adapter/sounds/lolz.wav').exists()
+    for name in ('poof.ogg', 'lolz.wav', 'totem_pop.ogg', 'use_totem.ogg', 'astral_sounds'):
+        assert name in injector
+    assert "'totem_pop.ogg', 'use_totem.ogg'" in injector  # required pool list
+    for name in ('poof.ogg', 'lolz.wav', 'totem_pop.ogg', 'use_totem.ogg'):
+        assert (root / 'astral-adapter/sounds' / name).exists()
+    custom_sounds = (root / 'astral-adapter/audio/custom_sounds.h').read_text()
+    assert 'astral_custom_sounds::NoteHurt(runtimeId)' in pop_hook
+    assert 'NoteHurt' in custom_sounds and 'NoteAttackActor' in custom_sounds
+    assert 'InstallHooks' in custom_sounds
+    assert (jni / 'custom_sounds.h').exists()
+    assert 'astral_custom_sounds::InstallHooks();' in main
     overlay = (root / 'astral-adapter/java/com/astral/host/AstralOverlay.java').read_text()
     assert 'E-Client source code by ZEFF' not in overlay
     assert 'switch (pageId)' not in transformed

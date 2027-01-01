@@ -102,7 +102,7 @@ replace('        BeginDraw();', '''        BeginDraw();
 replace("\tio.MousePos = ImVec2(PosX, PosY);\n\tio.MouseDown[0] = down;", "\tio.AddMousePosEvent(PosX, PosY);\n\tio.AddMouseButtonEvent(0, down);")
 replace('JNI_OnLoad(JavaVM *vm, void *reserved) {\n    JNIEnv *env;\n    vm->GetEnv((void **) &env, JNI_VERSION_1_6);', 'JNI_OnLoad(JavaVM *vm, void *reserved) {\n    JNIEnv *env;\n    vm->GetEnv((void **) &env, JNI_VERSION_1_6);\n    astral_popsound::OnJNIOnLoad(vm, env);')
 # astral_popsound: cache Java handles for pop sound playback
-replace('#include "menu_utils.h"', '#include "menu_utils.h"\n#include "fly2_adapter.h"\n#include "gatyo_bypass_fly.h"\n#include "placement_forward.h"\n#include "gatyo_aura.h"\n#include "wihk_aura.h"\n#include "gatyo_chat.h"\n#include "pop_sound.h"\n#include "gatyo_pop.h"\n#include "gatyo_norender.h"\n#include "module_menu.h"')
+replace('#include "menu_utils.h"', '#include "menu_utils.h"\n#include "fly2_adapter.h"\n#include "gatyo_bypass_fly.h"\n#include "placement_forward.h"\n#include "gatyo_aura.h"\n#include "wihk_aura.h"\n#include "gatyo_chat.h"\n#include "pop_sound.h"\n#include "custom_sounds.h"\n#include "gatyo_pop.h"\n#include "gatyo_norender.h"\n#include "module_menu.h"')
 replace('#include "gatyo_norender.h"\n#include "module_menu.h"', '#include "gatyo_norender.h"\n#include "item_counter.h"\n#include "module_menu.h"')
 replace('#include "gatyo_aura.h"', '#include "gatyo_aura.h"\n#include "target_viz.h"')
 replace('#include "module_menu.h"', '#include "module_menu.h"\nextern "C" JNIEXPORT void JNICALL Java_com_mojang_minecraftpe_platforms_Platform2_setFly2LogPath(JNIEnv* env, jclass, jstring path) { if (!path) return; const char* chars = env->GetStringUTFChars(path, nullptr); if (chars) { astral_fly2_adapter::setLogPath(chars); env->ReleaseStringUTFChars(path, chars); } }')
@@ -220,14 +220,17 @@ replace('    void* result = old_NormalTick(player);', '    if (gameReady) astral
 # ASTRAL_COMBAT_LAB=0 remains available for isolated compatibility testing.
 combat_lab = os.environ.get('ASTRAL_COMBAT_LAB', '1') != '0'
 if combat_lab:
-    replace('#include "gatyo_aura.h"', '#define ASTRAL_COMBAT_LAB 1\n#include "combat_lab.h"\n#include "gatyo_combat.h"\n#include "auto_use.h"\n#include "gatyo_fake.h"\n#include "gatyo_aura.h"\n#include "crystal_support.h"\n#include "crystal_common.h"\n#include "autocrystal.h"\n#include "autocrystalx.h"')
+    replace('#include "gatyo_aura.h"', '#define ASTRAL_COMBAT_LAB 1\n#include "combat_lab.h"\n#include "gatyo_combat.h"\n#include "auto_use.h"\n#include "custom_sounds.h"\n#include "gatyo_fake.h"\n#include "gatyo_aura.h"\n#include "crystal_support.h"\n#include "crystal_common.h"\n#include "autocrystal.h"\n#include "autocrystalx.h"')
     replace('\tA64HookFunction((void *)getAbsoluteAddress(MineLib, Offsets64::NormalTick)', '\tastral_fake::install();\n\tA64HookFunction((void *)getAbsoluteAddress(MineLib, Offsets64::NormalTick)')
     replace('    void* result = old_NormalTick(player);', '    if (!gameReady) { astral_autouse::resetWorld(); astral_combat_lab::cancelIfArmed(); astral_gatyo::leaveWorld(); astral_fake::resetWorld(); astral_gatyo_aura::crystalSuiteReset(); }\n    void* result = old_NormalTick(player);')
     replace('    astral_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource);', '    astral_fake::tick(thiz, myLevel, myBlockSource, playerPos, actors);\n    astral_autouse::tick(thiz, myGameMode, CI);\n    if (!astral_autouse::busy()) { astral_gatyo_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource); astral_wihk_aura::tick(thiz, myLevel, myGameMode, actors, CI, myBlockSource); }\n    else if (astral_gatyo::cpvpActive()) astral_gatyo::cpvpTrack(0, {});\n    if (!astral_autouse::busy() && !astral_gatyo::cpvpActive()) astral_combat_lab::tick(thiz, myGameMode, playerPos, actors);\n    vec3_t astralFakeTarget;\n    bool astralHasFakeTarget = astral_fake::target(astralFakeTarget);\n    if (!astral_autouse::busy()) { astral_gatyo::tick(thiz, myLevel, myGameMode, myBlockSource, playerPos, CI, astralHasFakeTarget ? &astralFakeTarget : nullptr); astral_gatyo::cpvpTick(thiz, myGameMode, myBlockSource, playerPos, CI, actors); } else { astral_gatyo::tryTotem(thiz); }\n    if (!astral_gatyo::cpvpActive()) astral_gatyo_aura::AutoCrystalOnNormalTick(thiz, myLevel, myGameMode);\n    if (!astral_gatyo::cpvpActive()) astral_gatyo_aura::AutoCrystalXOnNormalTick(thiz, myLevel, myGameMode);')
     replace('if (mobAura) {', 'if (mobAura && !astral_gatyo::cpvpActive() && !astral_autouse::busy()) {')
     replace('if (killAura) {', 'if (killAura && !astral_gatyo::cpvpActive() && !astral_autouse::busy()) {')
     replace('    const auto result = astral::compat::forwardPlacement(old_GameMode_FastBridge, args);', '    const auto result = astral_combat_lab::placementExperiment(old_GameMode_FastBridge, args);\n    astral_gatyo_aura::AcNoteItemUse((void*)a1);  // a1 is the ItemStack of the touch; arms the eating window (AcEatingActive)\n    if (astral_autouse::traceUse.load()) astral_console::log.add("Use trace: useItemOn called (result %llu)", (unsigned long long)result);')
-    replace('\tRenderHook();', '\tastral_combat_lab::install();\n\tastral_pop::InstallHooks();\n\tastral_blockactor_guard::InstallHooks();\n\tRenderHook();')
+    replace('\tRenderHook();', '\tastral_combat_lab::install();\n\tastral_pop::InstallHooks();\n\tastral_custom_sounds::InstallHooks();\n\tastral_blockactor_guard::InstallHooks();\n\tRenderHook();')
+else:
+    # Isolated compatibility build: still ship Pop Sound + custom combat sounds.
+    replace('\tRenderHook();', '\tastral_pop::InstallHooks();\n\tastral_custom_sounds::InstallHooks();\n\tRenderHook();')
 # Feed NormalTick's entity list into the world-render scan (holes, all-ESP, pearls, log out spots).
 tick_anchor = '\t\tif (!mobList.empty()) {'
 if s.count(tick_anchor) != 1:
@@ -610,17 +613,26 @@ vg = jni / 'variables.h'
 v = vg.read_text()
 # astral_adapter_popsound: Pop Sound module globals + config persistence.
 if 'astral_adapter_popsound' not in v:
-    popsound_globals = '\n// ---- astral_adapter_popsound ----\nbool popSound = true;\nint popSoundVariant = 0;\n// ---- end astral_adapter_popsound ----\n'
+    # popSoundTotem / popSoundHit: 0 = None, 1..4 = pool order
+    # (1 poof, 2 lolz, 3 totem_pop, 4 use_totem). Legacy popSoundVariant (0/1)
+    # is migrated once on load: popSoundTotem = popSound ? variant + 1 : 0.
+    popsound_globals = '\n// ---- astral_adapter_popsound ----\nbool popSound = true;\nint popSoundTotem = 1;\nint popSoundHit = 0;\n// ---- end astral_adapter_popsound ----\n'
     popsound_anchor = 'void saveConfig(std::string path) {'
     if v.count(popsound_anchor) != 1:
         raise ValueError('popsound saveConfig anchor not found')
     v = v.replace(popsound_anchor, popsound_globals + '\n' + popsound_anchor, 1)
-    popsound_save = '\tcfg["popSound"] = popSound;\n\tcfg["popSoundVariant"] = popSoundVariant;\n'
+    popsound_save = '\tcfg["popSound"] = popSound;\n\tcfg["popSoundTotem"] = popSoundTotem;\n\tcfg["popSoundHit"] = popSoundHit;\n'
     psound_save_anchor = '\tcfg["esp"] = esp;\n'
     if v.count(psound_save_anchor) != 1:
         raise ValueError('popsound save anchor not found')
     v = v.replace(psound_save_anchor, psound_save_anchor + popsound_save, 1)
-    popsound_load = '\tpopSound = cfg.value("popSound", popSound);\n\tpopSoundVariant = ImClamp(cfg.value("popSoundVariant", popSoundVariant), 0, 1);\n'
+    popsound_load = ('\tpopSound = cfg.value("popSound", popSound);\n'
+                     '\tif (cfg.contains("popSoundTotem")) {\n'
+                     '\t\tpopSoundTotem = ImClamp(cfg.value("popSoundTotem", popSoundTotem), 0, 4);\n'
+                     '\t} else if (cfg.contains("popSoundVariant")) {\n'
+                     '\t\tpopSoundTotem = popSound ? ImClamp(cfg.value("popSoundVariant", 0) + 1, 0, 4) : 0;\n'
+                     '\t}\n'
+                     '\tpopSoundHit = ImClamp(cfg.value("popSoundHit", popSoundHit), 0, 4);\n')
     psound_load_anchor = '\tesp = cfg.value("esp", esp);\n'
     if v.count(psound_load_anchor) != 1:
         raise ValueError('popsound load anchor not found')
@@ -648,4 +660,5 @@ shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'wih
 for file in ('gatyo_chat.h', 'gatyo_pop.h', 'gatyo_norender.h'):
     shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'gatyo-modules' / file, jni / file)
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'audio' / 'pop_sound.h', jni / 'pop_sound.h')
+shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'audio' / 'custom_sounds.h', jni / 'custom_sounds.h')
 shutil.copyfile(Path(__file__).resolve().parent.parent / 'astral-adapter' / 'blockactor-guard' / 'blockactor_crash_guard.h', jni / 'blockactor_crash_guard.h')

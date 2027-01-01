@@ -194,12 +194,15 @@ static bool PopHandlerReady(char* handler) {
 
 static void PopCounterOnActorEvent(char* handler, char* packet) {
 	uint8_t event = *(uint8_t*)(packet + GatyoPop::kPacketEvent);
+	uint64_t runtimeId = *(uint64_t*)(packet + GatyoPop::kPacketRuntimeId);
+	// Custom combat sounds: 2 = entity hurt. The actor event is the same channel
+	// the counter uses for totems/deaths, so it inherits the same deduped hook.
+	if (event == 2) { astral_custom_sounds::NoteHurt(runtimeId); return; }
 	if (event != GatyoPop::kEventTotem && event != GatyoPop::kEventDeath) return;
 	if (!PopHandlerReady(handler)) return;
 	void* level = *(void**)(handler + GatyoPop::kHandlerLevel);
 	typedef Actor* (*GetRuntimeEntity)(void*, uint64_t, bool);
 	GetRuntimeEntity getEntity = (*(GetRuntimeEntity**)level)[GatyoPop::kLevelGetRuntimeEntity / 8];
-	uint64_t runtimeId = *(uint64_t*)(packet + GatyoPop::kPacketRuntimeId);
 	Actor* actor = getEntity(level, runtimeId, false);
 	bool player = actor && actor->getEntityTypeId() == GatyoPop::kTypePlayer;
 	if (!player) return;
