@@ -14,7 +14,10 @@ struct LocalPlayer:Actor {BlockSource region;BlockSource* getDimensionBlockSourc
 LocalPlayer* localPlayer=nullptr;bool panic=false,inMenu=false;
 namespace astral_fly2_adapter {std::atomic<bool> enabled{false};}
 template<class T> T ImMax(T a,T b){return std::max(a,b);}template<class T> T ImMin(T a,T b){return std::min(a,b);}template<class T> T ImClamp(T a,T lo,T hi){return std::clamp(a,lo,hi);}
+enum ImGuiCol_{ImGuiCol_Text, ImGuiCol_TextDisabled};
+struct ImVec4 {float x=0,y=0,z=0,w=0;};
 namespace ImGui {bool SliderFloat(const char*,float*,float,float,const char*){return false;}bool Checkbox(const char*,bool*){return false;}void Indent(){}void Unindent(){}void SameLine(){}void TextWrapped(const char*,...){}}
+namespace ImGui {ImVec4 GetStyleColorVec4(int){return {};}void PushStyleColor(int,const ImVec4&){}void PopStyleColor(int=1){}void SetWindowFontScale(float){}}
 #include "../astral-adapter/fly/gatyo_bypass_fly.h"
 int main(){
     using namespace astral_bypass_fly;

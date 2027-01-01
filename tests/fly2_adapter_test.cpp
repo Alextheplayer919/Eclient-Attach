@@ -1,4 +1,6 @@
 #include <cassert>
+enum ImGuiCol_{ImGuiCol_Text, ImGuiCol_TextDisabled};
+struct ImVec4 {float x=0,y=0,z=0,w=0;};
 namespace ImGui {
 bool Button(const char*) { return false; }
 void SameLine() {}
@@ -6,6 +8,7 @@ void TextUnformatted(const char*) {}
 void TextWrapped(const char*, ...) {}
 bool SliderFloat(const char*, float*, float, float, const char*) { return false; }
 }
+namespace ImGui {ImVec4 GetStyleColorVec4(int){return {};}void PushStyleColor(int,const ImVec4&){}void PopStyleColor(int=1){}void SetWindowFontScale(float){}}
 bool panic = false, inMenu = false, forceCreativeFly = false, creativeFly = false;
 struct LayeredAbilities {
     bool flags[11]{}; int writes = 0;
