@@ -86,3 +86,13 @@ if __name__ == '__main__':
     except (ValueError, KeyError, OSError, zipfile.BadZipFile, struct.error) as e:
         print('ERROR:', e, file=sys.stderr)
         sys.exit(1)
+
+
+# prepare-astral-adapter.py imports this module while staging the JNI tree; when
+# imported (not run directly), schedule the Kyrie ClickGUI wiring for exit.
+if __name__ != '__main__':
+    import importlib.util as _kyrie_ilu
+    _kyrie_spec = _kyrie_ilu.spec_from_file_location('kyrie_wire', Path(__file__).with_name('kyrie_wire.py'))
+    _kyrie_mod = _kyrie_ilu.module_from_spec(_kyrie_spec)
+    _kyrie_spec.loader.exec_module(_kyrie_mod)
+    _kyrie_mod.register()
