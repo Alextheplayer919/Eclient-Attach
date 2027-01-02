@@ -136,21 +136,22 @@ with tempfile.TemporaryDirectory() as tmp:
         assert names, group
         for name in names: assert re.search(r'&\s*' + re.escape(name) + r'\b', menu), (group, name)
 
-    # Kyrie ClickGUI: six cyan-headed columns with the fixed module lists in
-    # order, bottom-center search bar, no Close button in the Kyrie board, and
-    # a loading-screen guard so Minecraft's loading UI is never overdrawn.
+    # Kyrie ClickGUI: six cyan-headed columns, one per real client module
+    # category (Combat, Movement, Building, Visuals, Other, HUD), filled
+    # dynamically from astral_module_menu::list(). No placeholder rows.
     panel = (jni / 'kyrie_clickgui.h').read_text()
     assert 'DrawKyrieBoard()' in panel and 'namespace astral_kyrie' in panel
     assert 'Search for Module' in panel
-    for col in ('COMBAT', 'MOVEMENT', 'RENDER', 'HUD', 'PLAYER', 'CLIENT'):
+    for col in ('COMBAT', 'MOVEMENT', 'BUILDING', 'VISUALS', 'OTHER', 'HUD'):
         assert '"' + col + '"' in panel, col
-    for row in ('Surround', 'AnchorAura', 'AutoTrap', 'AutoCrystal', 'KillAura',
-                'Speed', 'Blink', 'EnemyTP', 'AutoTravel', 'Velocity', 'NoSlow', 'Step', 'ReverseStep', 'Spider', 'ElytraFly', 'Jetpack', 'Clip', 'NoClip',
-                'HitboxESP', 'NameTags', 'LogSpot', 'StorageESP', 'Search', 'Chams', 'FakePlayer', 'Chat', 'PaperDoll', 'BreakIndicators', 'ServerBox', 'HoleESP', 'Trajectories', 'FullBright', 'NoRender', 'CustomFov', 'Animations', 'ViewModel', 'Ambience',
-                'Watermark', 'FPS', 'Arraylist', 'Coordinates', 'Direction', 'Server', 'Armor', 'Effects',
-                'Offhand', 'Replenish', 'Autokit', 'SelfTrap', 'PopCounter', 'Schematics', 'PacketMine', 'Nuker', 'Scaffold', 'Platformer',
-                'HUD Editor', 'Configs', 'Fonts', 'Colors', 'Settings'):
-        assert '"' + row + '"' in panel, row
+    for cat in ('{"COMBAT", 1}', '{"MOVEMENT", 0}', '{"BUILDING", 2}', '{"VISUALS", 4}', '{"OTHER", 6}', '{"HUD", 7}'):
+        assert cat in panel, cat
+    assert 'astral_module_menu::list(' in panel
+    assert 'kyrieModuleAt' in panel
+    for placeholder in ('Surround', 'AnchorAura', 'AutoTrap', 'Blink', 'EnemyTP', 'Spider', 'ElytraFly', 'NameTags', 'StorageESP', 'ServerBox', 'Offhand', 'Scaffold'):
+        assert '"' + placeholder + '"' not in panel, placeholder
+    assert 'nullptr}' not in panel
+    assert 'BeginChild' in panel and 'TouchScroll' in panel  # tall columns scroll
     assert 'kyrieFitTextSize' in panel  # header width measured from text
     assert 'astralGameLoading' in panel and 'gameLoading()' in panel
     assert 'astralGameLoading' in main and 'progress_screen' in main
