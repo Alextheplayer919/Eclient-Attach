@@ -1,14 +1,13 @@
 #pragma once
-// Kyrie ClickGUI: the default ClickGUI. Six cyan-headed category columns in
-// one row from the top of the screen, near-black translucent module rows with
-// a white pixel-font name and a "+" expander, and a bottom-center
-// "Search for Module" bar. No modal frame and no Close button; the reopen
-// bubble and the older Astral panel stay in panel_gatyo.h.
-// Included after panel_gatyo.h (which is included after module_menu.h, whose
+// Kyrie ClickGUI: the default ClickGUI. Six cyan-headed columns, one for each
+// category of the client (Combat, Movement, Building, Visuals, Other, HUD).
+// Every row is a real module taken from astral_module_menu::list(), so there
+// are no placeholder rows. Near-black rows with white names and a "+", a
+// bottom "Search for Module" bar, no modal frame and no Close button.
+// Included after panel_gatyo.h, which is included after module_menu.h (whose
 // build-time copy declares g_kyrieExtraRects for the search bar touch rect).
 #include <string>
 #include <vector>
-#include <unordered_map>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -16,65 +15,24 @@
 
 namespace astral_kyrie {
 static const char* const kKyrieSearchHint = "Search for Module";
-// ---------------------------------------------------------------------------
-// Kyrie ClickGUI: six vertical category columns in one row from the top of
-// the screen, solid cyan headers with dark pixel text, near-black translucent
-// rows with a white module name and a small "+" expander, and a bottom-center
-// "Search for Module" bar. This is the default ClickGUI.
-// ---------------------------------------------------------------------------
-static bool g_kyrieLayout = true;   // Kyrie is the default; Astral panel code stays below
-static std::unordered_map<std::string, bool> g_kyrieExpanded;
-static std::string g_kyriePopupKey;  // "" none, "appearance", or "col:row"
-static int g_kyriePopupCol = 0;
+static bool g_kyrieLayout = true;   // Kyrie is the default; Astral panel code stays in panel_gatyo.h
+static std::string g_kyriePopupKey;  // "" none, or "col:row"
 
 static bool gameLoading() { return astralGameLoading.load(); }
 
-struct KyrieRowSpec { const char* label; const char* moduleName; };
-struct KyrieColumnSpec { const char* title; const KyrieRowSpec* rows; int count; };
-
-static const KyrieRowSpec kKyrieCombatRows[] = {
-	{"Surround", nullptr}, {"AnchorAura", nullptr}, {"AutoTrap", nullptr},
-	{"AutoCrystal", "Crystal Aura"}, {"KillAura", "KillAura"},
-};
-static const KyrieRowSpec kKyrieMovementRows[] = {
-	{"Speed", "Speed"}, {"Blink", nullptr}, {"EnemyTP", nullptr}, {"AutoTravel", nullptr},
-	{"Velocity", nullptr}, {"NoSlow", "No SlowDown"}, {"Step", "Step"}, {"ReverseStep", nullptr},
-	{"Spider", nullptr}, {"ElytraFly", nullptr}, {"Jetpack", nullptr}, {"Clip", nullptr},
-	{"NoClip", "Noclip"},
-};
-static const KyrieRowSpec kKyrieRenderRows[] = {
-	{"HitboxESP", "HitBox"}, {"NameTags", nullptr}, {"LogSpot", "Log Spot"}, {"StorageESP", nullptr},
-	{"Search", nullptr}, {"Chams", "Chams"}, {"FakePlayer", "Fake player"}, {"Chat", "Chat"},
-	{"PaperDoll", "Paperdoll"}, {"BreakIndicators", nullptr}, {"ServerBox", nullptr},
-	{"HoleESP", "Hole ESP"}, {"Trajectories", nullptr}, {"FullBright", "FullBright"},
-	{"NoRender", "No Render"}, {"CustomFov", "Unlimited FOV"}, {"Animations", "UI Animations"},
-	{"ViewModel", nullptr}, {"Ambience", nullptr},
-};
-static const KyrieRowSpec kKyrieHudRows[] = {
-	{"Watermark", "Watermark"}, {"FPS", "FPS Graph"}, {"Arraylist", "Array List"},
-	{"Coordinates", "Show Position"}, {"Direction", "Info Panel"},
-	{"Server", nullptr}, {"Armor", nullptr}, {"Effects", nullptr},
-};
-static const KyrieRowSpec kKyriePlayerRows[] = {
-	{"Offhand", nullptr}, {"Replenish", nullptr}, {"Autokit", nullptr}, {"SelfTrap", nullptr},
-	{"PopCounter", "Pop Counter"}, {"Schematics", "Schematic Preview"}, {"PacketMine", nullptr},
-	{"Nuker", nullptr}, {"Scaffold", nullptr}, {"Platformer", nullptr},
-};
-static const KyrieRowSpec kKyrieClientRows[] = {
-	{"HUD Editor", "Keybinds"}, {"Configs", "Config"}, {"Fonts", "Font size"},
-	{"Colors", nullptr}, {"Settings", nullptr},
-};
+struct KyrieColumnSpec { const char* title; int category; };
+// Categories as defined by astral_module_menu::list().
 static const KyrieColumnSpec kKyrieColumns[6] = {
-	{"COMBAT", kKyrieCombatRows, IM_ARRAYSIZE(kKyrieCombatRows)},
-	{"MOVEMENT", kKyrieMovementRows, IM_ARRAYSIZE(kKyrieMovementRows)},
-	{"RENDER", kKyrieRenderRows, IM_ARRAYSIZE(kKyrieRenderRows)},
-	{"HUD", kKyrieHudRows, IM_ARRAYSIZE(kKyrieHudRows)},
-	{"PLAYER", kKyriePlayerRows, IM_ARRAYSIZE(kKyriePlayerRows)},
-	{"CLIENT", kKyrieClientRows, IM_ARRAYSIZE(kKyrieClientRows)},
+	{"COMBAT", 1},
+	{"MOVEMENT", 0},
+	{"BUILDING", 2},
+	{"VISUALS", 4},
+	{"OTHER", 6},
+	{"HUD", 7},
 };
 
 struct KyrieGeom {
-	float margin, gap, colW, top, headerH, rowH, rowGap, bottom;
+	float margin, gap, colW, top, headerH, rowH, rowGap, rowsTop, rowsH, bottom;
 	float searchW, searchH, searchX, searchY;
 };
 
@@ -90,17 +48,21 @@ static KyrieGeom kyrieLayout() {
 	g.searchH = std::max(28.0f, font * 1.55f);
 	float maxSearchW = screenWidth - g.margin * 2.0f;
 	float wantSearchW = std::min(screenWidth * 0.46f, 620.0f * std::max(0.6f, scaleGlobal * astralGuiScale));
-	g.searchW = std::clamp(wantSearchW, std::min(maxSearchW, 240.0f), std::max(std::min(maxSearchW, 240.0f), 620.0f * std::max(0.6f, scaleGlobal * astralGuiScale)));
-	g.searchW = std::min(g.searchW, maxSearchW);
+	g.searchW = std::min(std::max(wantSearchW, std::min(maxSearchW, 240.0f)), maxSearchW);
 	g.searchX = (screenWidth - g.searchW) * 0.5f;
 	g.searchY = screenHeight - g.margin - g.searchH;
 	g.rowGap = std::max(1.5f, 2.0f * scaleGlobal);
-	int maxRows = 19;   // the Render column has the most rows
-	float reserve = g.searchH + g.margin * 2.5f;
-	float avail = screenHeight - reserve - g.top - g.headerH - g.gap * 0.75f - (maxRows - 1) * g.rowGap;
-	g.rowH = std::clamp(avail / maxRows, 16.0f, 36.0f * std::max(0.65f, scaleGlobal));
-	g.bottom = g.top + g.headerH + g.gap * 0.75f + maxRows * g.rowH + (maxRows - 1) * g.rowGap;
-	g.bottom = std::min(g.bottom, g.searchY - g.gap);
+	g.rowsTop = g.top + g.headerH + g.gap * 0.75f;
+	g.rowsH = std::max(24.0f, g.searchY - g.gap - g.rowsTop);
+	int maxRows = 1;
+	for (const KyrieColumnSpec& c : kKyrieColumns) {
+		int count = 0;
+		astral_module_menu::list(c.category, count);
+		maxRows = std::max(maxRows, count);
+	}
+	float fit = (g.rowsH - (maxRows - 1) * g.rowGap) / maxRows;
+	g.rowH = std::clamp(fit, 16.0f, 34.0f * std::max(0.65f, scaleGlobal));
+	g.bottom = g.rowsTop + g.rowsH;
 	return g;
 }
 
@@ -116,35 +78,26 @@ static float kyrieFitTextSize(const char* text, float wanted, float maxWidth) {
 
 static float kyrieRowFont(float rowH) {
 	float base = ImGui::GetFontSize();
-	return std::max(8.0f, std::min(base * 0.86f, rowH * 0.62f));
+	return std::max(7.5f, std::min(base * 0.86f, rowH * 0.62f));
 }
 
-static astral_module_menu::Module* kyrieFindModule(const char* name) {
-	if (!name) return nullptr;
-	static const int cats[] = {0, 1, 2, 4, 6, 7};
-	for (int cat : cats) {
-		int count = 0;
-		astral_module_menu::Module* modules = astral_module_menu::list(cat, count);
-		for (int i = 0; i < count; i++)
-			if (modules[i].name && std::string(modules[i].name) == name) return modules + i;
-	}
-	return nullptr;
+static astral_module_menu::Module* kyrieModuleAt(int col, int row) {
+	if (col < 0 || col >= 6) return nullptr;
+	int count = 0;
+	astral_module_menu::Module* modules = astral_module_menu::list(kKyrieColumns[col].category, count);
+	if (!modules || row < 0 || row >= count) return nullptr;
+	return modules + row;
 }
 
-static void KyrieDrawRow(ImDrawList* dl, int colIndex, int rowIndex, const KyrieRowSpec& spec,
+static void KyrieDrawRow(ImDrawList* dl, int colIndex, int rowIndex, astral_module_menu::Module& mod,
                          ImVec2 pos, float width, float height, float fontSize, int idOffset, bool& consumed) {
 	char key[24];
 	snprintf(key, sizeof(key), "%d:%d", colIndex, rowIndex);
-	astral_module_menu::Module* mod = kyrieFindModule(spec.moduleName);
-	bool expanded = g_kyrieExpanded.count(key) && g_kyrieExpanded[key];
-	bool popupHere = g_kyriePopupKey == key || (g_kyriePopupKey == "appearance" && (std::string(spec.label) == "Colors" || std::string(spec.label) == "Settings"));
-	bool isAppearanceRow = std::string(spec.label) == "Colors" || std::string(spec.label) == "Settings";
-	bool referenceSelected = std::string(spec.label) == "Fonts" || isAppearanceRow;
-	bool enabled = mod && astral_module_menu::shortcutState(*mod);
-	bool cyanFill = referenceSelected || (isAppearanceRow && g_kyriePopupKey == "appearance");
+	bool enabled = astral_module_menu::shortcutState(mod);
+	bool expanded = g_kyriePopupKey == key;
 
 	ImVec2 end(pos.x + width, pos.y + height);
-	float plusW = std::max(20.0f, height * 0.85f);
+	float plusW = std::max(18.0f, height * 0.8f);
 	float rounding = std::max(1.0f, 2.0f * scaleGlobal);
 
 	ImGui::PushID(idOffset + colIndex * 1000 + rowIndex);
@@ -153,56 +106,55 @@ static void KyrieDrawRow(ImDrawList* dl, int colIndex, int rowIndex, const Kyrie
 	bool rowHovered = ImGui::IsItemHovered();
 	if (ImGui::IsItemClicked()) {
 		consumed = true;
-		if (mod && astral_module_menu::shortcutSupported(*mod)) astral_module_menu::shortcutToggle(*mod);
-		else if (mod) { g_kyriePopupKey = key; g_kyriePopupCol = colIndex; }
-		else if (isAppearanceRow) { g_kyriePopupKey = "appearance"; g_kyriePopupCol = colIndex; }
+		if (expanded) g_kyriePopupKey.clear();
+		else if (astral_module_menu::shortcutSupported(mod)) astral_module_menu::shortcutToggle(mod);
+		else { g_kyriePopupKey = key; }
 	}
 	ImGui::SetCursorScreenPos(ImVec2(pos.x + width - plusW, pos.y));
 	ImGui::InvisibleButton("##plus", ImVec2(plusW, height));
 	bool plusHovered = ImGui::IsItemHovered();
 	if (ImGui::IsItemClicked()) {
 		consumed = true;
-		if (isAppearanceRow) {
-			g_kyriePopupKey = g_kyriePopupKey == "appearance" ? "" : "appearance";
-			g_kyriePopupCol = colIndex;
-		} else if (mod) {
-			if (g_kyriePopupKey == key) g_kyriePopupKey.clear();
-			else { g_kyriePopupKey = key; g_kyriePopupCol = colIndex; }
-		}
+		if (expanded) g_kyriePopupKey.clear();
+		else g_kyriePopupKey = key;
 	}
 	ImGui::PopID();
 
-	ImU32 rowBg = cyanFill ? IM_COL32(46, 216, 216, 240) : IM_COL32(7, 11, 20, 230);
-	if (!cyanFill && (rowHovered || plusHovered)) rowBg = IM_COL32(16, 24, 40, 238);
+	ImU32 rowBg = IM_COL32(7, 11, 20, 230);
+	if (rowHovered || plusHovered) rowBg = IM_COL32(16, 24, 40, 238);
 	dl->AddRectFilled(pos, end, rowBg, rounding);
-	if (!cyanFill && (enabled || expanded || popupHere))
+	if (enabled || expanded)
 		dl->AddRectFilled(pos, ImVec2(pos.x + std::max(2.0f, 2.5f * scaleGlobal), end.y), IM_COL32(46, 216, 216, 255));
-	ImU32 textCol = cyanFill ? IM_COL32(6, 14, 22, 255) : IM_COL32(246, 248, 252, 255);
-	float nameSize = kyrieFitTextSize(spec.label, fontSize, std::max(8.0f, width - plusW - 12.0f * scaleGlobal));
+	ImU32 textCol = IM_COL32(246, 248, 252, 255);
+	float nameSize = kyrieFitTextSize(mod.name, fontSize, std::max(8.0f, width - plusW - 12.0f * scaleGlobal));
 	float nameX = pos.x + std::max(4.0f, 8.0f * scaleGlobal);
 	float nameY = pos.y + (height - nameSize) * 0.5f;
 	dl->PushClipRect(pos, ImVec2(pos.x + width - plusW, end.y), true);
-	dl->AddText(ImGui::GetFont(), nameSize, ImVec2(nameX, nameY), textCol, spec.label);
+	dl->AddText(ImGui::GetFont(), nameSize, ImVec2(nameX, nameY), textCol, mod.name);
 	dl->PopClipRect();
 
 	float pcx = pos.x + width - plusW * 0.5f;
 	float pcy = pos.y + height * 0.5f;
 	float arm = std::max(3.0f, height * 0.16f);
 	float thick = std::max(1.2f, 1.8f * scaleGlobal);
-	ImU32 plusCol = cyanFill ? IM_COL32(6, 14, 22, 255) : IM_COL32(235, 240, 248, 235);
+	ImU32 plusCol = IM_COL32(235, 240, 248, 235);
 	dl->AddLine(ImVec2(pcx - arm, pcy), ImVec2(pcx + arm, pcy), plusCol, thick);
-	if (!expanded && !popupHere) dl->AddLine(ImVec2(pcx, pcy - arm), ImVec2(pcx, pcy + arm), plusCol, thick);
+	if (!expanded) dl->AddLine(ImVec2(pcx, pcy - arm), ImVec2(pcx, pcy + arm), plusCol, thick);
 }
 
 static void DrawKyriePopup(const KyrieGeom& geom, bool& consumed) {
 	if (g_kyriePopupKey.empty()) return;
-	float colX = geom.margin + g_kyriePopupCol * (geom.colW + geom.gap);
-	float popupW = std::min(screenWidth - geom.margin * 2.0f, std::max(220.0f, geom.colW * 1.55f));
+	int col = 0, row = 0;
+	if (sscanf(g_kyriePopupKey.c_str(), "%d:%d", &col, &row) != 2) { g_kyriePopupKey.clear(); return; }
+	astral_module_menu::Module* mod = kyrieModuleAt(col, row);
+	if (!mod) { g_kyriePopupKey.clear(); return; }
+	float colX = geom.margin + col * (geom.colW + geom.gap);
+	float popupW = std::min(screenWidth - geom.margin * 2.0f, std::max(240.0f, geom.colW * 1.7f));
 	float popupX = colX + geom.colW + geom.gap;
 	if (popupX + popupW > screenWidth - geom.margin) popupX = colX - popupW - geom.gap;
 	popupX = std::clamp(popupX, geom.margin, std::max(geom.margin, screenWidth - geom.margin - popupW));
-	float popupH = std::clamp(screenHeight * 0.55f, 170.0f, 560.0f * std::max(0.6f, scaleGlobal));
-	float popupY = std::clamp(geom.top + geom.headerH + geom.gap, geom.top, std::max(geom.top, screenHeight - geom.margin - popupH));
+	float popupH = std::clamp(screenHeight * 0.60f, 180.0f, 580.0f * std::max(0.6f, scaleGlobal));
+	float popupY = std::clamp(geom.rowsTop, geom.top, std::max(geom.top, screenHeight - geom.margin - popupH));
 	ImGui::SetNextWindowPos(ImVec2(popupX, popupY), ImGuiCond_Always);
 	ImGui::SetNextWindowSize(ImVec2(popupW, popupH), ImGuiCond_Always);
 	ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(7 / 255.f, 11 / 255.f, 20 / 255.f, 0.97f));
@@ -216,19 +168,7 @@ static void DrawKyriePopup(const KyrieGeom& geom, bool& consumed) {
 	                          ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar;
 	if (ImGui::Begin("##kyrie_settings", nullptr, flags)) {
 		if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows)) consumed = true;
-		if (g_kyriePopupKey == "appearance") {
-			astral_panel::DrawAppearancePage();
-		} else {
-			int col = 0, row = 0;
-			if (sscanf(g_kyriePopupKey.c_str(), "%d:%d", &col, &row) == 2 && col >= 0 && col < 6) {
-				const KyrieColumnSpec& column = kKyrieColumns[col];
-				if (row >= 0 && row < column.count) {
-					astral_module_menu::Module* mod = kyrieFindModule(column.rows[row].moduleName);
-					if (mod) astral_module_menu::settingsPanel(*mod, ImVec4(0.18f, 0.85f, 0.85f, 1.0f));
-					else ImGui::TextUnformatted("No settings for this module.");
-				}
-			}
-		}
+		astral_module_menu::settingsPanel(*mod, ImVec4(0.18f, 0.85f, 0.85f, 1.0f));
 		astral_panel::TouchScroll();
 	}
 	ImGui::End();
@@ -242,8 +182,10 @@ static void DrawKyrieSearchResults(ImDrawList* dl, const KyrieGeom& geom, float&
 	struct Hit { int col, row; };
 	std::vector<Hit> hits;
 	for (int c = 0; c < 6; c++) {
-		for (int r = 0; r < kKyrieColumns[c].count; r++) {
-			std::string name = kKyrieColumns[c].rows[r].label;
+		int count = 0;
+		astral_module_menu::Module* modules = astral_module_menu::list(kKyrieColumns[c].category, count);
+		for (int r = 0; modules && r < count; r++) {
+			std::string name = modules[r].name ? modules[r].name : "";
 			for (auto& ch : name) ch = (char)std::tolower((unsigned char)ch);
 			if (name.find(query) != std::string::npos) hits.push_back({c, r});
 		}
@@ -264,8 +206,9 @@ static void DrawKyrieSearchResults(ImDrawList* dl, const KyrieGeom& geom, float&
 	}
 	float ry = y + pad;
 	for (int i = 0; i < shown; i++) {
-		const KyrieRowSpec& spec = kKyrieColumns[hits[i].col].rows[hits[i].row];
-		KyrieDrawRow(dl, hits[i].col, hits[i].row, spec, ImVec2(x + pad, ry), w - pad * 2.0f, rowH, fontSize, 500000, consumed);
+		astral_module_menu::Module* mod = kyrieModuleAt(hits[i].col, hits[i].row);
+		if (!mod) continue;
+		KyrieDrawRow(dl, hits[i].col, hits[i].row, *mod, ImVec2(x + pad, ry), w - pad * 2.0f, rowH, fontSize, 500000, consumed);
 		ry += rowH + geom.rowGap;
 	}
 }
@@ -294,11 +237,34 @@ static void DrawKyrieBoard() {
 		float headerFont = kyrieFitTextSize(col.title, ImGui::GetFontSize() * 1.02f, std::max(10.0f, geom.colW - std::max(6.0f, 8.0f * scaleGlobal)));
 		float hw = ImGui::CalcTextSize(col.title).x * (headerFont / std::max(1.0f, ImGui::GetFontSize()));
 		dl->AddText(ImGui::GetFont(), headerFont, ImVec2(x + (geom.colW - hw) * 0.5f, geom.top + (geom.headerH - headerFont) * 0.5f), IM_COL32(6, 14, 22, 255), col.title);
-		float y = geom.top + geom.headerH + geom.gap * 0.75f;
-		for (int r = 0; r < col.count; r++) {
-			KyrieDrawRow(dl, c, r, col.rows[r], ImVec2(x, y), geom.colW, geom.rowH, rowFont, 0, consumed);
-			y += geom.rowH + geom.rowGap;
+
+		int count = 0;
+		astral_module_menu::Module* modules = astral_module_menu::list(col.category, count);
+		float totalH = count > 0 ? count * geom.rowH + (count - 1) * geom.rowGap : 0.0f;
+		ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, ImVec4(0, 0, 0, 0));
+		ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, ImVec4(46 / 255.f, 216 / 255.f, 216 / 255.f, 0.55f));
+		ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, ImVec4(46 / 255.f, 216 / 255.f, 216 / 255.f, 0.85f));
+		ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, std::max(3.0f, 4.0f * scaleGlobal));
+		ImGui::SetCursorScreenPos(ImVec2(x, geom.rowsTop));
+		char childId[32];
+		snprintf(childId, sizeof(childId), "##kyrie_col%d", c);
+		if (ImGui::BeginChild(childId, ImVec2(geom.colW, geom.rowsH), false,
+		                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav)) {
+			ImDrawList* cdl = ImGui::GetWindowDrawList();
+			ImVec2 base = ImGui::GetCursorScreenPos();
+			for (int r = 0; r < count; r++) {
+				KyrieDrawRow(cdl, c, r, modules[r], ImVec2(base.x, base.y + r * (geom.rowH + geom.rowGap)),
+				             geom.colW, geom.rowH, rowFont, 0, consumed);
+			}
+			if (totalH > 0.0f) {
+				ImGui::SetCursorPos(ImVec2(0.0f, totalH));
+				ImGui::Dummy(ImVec2(1.0f, 1.0f));
+			}
+			astral_panel::TouchScroll();
 		}
+		ImGui::EndChild();
+		ImGui::PopStyleVar();
+		ImGui::PopStyleColor(3);
 	}
 	// Bottom-center search bar (no Close button, no modal frame).
 	ImVec2 sMin(geom.searchX, geom.searchY), sMax(geom.searchX + geom.searchW, geom.searchY + geom.searchH);
@@ -329,6 +295,9 @@ static void DrawKyrieBoard() {
 		snprintf(reBuf, sizeof(reBuf), ";%d|%d|%d|%d", (int)rx, (int)ry, (int)rw, (int)rh);
 		g_kyrieExtraRects += reBuf;
 	}
+	// Touches inside the panel block belong to the panel, not to "tap outside".
+	ImVec2 mouse = ImGui::GetIO().MousePos;
+	if (clicked && mouse.x >= 0 && mouse.x <= (float)screenWidth && mouse.y >= geom.top && mouse.y <= geom.bottom) consumed = true;
 	ImGui::End();
 	ImGui::PopStyleColor(2);
 	ImGui::PopStyleVar();
