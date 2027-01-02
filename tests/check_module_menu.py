@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'astralAppliedGuiScale != astralGuiScale' in main
     generated_menu = (jni / 'module_menu.h').read_text()
     assert 'GUI scale' in generated_menu and 'Reset GUI scale' in generated_menu
-    assert 'astral_panel::draw()' in transformed
+    assert 'astral_kyrie::draw()' in transformed
     assert 'astral_arraylist::draw()' in transformed
     assert 'std::max(style.ScrollbarSize, 18.0f)' in main
     assert 'const astral::compat::PlacementArgs args{a0,a1,a2,a3,a4,a5,a6}' in main
@@ -103,7 +103,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'switch (pageId)' not in transformed
     assert 'case 8:' not in transformed
     assert (jni / 'astral_config.h').exists() and (jni / 'astral_theme_gatyo.h').exists() and (jni / 'panel_gatyo.h').exists() and (jni / 'arraylist.h').exists() and (jni / 'hud_extras.h').exists()
-    assert 'astral_panel::draw()' in transformed and 'hud_extras.h' in (jni / 'menu_utils.h').read_text()
+    assert 'astral_kyrie::draw()' in transformed and 'hud_extras.h' in (jni / 'menu_utils.h').read_text()
     assert 'astral_hud_extras::drawHud()' in transformed
     assert 'astral_hud_extras::drawWorldMarks' in transformed
     assert 'astral_hud_extras::noteTick()' in main
@@ -135,4 +135,26 @@ with tempfile.TemporaryDirectory() as tmp:
             names = re.findall(r'&\s*(xray\w+)', section)
         assert names, group
         for name in names: assert re.search(r'&\s*' + re.escape(name) + r'\b', menu), (group, name)
+
+    # Kyrie ClickGUI: six cyan-headed columns with the fixed module lists in
+    # order, bottom-center search bar, no Close button in the Kyrie board, and
+    # a loading-screen guard so Minecraft's loading UI is never overdrawn.
+    panel = (jni / 'kyrie_clickgui.h').read_text()
+    assert 'DrawKyrieBoard()' in panel and 'namespace astral_kyrie' in panel
+    assert 'Search for Module' in panel
+    for col in ('COMBAT', 'MOVEMENT', 'RENDER', 'HUD', 'PLAYER', 'CLIENT'):
+        assert '"' + col + '"' in panel, col
+    for row in ('Surround', 'AnchorAura', 'AutoTrap', 'AutoCrystal', 'KillAura',
+                'Speed', 'Blink', 'EnemyTP', 'AutoTravel', 'Velocity', 'NoSlow', 'Step', 'ReverseStep', 'Spider', 'ElytraFly', 'Jetpack', 'Clip', 'NoClip',
+                'HitboxESP', 'NameTags', 'LogSpot', 'StorageESP', 'Search', 'Chams', 'FakePlayer', 'Chat', 'PaperDoll', 'BreakIndicators', 'ServerBox', 'HoleESP', 'Trajectories', 'FullBright', 'NoRender', 'CustomFov', 'Animations', 'ViewModel', 'Ambience',
+                'Watermark', 'FPS', 'Arraylist', 'Coordinates', 'Direction', 'Server', 'Armor', 'Effects',
+                'Offhand', 'Replenish', 'Autokit', 'SelfTrap', 'PopCounter', 'Schematics', 'PacketMine', 'Nuker', 'Scaffold', 'Platformer',
+                'HUD Editor', 'Configs', 'Fonts', 'Colors', 'Settings'):
+        assert '"' + row + '"' in panel, row
+    assert 'kyrieFitTextSize' in panel  # header width measured from text
+    assert 'astralGameLoading' in panel and 'gameLoading()' in panel
+    assert 'astralGameLoading' in main and 'progress_screen' in main
+    assert 'g_kyrieExtraRects' in (jni / 'module_menu.h').read_text()
+    assert 'std::string rects=g_kyrieExtraRects;' in (jni / 'module_menu.h').read_text()
+    assert 'astral_kyrie::bounds(bx, by, bw, bh)' in main
 print('Module migration checks passed')
